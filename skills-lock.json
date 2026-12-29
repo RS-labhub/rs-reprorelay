@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "buildbreak": {
+      "commit": "cc75ecd8f3ebb6bdc3f799c7475cab09be7d41c1",
+      "computedHash": "ff7cbd22362c0dda247e7282081586d50afbcbfaf180c85646c27c630f2e6b2b",
+      "skillPath": "skills/buildbreak/SKILL.md",
+      "source": "waynesutton/buildbreak",
+      "sourceType": "github"
+    },
+    "mastra": {
+      "commit": "fc6cd396f9f9eddd4ff2005b63e783868e4c9677",
+      "computedHash": "2b7bd719ea1a76c2c84cbcef702024ed0475c57db932709ddbd6f6d0c8fccf4a",
+      "skillPath": "skills/mastra/SKILL.md",
+      "source": "mastra-ai/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

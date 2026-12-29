@@ -1,0 +1,18 @@
+{
+  "name": "R's ReproRelay: local factory",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers-extra/features/bun:1": {}
+  },
+  "forwardPorts": [3000, 3210, 3211],
+  "portsAttributes": {
+    "3000": { "label": "ReproRelay", "onAutoForward": "notify" },
+    "3210": { "label": "Convex local backend", "onAutoForward": "silent" },
+    "3211": { "label": "Convex local HTTP", "onAutoForward": "silent" }
+  },
+  "postCreateCommand": "bun install && bunx playwright install --with-deps chromium",
+  "customizations": {
+    "vscode": { "extensions": ["dbaeumer.vscode-eslint", "esbenp.prettier-vscode"] }
+  },
+  "remoteUser": "node"
+}

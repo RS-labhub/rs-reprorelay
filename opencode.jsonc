@@ -1,0 +1,20 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["instructions.md", "PRODUCT.md", "docs/ARCHITECTURE.md"],
+  "permissions": [
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
+    { "action": "shell", "resource": "git commit *", "effect": "ask" },
+    { "action": "shell", "resource": "bunx convex deploy*", "effect": "ask" },
+    { "action": "shell", "resource": "bun run factory:once*", "effect": "ask" }
+  ],
+  "commands": {
+    "factory-plan": {
+      "description": "Plan a small, review-gated vertical slice",
+      "template": "Read AGENTS.md and docs/ARCHITECTURE.md. For $ARGUMENTS, propose acceptance tests, security boundaries, files, and validation. Do not execute paid tools, commit, or deploy."
+    },
+    "factory-review": {
+      "description": "Review tenancy, approvals, browser safety and tests",
+      "template": "Review current changes against AGENTS.md. Focus on cross-team access, role escalation, stale approvals, duplicate runs, secret leakage, session cleanup, and negative tests. Report findings without edits."
+    }
+  }
+}

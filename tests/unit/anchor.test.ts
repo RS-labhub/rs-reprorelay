@@ -1,0 +1,59 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AnchorBrowser } from "../../src/lib/integrations/anchor";
+import { runWithAnchor } from "../../src/lib/factory/browser-runner";
+
+const { connect } = vi.hoisted(() => ({ connect: vi.fn() }));
+vi.mock("playwright", () => ({ chromium: { connectOverCDP: connect } }));
+vi.mock("../../src/lib/integrations/network-policy", () => ({ checkPublicDns: vi.fn(), requestAllowed: vi.fn() }));
+
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
+const created = () => Response.json({ data: { id: "session-fixture", cdp_url: "wss://connect.anchorbrowser.io/session-fixture" } });
+const plan = { version: 1 as const, origin: "https://checkout.reprorelay.dev", path: "/", actions: [{ kind: "assert_text" as const, selector: '[data-testid="total"]', expected: "$78" }] };
+
+describe("Anchor lifecycle without paid calls", () => {
+  it("sets a finite session timeout and does not retry a create failure", async () => {
+    const http = vi.fn().mockResolvedValue(new Response("sensitive provider error", { status: 500 }));
+    const anchor = new AnchorBrowser("test-only-key", http);
+    await expect(anchor.createSession(plan.origin)).rejects.toThrow("execution_failed");
+    expect(http).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(http.mock.calls[0][1].body);
+    expect(body.session.timeout.max_duration).toBe(3);
+    expect(body.session.recording.active).toBe(false);
+  });
+  it("handles an already-ended session", async () => {
+    const anchor = new AnchorBrowser("test-only-key", vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
+    await expect(anchor.endSession("fixture")).resolves.toBeUndefined();
+  });
+  it("refuses spending without operator opt-in", async () => {
+    vi.stubEnv("REPRORELAY_ENABLE_ANCHOR", "false");
+    await expect(runWithAnchor(plan, "artifacts/test")).rejects.toThrow("disabled");
+    expect(connect).not.toHaveBeenCalled();
+  });
+  it("ends the paid session even if CDP connection fails", async () => {
+    vi.stubEnv("REPRORELAY_ENABLE_ANCHOR", "true");
+    vi.stubEnv("ANCHORBROWSER_API_KEY", "test-only-key");
+    const http = vi.fn().mockResolvedValueOnce(created()).mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", http);
+    connect.mockRejectedValue(new Error("sensitive connection details"));
+    await expect(runWithAnchor(plan, "artifacts/test")).rejects.toThrow();
+    expect(http).toHaveBeenCalledTimes(2);
+    expect(http.mock.calls[1][1].method).toBe("DELETE");
+  });
+  it("surfaces cleanup failure instead of pretending the paid session ended", async () => {
+    vi.stubEnv("REPRORELAY_ENABLE_ANCHOR", "true");
+    vi.stubEnv("ANCHORBROWSER_API_KEY", "test-only-key");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(created()).mockResolvedValueOnce(new Response(null, { status: 500 })));
+    connect.mockRejectedValue(new Error("CDP unavailable"));
+    await expect(runWithAnchor(plan, "artifacts/test")).rejects.toThrow("cleanup_failed");
+  });
+  it("rejects untrusted CDP hosts and still ends the session", async () => {
+    const http = vi.fn().mockResolvedValueOnce(Response.json({ data: { id: "fixture", cdp_url: "wss://evil.dev" } })).mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await expect(new AnchorBrowser("test-only-key", http).createSession(plan.origin)).rejects.toThrow("execution_failed");
+    expect(http.mock.calls[1][1].method).toBe("DELETE");
+  });
+  it("cleans up a known session ID even if the remaining response is malformed", async () => {
+    const http = vi.fn().mockResolvedValueOnce(Response.json({ data: { id: "fixture", cdp_url: 42 } })).mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await expect(new AnchorBrowser("test-only-key", http).createSession(plan.origin)).rejects.toThrow("execution_failed");
+    expect(http.mock.calls[1][1].method).toBe("DELETE");
+  });
+});
