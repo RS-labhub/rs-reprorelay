@@ -142,3 +142,11 @@ Selective staging keeps the evidence permission test and UI image tests in their
 All committed source/configuration is checked against the isolated tested snapshot, not against the larger mixed working tree.
 No browser route or component behavior is wired by these helpers, so browser/pipeline suites were not run for this commit-only continuation.
 No UI component/style/route, Convex/backend/auth grant, cloud configuration, dependency manifest/lockfile, private artifact or environment file is committed, and no push, backend sync, live service or paid execution occurred.
+
+## 15. Local in-memory membership contracts against the committed backend
+
+- File: `tests/convex/workspace.test.ts` only.
+- Acceptance: require identity, ignore organization/role claims as authority, reflect database role changes/revocation and assign team creation ownership atomically.
+- Focused validation: `bun run test tests/convex/workspace.test.ts`, all four tests passed against the unchanged committed Convex source and bindings using `convex-test` synthetic identities and in-memory data.
+- Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 185 tests across 18 files.
+- No pending Convex schema/function/generated source, UI, cloud setup, real identity or backend call is included or needed by this test-only commit.
