@@ -168,3 +168,12 @@ No UI component/style/route, Convex/backend/auth grant, cloud configuration, dep
 - Validation used a fresh export of `6a85219` plus only this test file, with dependencies copied from the previous local validation snapshot rather than installed; no private environment files, shared build output or frontend/fixture ports were used.
 - No browser behavior changed, so browser/pipeline suites were not rerun; the other uncommitted tests still require separately scoped pending implementation and are not represented by this result.
 - Only this test and ledger are selected for the commit; no UI/backend/schema/bindings, environment/configuration, dependency manifest/lockfile, private artifact or transcript is included, and no push, backend sync, live-service mutation, paid execution or deployment was performed.
+
+## 18. Portable account display-name contracts
+
+- Files: `src/lib/domain/display-name.ts`, `tests/unit/display-name.test.ts`.
+- Acceptance: preserve complete supplied names without truncation or invented parts, normalize whitespace, handle missing name parts and use a neutral fallback when no name is available.
+- Focused validation on 2026-12-30: `bun run test tests/unit/display-name.test.ts`, all three tests passed.
+- Cumulative isolated validation: `bun run check` passed lint, application TypeScript and all 198 tests across 21 files; standard `bun run build` passed with worker/Anchor flags false and Next.js telemetry disabled.
+- The owned environment-free snapshot was refreshed from `45d33f8` before adding only this existing portable helper and test; dependencies were reused without installation, and no shared build output or frontend/fixture port was used.
+- No React component, account lookup, route, UI wiring or browser behavior is included, so browser/pipeline suites were not rerun; the supplied names in these tests are synthetic.
