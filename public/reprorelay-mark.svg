@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" color="#3E5FAE">
+  <title>R's ReproRelay</title>
+  <g id="relay-mark" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 37V11h13a8 8 0 0 1 0 16H12M24 27l12 10"/>
+    <path d="m21 16 5 3-5 3" stroke-width="2.5"/>
+  </g>
+</svg>
