@@ -34,3 +34,12 @@ An initial junction-based snapshot passed check but failed Turbopack dependency 
 - Focused validation: `bun run test tests/unit/recorded-observation-workflow.test.ts`, all six tests passed, including an actual local workflow run with a fetch tripwire reporting zero calls.
 - Cumulative validation: `bun run check` passed lint, TypeScript and all 69 tests in the isolated snapshot.
 - No model, durable storage, route, application registration or worker integration was added.
+
+## 4. In-memory worker broker and portable protocol
+
+- Files: `src/lib/domain/worker.ts`, `src/lib/domain/worker-pairing.ts`, `src/lib/factory/worker-broker.ts`, `tests/unit/worker-broker.test.ts`.
+- Acceptance: bounded in-memory pairing, team/session binding, single redemption/claim, expiry, revocation, concurrent-call exclusion and no replay after ambiguous results, using injected synthetic sessions and backend operations.
+- The pairing file contains only portable schemas and a data type required by the broker, not a screen or application route.
+- Focused validation: `bun run test tests/unit/worker-broker.test.ts`, all 27 tests passed.
+- Cumulative validation: `bun run check` passed lint, TypeScript and all 96 tests in the isolated snapshot.
+- Backend operations remain injected; no WorkOS/Convex adapter, credential endpoint, execution CLI or live authentication was committed or exercised.

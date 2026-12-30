@@ -1,0 +1,211 @@
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import type { Role } from "../domain/permissions";
+import type { PairingContext } from "../domain/worker-pairing";
+import { buildPlan, validateResult, type RunResult } from "../domain/plan";
+import { bounded, CAPABILITY_TTL_MS, MIN_WORKER_LIFETIME_MS, PAIRING_TTL_MS, REPORT_BUDGET_MS, TOKEN_SAFETY_MS, WorkerError, workerFailureSchema, workerRunSchema, workerSecretSchema, type WorkerFailure, type WorkerRun } from "../domain/worker";
+
+export interface WorkerTeam { id: string; name: string; role: Role }
+export interface WorkerSession { subject: string; sessionId: string; accessToken: string; expiresAt: number }
+export interface WorkerBackend {
+  teams(token: string): Promise<WorkerTeam[]>;
+  claim(token: string, teamId: string): Promise<WorkerRun | null>;
+  complete(token: string, runId: string, result: RunResult): Promise<void>;
+  fail(token: string, runId: string, code: WorkerFailure): Promise<void>;
+}
+type PairState = "pending" | "approving" | "approved" | "redeemed";
+interface Pair {
+  requestId: string; comparison: string; expiresAt: number; proof: Buffer; state: PairState;
+  sessionId?: string; credential?: WorkerSession; teamId?: string; grantKey?: string; accessExpiresAt?: number;
+}
+interface Grant {
+  session: WorkerSession; teamId: string; expiresAt: number;
+  state: "ready" | "claiming" | "claimed" | "uncertain"; run?: WorkerRun;
+}
+export type Redemption = { status: "pending" } | { status: "approved"; capability: string; teamId: string; expiresAt: number };
+const digest = (secret: string): Buffer => createHash("sha256").update(secret).digest();
+
+/** Server-only, per-process state. No public serializer, token files, refresh tokens, or admin credentials. */
+export class WorkerBroker {
+  #pairs = new Map<string, Pair>();
+  #grants = new Map<string, Grant>();
+  #revokedSessions = new Map<string, number>();
+  #blockedUntil = 0;
+  #creations: number[] = [];
+  constructor(private readonly backend: WorkerBackend, private readonly now: () => number = Date.now) {}
+  toJSON(): Record<string, never> { return {}; }
+  clear(): void { this.#pairs.clear(); this.#grants.clear(); this.#revokedSessions.clear(); this.#blockedUntil = 0; this.#creations = []; }
+
+  #prune(): void {
+    const now = this.now();
+    for (const [id, pair] of this.#pairs) if (pair.expiresAt <= now) this.#pairs.delete(id);
+    for (const [key, grant] of this.#grants) if (grant.expiresAt <= now) this.#grants.delete(key);
+    for (const [id, expiry] of this.#revokedSessions) if (expiry <= now) this.#revokedSessions.delete(id);
+    this.#creations = this.#creations.filter((time) => time > now - 60_000);
+  }
+  #sessionAllowed(session: WorkerSession): void {
+    this.#prune();
+    if (this.#blockedUntil > this.now() || this.#revokedSessions.has(session.sessionId)) throw new WorkerError("FORBIDDEN");
+  }
+  #pair(id: string): Pair {
+    this.#prune();
+    const pair = this.#pairs.get(id);
+    if (!pair) throw new WorkerError("PAIRING_UNAVAILABLE");
+    return pair;
+  }
+  #proof(pair: Pair, proof: string): void {
+    if (!workerSecretSchema.safeParse(proof).success || !timingSafeEqual(pair.proof, digest(proof))) throw new WorkerError("INVALID_CREDENTIAL");
+  }
+  #grant(secret: string): { key: string; grant: Grant } {
+    this.#prune();
+    if (!workerSecretSchema.safeParse(secret).success) throw new WorkerError("INVALID_CREDENTIAL");
+    const key = digest(secret).toString("hex");
+    const grant = this.#grants.get(key);
+    if (!grant) throw new WorkerError("INVALID_CREDENTIAL");
+    this.#sessionAllowed(grant.session);
+    if (this.#grants.get(key) !== grant || grant.expiresAt <= this.now()) throw new WorkerError("INVALID_CREDENTIAL");
+    return { key, grant };
+  }
+  #close(key: string): void {
+    this.#grants.delete(key);
+    for (const [id, pair] of this.#pairs) if (pair.grantKey === key) this.#pairs.delete(id);
+  }
+
+  create(proof: string): { requestId: string; comparison: string; expiresAt: number } {
+    this.#prune();
+    if (!workerSecretSchema.safeParse(proof).success) throw new WorkerError("INVALID_CREDENTIAL");
+    if (this.#blockedUntil > this.now() || this.#creations.length >= 10 || this.#pairs.size >= 32 || this.#grants.size >= 32) throw new WorkerError("RATE_LIMITED");
+    this.#creations.push(this.now());
+    const requestId = randomBytes(16).toString("base64url");
+    const comparison = randomBytes(4).toString("hex").toUpperCase().match(/.{4}/g)!.join("-");
+    const expiresAt = this.now() + PAIRING_TTL_MS;
+    this.#pairs.set(requestId, { requestId, comparison, expiresAt, proof: digest(proof), state: "pending" });
+    return { requestId, comparison, expiresAt };
+  }
+
+  async context(id: string, session: WorkerSession): Promise<Omit<PairingContext, "executionEnabled">> {
+    this.#sessionAllowed(session);
+    const pair = this.#pair(id);
+    if (pair.sessionId && pair.sessionId !== session.sessionId) throw new WorkerError("FORBIDDEN");
+    let teams: WorkerTeam[];
+    try { teams = await bounded(this.backend.teams(session.accessToken), REPORT_BUDGET_MS, "BACKEND_UNAVAILABLE"); }
+    catch { throw new WorkerError("BACKEND_UNAVAILABLE"); }
+    if (this.#pair(id) !== pair || (pair.sessionId && pair.sessionId !== session.sessionId)) throw new WorkerError("PAIRING_UNAVAILABLE");
+    this.#sessionAllowed(session);
+    return { requestId: id, comparison: pair.comparison, expiresAt: pair.expiresAt, state: pair.state, teams, teamId: pair.teamId ?? null, accessExpiresAt: pair.accessExpiresAt ?? null };
+  }
+
+  async approve(id: string, comparison: string, teamId: string, session: WorkerSession): Promise<void> {
+    this.#sessionAllowed(session);
+    const pair = this.#pair(id);
+    if (pair.state !== "pending") throw new WorkerError("INVALID_STATE");
+    if (comparison !== pair.comparison) throw new WorkerError("INVALID_REQUEST");
+    const expiresAt = Math.min(this.now() + CAPABILITY_TTL_MS, session.expiresAt - TOKEN_SAFETY_MS);
+    if (!Number.isFinite(expiresAt) || expiresAt - this.now() < MIN_WORKER_LIFETIME_MS) throw new WorkerError("REAUTH_REQUIRED");
+    // Reserve before any await. Sign-out/cancel can remove this in-flight request.
+    pair.state = "approving";
+    pair.sessionId = session.sessionId;
+    try {
+      const teams = await bounded(this.backend.teams(session.accessToken), REPORT_BUDGET_MS, "BACKEND_UNAVAILABLE");
+      if (!teams.some((team) => team.id === teamId && ["developer", "admin", "owner"].includes(team.role))) throw new WorkerError("FORBIDDEN");
+      if (this.#pair(id) !== pair || pair.state !== "approving") throw new WorkerError("PAIRING_UNAVAILABLE");
+      this.#sessionAllowed(session);
+      if (expiresAt - this.now() < MIN_WORKER_LIFETIME_MS) throw new WorkerError("REAUTH_REQUIRED");
+      pair.credential = session;
+      pair.teamId = teamId;
+      pair.accessExpiresAt = expiresAt;
+      pair.state = "approved";
+    } catch (error) {
+      if (this.#pairs.get(id) === pair) { pair.state = "pending"; pair.sessionId = undefined; }
+      throw error instanceof WorkerError ? error : new WorkerError("BACKEND_UNAVAILABLE");
+    }
+  }
+
+  redeem(id: string, proof: string): Redemption {
+    const pair = this.#pair(id);
+    this.#proof(pair, proof);
+    if (pair.state === "pending" || pair.state === "approving") return { status: "pending" };
+    if (pair.state !== "approved" || !pair.credential || !pair.teamId || !pair.accessExpiresAt) throw new WorkerError("PAIRING_UNAVAILABLE");
+    const session = pair.credential;
+    this.#sessionAllowed(session);
+    const expiresAt = Math.min(pair.accessExpiresAt, session.expiresAt - TOKEN_SAFETY_MS);
+    if (expiresAt - this.now() < MIN_WORKER_LIFETIME_MS) { this.#pairs.delete(id); throw new WorkerError("REAUTH_REQUIRED"); }
+    const capability = randomBytes(32).toString("base64url");
+    const key = digest(capability).toString("hex");
+    this.#grants.set(key, { session, teamId: pair.teamId, expiresAt, state: "ready" });
+    pair.state = "redeemed";
+    pair.credential = undefined;
+    pair.grantKey = key;
+    pair.expiresAt = expiresAt;
+    return { status: "approved", capability, teamId: pair.teamId, expiresAt };
+  }
+
+  cancel(id: string, proof: string): void {
+    const pair = this.#pair(id);
+    this.#proof(pair, proof);
+    if (pair.grantKey) this.#close(pair.grantKey);
+    this.#pairs.delete(id);
+  }
+  revoke(secret: string): void { this.#close(this.#grant(secret).key); }
+  revokeForSession(id: string, sessionId: string): void {
+    const pair = this.#pair(id);
+    if (pair.sessionId !== sessionId) throw new WorkerError("FORBIDDEN");
+    if (pair.grantKey) this.#close(pair.grantKey);
+    this.#pairs.delete(id);
+  }
+  revokeSession(sessionId: string): void {
+    this.#prune();
+    // Tombstones also stop a request that passed AuthKit just before sign-out but has not begun approval yet.
+    // Keep the entire pairing + capability window without retaining tokens or allocating unbounded session state.
+    const until = this.now() + PAIRING_TTL_MS + CAPABILITY_TTL_MS;
+    if (this.#revokedSessions.size >= 256 && !this.#revokedSessions.has(sessionId)) {
+      this.#pairs.clear();
+      this.#grants.clear();
+      this.#blockedUntil = until;
+    } else this.#revokedSessions.set(sessionId, until);
+    for (const [id, pair] of this.#pairs) if (pair.sessionId === sessionId) this.#pairs.delete(id);
+    for (const [key, grant] of this.#grants) if (grant.session.sessionId === sessionId) this.#grants.delete(key);
+  }
+
+  async claim(secret: string): Promise<WorkerRun | null> {
+    const { key, grant } = this.#grant(secret);
+    if (grant.state !== "ready") throw new WorkerError("INVALID_STATE");
+    if (grant.expiresAt - this.now() < MIN_WORKER_LIFETIME_MS) throw new WorkerError("REAUTH_REQUIRED");
+    grant.state = "claiming";
+    try {
+      const value = await bounded(this.backend.claim(grant.session.accessToken, grant.teamId), REPORT_BUDGET_MS, "RECONCILE_REQUIRED");
+      if (this.#grants.get(key) !== grant || grant.expiresAt <= this.now()) throw new WorkerError("RECONCILE_REQUIRED");
+      if (!value) { this.#close(key); return null; }
+      const run = workerRunSchema.parse(value);
+      run.plan = buildPlan(run.plan);
+      if (Math.min(run.leaseUntil, grant.expiresAt) - this.now() < MIN_WORKER_LIFETIME_MS - REPORT_BUDGET_MS) throw new WorkerError("RECONCILE_REQUIRED");
+      grant.run = run;
+      grant.state = "claimed";
+      return run;
+    } catch {
+      // A claim may have succeeded remotely. Never issue another claim or browser operation.
+      grant.state = "uncertain";
+      throw new WorkerError("RECONCILE_REQUIRED");
+    }
+  }
+
+  async complete(secret: string, input: RunResult): Promise<void> {
+    const { key, grant } = this.#grant(secret);
+    if (grant.state !== "claimed" || !grant.run) throw new WorkerError("INVALID_STATE");
+    let result: RunResult;
+    try { result = validateResult(grant.run.plan, input); } catch { throw new WorkerError("INVALID_REQUEST"); }
+    if (grant.run.leaseUntil <= this.now()) throw new WorkerError("RECONCILE_REQUIRED");
+    this.#close(key);
+    try { await bounded(this.backend.complete(grant.session.accessToken, grant.run.id, result), REPORT_BUDGET_MS, "RECONCILE_REQUIRED"); }
+    catch { throw new WorkerError("RECONCILE_REQUIRED"); }
+  }
+
+  async fail(secret: string, code: WorkerFailure): Promise<void> {
+    const { key, grant } = this.#grant(secret);
+    if (grant.state !== "claimed" || !grant.run) throw new WorkerError("INVALID_STATE");
+    if (!workerFailureSchema.safeParse(code).success) throw new WorkerError("INVALID_REQUEST");
+    if (grant.run.leaseUntil <= this.now()) throw new WorkerError("RECONCILE_REQUIRED");
+    this.#close(key);
+    try { await bounded(this.backend.fail(grant.session.accessToken, grant.run.id, code), REPORT_BUDGET_MS, "RECONCILE_REQUIRED"); }
+    catch { throw new WorkerError("RECONCILE_REQUIRED"); }
+  }
+}
