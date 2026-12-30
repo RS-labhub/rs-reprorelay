@@ -18,3 +18,11 @@ An initial junction-based snapshot passed check but failed Turbopack dependency 
 - Focused validation: `bun run test tests/unit/run-inspection.test.ts`, all 10 tests passed.
 - Cumulative validation: `bun run check` passed lint, TypeScript and all 51 tests; `bun run build` passed in the physical-dependency snapshot.
 - No UI component, backend contract, registration or browser behavior was changed, so no browser suite was needed for this group.
+
+## 2. Bounded terminal-record and summary contracts
+
+- Files: `src/lib/domain/workflow-contracts.ts`, `tests/unit/workflow-contracts.test.ts`.
+- Acceptance: enforce exact ordered assertions, bounded plans, terminal-only inputs, distinct recorded failures, consistent summary counts and rejection of credential/authority fields without making verified/applied claims.
+- Focused validation: `bun run test tests/unit/workflow-contracts.test.ts`, all 12 tests passed.
+- Cumulative validation: `bun run check` passed lint, TypeScript and all 63 tests in the isolated snapshot.
+- No workflow registration, UI, backend or browser behavior changed; the final cumulative build is recorded separately below.
