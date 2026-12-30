@@ -1,0 +1,198 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+
+const base = `http://127.0.0.1:${process.env.REPRORELAY_UI_FIXTURE_PORT || 3103}/`;
+const name = "Empty engineering";
+async function open(page: Page, scenario = "delete-ready") {
+  await page.goto(`${base}?scenario=${scenario}`);
+  await page.getByRole("button", { name: `Open ${name} workspace` }).click();
+  if ((page.viewportSize()?.width ?? 1280) < 768) await page.getByRole("button", { name: "Navigation", exact: true }).click();
+  await page.getByRole("link", { name: "Access settings", exact: true }).filter({ visible: true }).click();
+  await expect(page.getByRole("heading", { name: "Access settings", exact: true })).toBeVisible();
+}
+async function review(page: Page) {
+  await page.getByRole("button", { name: "Delete empty team", exact: true }).click();
+  return page.getByRole("dialog", { name: "Delete this empty team?", exact: true });
+}
+async function prepare(page: Page) {
+  const dialog = await review(page);
+  await dialog.getByRole("textbox", { name: "Type the exact team name" }).fill(name);
+  await dialog.getByRole("checkbox").check();
+  return dialog;
+}
+async function confirm(page: Page) { const dialog = await prepare(page); await dialog.getByRole("button", { name: "Confirm team deletion", exact: true }).click(); }
+async function control(page: Page, label: string) {
+  // Test-state changes only, never activation of application controls through an inert dialog.
+  await page.getByRole("button", { name: label, exact: true }).evaluate((element: HTMLButtonElement) => element.click());
+}
+
+test("sole owner explicitly reviews retained history, types the exact name and deletes only the bound empty team", async ({ page }) => {
+  const external: string[] = [];
+  page.on("request", request => { if (!request.url().startsWith(base)) external.push(request.url()); });
+  await open(page);
+  const dialog = await prepare(page);
+  await expect(dialog).toContainText("synthetic_empty_deletion_team");
+  await expect(dialog).toContainText("audit-only membership");
+  await expect(dialog).toContainText("No content is cascaded");
+  await dialog.getByRole("button", { name: "Confirm team deletion", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Choose an available team" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Kept workspace workspace" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Team members" })).toHaveCount(0);
+  await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("1");
+  expect(JSON.parse(await page.getByLabel("Last deletion request", { exact: true }).textContent() ?? "{}")).toEqual({ function: "teams:deleteEmpty", args: { teamId: "synthetic_empty_deletion_team", expectedTeamName: name, typedTeamName: name, deletionReviewed: true } });
+  expect(external).toEqual([]);
+});
+
+for (const role of ["viewer", "developer", "admin"]) test(`${role} has no deletion controls`, async ({ page }) => {
+  await open(page, `delete-${role}`);
+  await expect(page.getByRole("heading", { name: "Delete an empty team", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete empty team", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("0");
+});
+
+test("non-empty and unavailable contexts block deletion without losing existing settings", async ({ page }) => {
+  for (const scenario of ["delete-blocked", "delete-loading", "delete-query-error"]) {
+    await open(page, scenario);
+    await expect(page.getByRole("button", { name: "Delete empty team", exact: true })).toBeDisabled();
+    await expect(page.getByRole("list", { name: "Team members" })).toBeVisible();
+    if (scenario === "delete-blocked") {
+      const blockers = page.getByRole("list", { name: "Deletion blockers" });
+      await expect(blockers.getByRole("listitem")).toHaveCount(7);
+      await expect(blockers).toContainText("disabled targets");
+      await expect(blockers).toContainText("expired, consumed or revoked");
+    } else await expect(page.getByText(scenario === "delete-loading" ? "Checking empty-team eligibility…" : "Deletion eligibility is unavailable.", { exact: false })).toBeVisible();
+    await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("0");
+  }
+});
+
+test("name and attestation are exact, edits invalidate review and cancellation discards it without a write", async ({ page }) => {
+  await open(page);
+  let dialog = await review(page);
+  const confirm = dialog.getByRole("button", { name: "Confirm team deletion", exact: true });
+  await expect(dialog.getByRole("button", { name: "Keep unchanged" })).toBeFocused();
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole("checkbox").check();
+  for (const value of ["empty engineering", " Empty engineering "]) {
+    await dialog.getByRole("textbox").fill(value);
+    await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+    await dialog.getByRole("checkbox").check();
+    await expect(confirm).toBeDisabled();
+  }
+  await dialog.getByRole("textbox").fill(name);
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  await dialog.getByRole("checkbox").check();
+  await expect(confirm).toBeEnabled();
+  await dialog.getByRole("button", { name: "Keep unchanged" }).click();
+  await expect(page.getByRole("button", { name: "Delete empty team", exact: true })).toBeFocused();
+  dialog = await review(page);
+  await expect(dialog.getByRole("textbox")).toHaveValue("");
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("0");
+});
+
+test("text field and checkbox are keyboard accessible with safe initial focus and both-direction wrapping", async ({ page }) => {
+  await open(page);
+  const dialog = await review(page), cancel = dialog.getByRole("button", { name: "Keep unchanged" }), textbox = dialog.getByRole("textbox"), checkbox = dialog.getByRole("checkbox"), submit = dialog.getByRole("button", { name: "Confirm team deletion", exact: true });
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Tab"); await expect(textbox).toBeFocused();
+  await textbox.fill(name);
+  await page.keyboard.press("Tab"); await expect(checkbox).toBeFocused();
+  await page.keyboard.press("Space"); await expect(checkbox).toBeChecked();
+  await page.keyboard.press("Tab"); await expect(cancel).toBeFocused();
+  await page.keyboard.press("Tab"); await expect(submit).toBeFocused();
+  await page.keyboard.press("Tab"); await expect(textbox).toBeFocused();
+  await page.keyboard.press("Shift+Tab"); await expect(submit).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Delete empty team", exact: true })).toBeFocused();
+});
+
+test("pending deletion blocks duplicate confirmation, cancellation, Escape and workspace navigation", async ({ page }) => {
+  await open(page, "delete-pending");
+  const dialog = await prepare(page);
+  await dialog.getByRole("button", { name: "Confirm team deletion", exact: true }).dblclick();
+  await expect(dialog.getByRole("button", { name: "Deleting empty team…" })).toBeDisabled();
+  await expect(dialog.getByRole("textbox")).toBeDisabled();
+  await expect(dialog.getByRole("checkbox")).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Keep unchanged" })).toBeDisabled();
+  await expect(page.locator("#desktop-team")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "All workspaces" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("1");
+  await control(page, "Resolve deletion");
+  await expect(page.getByRole("heading", { name: "Choose an available team" })).toBeVisible();
+});
+
+for (const result of ["uncertain", "missing", "denied", "stale", "already"]) test(`${result} deletion result never replays or claims success`, async ({ page }) => {
+  await open(page, `delete-${result}`);
+  await confirm(page);
+  await expect(page.getByRole("alert")).toContainText(result === "denied" ? "Team settings are hidden" : result === "stale" ? "no longer empty" : result === "already" ? "already closed" : "The change was not confirmed");
+  await expect(page.getByRole("heading", { name: "Empty team deleted" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Reload workspace", exact: true })).toBeVisible();
+  await expect(page.locator("#desktop-team")).toBeDisabled();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("1");
+  await expect(page.locator("body")).not.toContainText("Synthetic raw provider deletion details");
+});
+
+test("confirmed response hides settings before a delayed active-membership update", async ({ page }) => {
+  await open(page, "delete-delayed");
+  await confirm(page);
+  await expect(page.getByRole("heading", { name: "Empty team deleted" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Team members" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete empty team", exact: true })).toHaveCount(0);
+  await control(page, "Remove deleted team reactively");
+  await expect(page.getByRole("heading", { name: "Choose an available team" })).toBeVisible();
+});
+
+for (const change of ["Rename deletion team", "Add retained run", "Demote deleting owner", "Load deletion context", "Fail deletion context", "Deny deletion roster", "Remove deleted team reactively", "Lose deletion session", "Lose deletion connection"]) test(`review is discarded on ${change}`, async ({ page }) => {
+  await open(page);
+  await prepare(page);
+  await control(page, change);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("0");
+  if (change === "Add retained run") await expect(page.getByRole("button", { name: "Delete empty team", exact: true })).toBeDisabled();
+  if (change === "Rename deletion team") {
+    const dialog = await review(page);
+    await expect(dialog).toContainText("Renamed empty team");
+    await expect(dialog.getByRole("textbox")).toHaveValue("");
+    await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  }
+});
+
+for (const change of ["Demote deleting owner", "Deny deletion roster", "Lose deletion session", "Lose deletion connection", "Remove deleted team reactively"]) test(`late deletion cannot restore context after ${change}`, async ({ page }) => {
+  await open(page, "delete-pending");
+  await confirm(page);
+  await control(page, change);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await control(page, "Resolve deletion");
+  await expect(page.getByLabel("Settled deletion requests", { exact: true })).toHaveText("1");
+  await expect(page.getByRole("heading", { name: "Empty team deleted" })).toHaveCount(0);
+  await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("1");
+});
+
+test("empty deletion confirmation fits both themes and four widths without redesign", async ({ page }) => {
+  test.setTimeout(90000);
+  await mkdir(".impeccable/review/team-delete", { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    for (const width of [1440, 1024, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page);
+      const dialog = await prepare(page);
+      await page.evaluate(() => document.fonts.ready);
+      await expect(dialog.getByRole("button", { name: "Confirm team deletion", exact: true })).toBeEnabled();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await page.screenshot({ path: `.impeccable/review/team-delete/confirm-${theme}-${width}.png` });
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("button", { name: "Delete empty team", exact: true })).toBeFocused();
+    }
+  }
+  expect(errors).toEqual([]);
+});
