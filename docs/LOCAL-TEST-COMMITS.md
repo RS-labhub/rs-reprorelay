@@ -77,10 +77,19 @@ An initial junction-based snapshot passed check but failed Turbopack dependency 
 - Focused validation: `bun run test tests/unit/workflow.test.ts`, all five tests passed with zero fetch calls.
 - Final cumulative validation: `bun run check` passed lint, TypeScript and all 147 tests across 11 files; the standard `bun run build` passed again with worker and Anchor flags false.
 
-## Final validation boundary
+## First-pass validation boundary
 
 Each group passed its focused test file and the full cumulative snapshot check before staging, and the final standard Turbopack production build passed against the combined selected source.
 These 147 tests cover the committed baseline plus the eight selected groups, not the larger mixed working tree or its pending UI/Convex changes.
 No selected file changes browser behavior or application route wiring, so browser suites and the backend-dependent pipeline were not run for this commit-only slice.
 No UI/Convex/cloud/package/environment changes, private artifacts or session transcripts are staged by this work, and no push, sync, deployment or paid call is authorized by these commits.
 Dependency installation reproducibility and the documented Node runtime upgrade remain separate follow-ups.
+
+## 9. Portable report and plan draft validation
+
+- Files: `src/lib/domain/plan-draft.ts`, `src/lib/domain/report-draft.ts`, `tests/unit/plan-draft.test.ts`.
+- The operator requested continuation of the remaining completed local-test commits, without pushing or including UI/cloud changes.
+- Acceptance: preserve canonical action order, assertion whitespace and independent snapshots; reject unsafe origins/paths/selectors, invalid action counts and report size/selection violations.
+- These are portable data validators and tests only, with no React, route, vendor client, backend function or UI component dependency.
+- Focused validation: `bun run test tests/unit/plan-draft.test.ts`, all six tests passed.
+- Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 153 tests across 12 files.
