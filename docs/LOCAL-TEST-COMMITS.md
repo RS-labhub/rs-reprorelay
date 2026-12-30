@@ -126,3 +126,19 @@ Dependency installation reproducibility and the documented Node runtime upgrade 
 - Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 171 tests across 16 files.
 - The permission import and evidence-role test are deliberately not staged because they require the excluded permission/backend changes; the full shared working file is preserved unchanged.
 - No Convex storage operation, UI image code, real artifact or cloud operation is included.
+
+## 14. Pure evidence-mask coordinate boundaries
+
+- Files: `src/lib/domain/evidence-redaction.ts` and only the coordinate-validation lines of `tests/unit/evidence-redaction.test.ts`.
+- Acceptance: enforce exact integer syntax, bounded image geometry/mask count and in-bounds nonzero rectangles, including trailing-whitespace/line-terminator rejection and exact limits.
+- Focused validation: `bun run test tests/unit/evidence-redaction.test.ts`, all 10 selected coordinate tests passed.
+- Final cumulative isolated validation: `bun run check` passed lint, TypeScript and all 181 tests across 17 files; the standard `bun run build` passed with worker/Anchor flags false.
+- UI image imports, bitmap/canvas helpers and their resource-ownership tests are deliberately not staged; the full shared working file is preserved unchanged.
+
+## Continuation validation boundary
+
+The six continuation commits contain only independently tested portable helpers, their local tests, the synthetic PNG fixture and this ledger.
+Selective staging keeps the evidence permission test and UI image tests in their original working files without including their excluded dependencies in committed history.
+All committed source/configuration is checked against the isolated tested snapshot, not against the larger mixed working tree.
+No browser route or component behavior is wired by these helpers, so browser/pipeline suites were not run for this commit-only continuation.
+No UI component/style/route, Convex/backend/auth grant, cloud configuration, dependency manifest/lockfile, private artifact or environment file is committed, and no push, backend sync, live service or paid execution occurred.
