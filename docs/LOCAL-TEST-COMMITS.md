@@ -109,3 +109,11 @@ Dependency installation reproducibility and the documented Node runtime upgrade 
 - Focused validation: `bun run test tests/unit/verification.test.ts`, all five tests passed.
 - Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 163 tests across 14 files.
 - These are pure comparisons of supplied records, not authorization, trusted execution evidence, UI wiring, persistent verification or a live fixed-target run.
+
+## 12. Local invitation transport primitives
+
+- Files: `src/lib/domain/invitation.ts`, `tests/unit/invitation.test.ts`.
+- Acceptance: generate/validate bounded synthetic secrets, deterministically digest them and parse only same-origin fragment-only invitation links without query credentials or unrelated paths.
+- Focused validation: `bun run test tests/unit/invitation.test.ts`, both tests passed using only local Web Crypto and URL parsing.
+- Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 165 tests across 15 files.
+- No invitation UI, database functions, memberships, real links, identity provider or cloud operation is included.
