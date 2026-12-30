@@ -34,6 +34,8 @@ Daytona is a portable `.devcontainer/devcontainer.json` only, not a runtime depe
 - Use Bun for package management and package scripts, and use `bunx` for package executables. Commit the lockfile when the owner is ready. Do not mix package managers.
 - Follow the writing style in `AGENTS.md`: no em dashes and no manual line breaks within prose sentences.
 - Keep errors actionable but sanitize provider errors. No tokens, prompts with secrets, or CDP URLs in logs.
+- Use `src/components/ui/dropdown.tsx` for value-selection dropdowns throughout the application; do not introduce ad hoc native selects or duplicate selection menus. Keep action menus semantically distinct from value selection.
+- Remove confirmed disposable drafts and one-off scripts after their work is replaced and validated; keep reusable test fixtures, regression tests, required licenses, and useful project documentation. Investigate unfamiliar files and preserve user work before deleting anything.
 
 ## Definition of done
 Tests cover success and denied cases; lint/typecheck/test/build pass; environment needs are documented; connection states are accurate; API keys never enter `NEXT_PUBLIC_*`; external side effects require operator opt-in.
