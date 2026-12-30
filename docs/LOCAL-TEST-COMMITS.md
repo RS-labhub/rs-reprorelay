@@ -150,3 +150,11 @@ No UI component/style/route, Convex/backend/auth grant, cloud configuration, dep
 - Focused validation: `bun run test tests/convex/workspace.test.ts`, all four tests passed against the unchanged committed Convex source and bindings using `convex-test` synthetic identities and in-memory data.
 - Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 185 tests across 18 files.
 - No pending Convex schema/function/generated source, UI, cloud setup, real identity or backend call is included or needed by this test-only commit.
+
+## 16. Local access and approved-target authorization contracts
+
+- File: `tests/convex/settings.test.ts` only.
+- Acceptance: deny anonymous/nonmember/cross-team access, enforce owner-only membership management and admin/owner target management, protect the last owner, recheck revocation and validate bounded inputs/atomic audits.
+- Focused validation: `bun run test tests/convex/settings.test.ts`, all five tests passed against the unchanged committed backend in the synthetic in-memory harness.
+- Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 190 tests across 19 files.
+- The test name describes the operation contracts, not committed settings UI; no application or backend source change, authorization grant, registered real target or remote service is included.
