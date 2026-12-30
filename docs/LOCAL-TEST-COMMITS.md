@@ -101,3 +101,11 @@ Dependency installation reproducibility and the documented Node runtime upgrade 
 - Focused validation: `bun run test tests/unit/proposal-review.test.ts`, all five tests passed.
 - Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 158 tests across 13 files.
 - Only portable text/data helpers are included, not proposal UI, Convex review operations, repository access or generation.
+
+## 11. Recorded verification comparison semantics
+
+- Files: `src/lib/domain/verification.ts`, `tests/unit/verification.test.ts`.
+- Acceptance: align assertions by immutable action index, require consistent original mismatch/unchanged actions and supplied independent-completion context, reject malformed results and keep pending/cancelled/recorded failure states distinct.
+- Focused validation: `bun run test tests/unit/verification.test.ts`, all five tests passed.
+- Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 163 tests across 14 files.
+- These are pure comparisons of supplied records, not authorization, trusted execution evidence, UI wiring, persistent verification or a live fixed-target run.
