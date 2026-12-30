@@ -158,3 +158,13 @@ No UI component/style/route, Convex/backend/auth grant, cloud configuration, dep
 - Focused validation: `bun run test tests/convex/settings.test.ts`, all five tests passed against the unchanged committed backend in the synthetic in-memory harness.
 - Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 190 tests across 19 files.
 - The test name describes the operation contracts, not committed settings UI; no application or backend source change, authorization grant, registered real target or remote service is included.
+
+## 17. Local report intake and immutable-plan contracts
+
+- File: `tests/convex/report-intake.test.ts` only.
+- Acceptance: deny anonymous/nonmember/viewer writes and cross-team child access, recheck disabled targets and current membership, reject invalid bounded input without writes/audits, preserve exact ordered awaiting-approval plans and keep report text inert.
+- Focused validation on 2026-12-30: `bun run test tests/convex/report-intake.test.ts`, all five tests passed against the unchanged committed backend and generated bindings with synthetic in-memory identities and records.
+- Cumulative isolated validation: `bun run check` passed lint, application TypeScript and all 195 tests across 20 files; the standard `bun run build` passed with worker/Anchor flags false and Next.js telemetry disabled.
+- Validation used a fresh export of `6a85219` plus only this test file, with dependencies copied from the previous local validation snapshot rather than installed; no private environment files, shared build output or frontend/fixture ports were used.
+- No browser behavior changed, so browser/pipeline suites were not rerun; the other uncommitted tests still require separately scoped pending implementation and are not represented by this result.
+- Only this test and ledger are selected for the commit; no UI/backend/schema/bindings, environment/configuration, dependency manifest/lockfile, private artifact or transcript is included, and no push, backend sync, live-service mutation, paid execution or deployment was performed.
