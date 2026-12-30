@@ -9,6 +9,7 @@ playwright-report/
 .env*
 !.env.example
 artifacts/
+/docs/
 .convex/
 .impeccable/config.local.json
 .impeccable/questions/
