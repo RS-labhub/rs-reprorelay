@@ -13,7 +13,8 @@
 // and gets the plugin function; anything else gets {id, server, setup}
 // (OpenCode 1.3+ also accepts that object, through `server`).
 import { spawn, spawnSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
+import { win32 } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { Plugin } from "@opencode-ai/plugin"
 
@@ -24,7 +25,17 @@ import type { Plugin } from "@opencode-ai/plugin"
  * surrounding OpenCode operation.
  */
 function hookCmd(hookName: string): string[] {
-  return ["sh", "-c", `if ! command -v entire >/dev/null 2>&1; then exit 0; fi; exec entire hooks opencode ${hookName}`]
+  // Local Windows compatibility fix: the shared service may not have Git's sh on PATH.
+  // Reinstallation by Entire can overwrite this fix; see docs/ENTIRE-SETUP.md.
+  const shell = process.platform === "win32"
+    ? [
+        ...(process.env.PATH ?? process.env.Path ?? "").split(";").filter(Boolean).map((dir) => win32.join(dir, "sh.exe")),
+        win32.join(process.env.ProgramFiles ?? "C:\\Program Files", "Git", "bin", "sh.exe"),
+        win32.join(process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)", "Git", "bin", "sh.exe"),
+        ...(process.env.LOCALAPPDATA ? [win32.join(process.env.LOCALAPPDATA, "Programs", "Git", "bin", "sh.exe")] : []),
+      ].find((candidate) => existsSync(candidate)) ?? "sh"
+    : "sh"
+  return [shell, "-c", `if ! command -v entire >/dev/null 2>&1; then exit 0; fi; exec entire hooks opencode ${hookName}`]
 }
 
 // parseInjectedContext scans a hook's stdout for Entire's injection envelope
