@@ -1,0 +1,39 @@
+import { resolve } from "node:path";
+import { buildPlan, validateResult, type ReproductionPlan, type RunResult } from "../domain/plan";
+import { bounded, BROWSER_BUDGET_MS, CLEANUP_BUDGET_MS, localWorkerOrigin, REPORT_BUDGET_MS, WorkerError, type WorkerFailure, type WorkerRun } from "../domain/worker";
+import { AnchorError } from "../integrations/anchor";
+
+export interface WorkerOperations {
+  claim(): Promise<WorkerRun | null>;
+  complete(result: RunResult): Promise<void>;
+  fail(code: WorkerFailure): Promise<void>;
+}
+
+export function requireWorkerExecution(args: string[], env: Record<string, string | undefined>): void {
+  if (args.length !== 1 || args[0] !== "--execute" || env.REPRORELAY_ENABLE_ANCHOR !== "true" || !env.ANCHORBROWSER_API_KEY || env.REPRORELAY_ENABLE_WORKER_BROKER !== "true") throw new WorkerError("DISABLED");
+  localWorkerOrigin(env.REPRORELAY_WORKER_ORIGIN);
+}
+
+export async function executeWorkerOnce(client: WorkerOperations, validate: (plan: ReproductionPlan) => Promise<ReproductionPlan>, execute: (plan: ReproductionPlan, outputDir: string, signal: AbortSignal) => Promise<RunResult>, externalSignal?: AbortSignal): Promise<"empty" | "completed"> {
+  if (externalSignal?.aborted) throw new WorkerError("INVALID_STATE");
+  let run: WorkerRun | null;
+  try { run = await client.claim(); } catch { throw new WorkerError("RECONCILE_REQUIRED"); }
+  if (!run) return "empty";
+  let result: RunResult;
+  try {
+    const plan = buildPlan(run.plan);
+    const planned = buildPlan(await bounded(validate(plan), 5000, "INVALID_STATE"));
+    if (JSON.stringify(plan) !== JSON.stringify(planned)) throw new WorkerError("INVALID_STATE");
+    if (run.leaseUntil - Date.now() < BROWSER_BUDGET_MS + CLEANUP_BUDGET_MS + REPORT_BUDGET_MS + 5000) throw new WorkerError("INVALID_STATE");
+    const signal = AbortSignal.any([AbortSignal.timeout(BROWSER_BUDGET_MS), ...(externalSignal ? [externalSignal] : [])]);
+    if (signal.aborted) throw new WorkerError("INVALID_STATE");
+    result = validateResult(plan, await bounded(execute(planned, resolve("artifacts", run.id), signal), BROWSER_BUDGET_MS + CLEANUP_BUDGET_MS, "RECONCILE_REQUIRED"));
+  } catch (error) {
+    const code = error instanceof AnchorError ? error.code : "execution_failed";
+    try { await client.fail(code); } catch { throw new WorkerError("RECONCILE_REQUIRED"); }
+    throw new WorkerError("INVALID_STATE");
+  }
+  // A lost completion response may already represent a committed observation. Never follow it with fail/retry.
+  try { await client.complete(result); } catch { throw new WorkerError("RECONCILE_REQUIRED"); }
+  return "completed";
+}

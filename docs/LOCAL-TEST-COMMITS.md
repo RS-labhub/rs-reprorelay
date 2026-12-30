@@ -60,3 +60,19 @@ An initial junction-based snapshot passed check but failed Turbopack dependency 
 - Focused validation: `bun run test tests/unit/worker-client.test.ts`, all 10 tests passed with an injected mock HTTP function, including five concurrent local regression additions reviewed before staging.
 - Cumulative validation: `bun run check` passed lint, TypeScript and all 127 tests in the isolated snapshot.
 - Shared source hashes are compared with the tested snapshot before staging; no browser client, live route, backend adapter or execution entry point is included.
+
+## 7. Injected single-shot worker execution
+
+- Files: `src/lib/factory/worker-once.ts`, `tests/unit/worker-once.test.ts`.
+- Acceptance: require explicit opt-in, preserve the approved plan, enforce lease/deadline budgets, pass interruption signals, reject malformed results and reconcile uncertain claim/terminal reports without replaying execution.
+- Focused validation: `bun run test tests/unit/worker-once.test.ts`, all 16 tests passed, including seven concurrent local regression additions reviewed before copying into the snapshot.
+- Cumulative validation: `bun run check` passed lint, TypeScript and all 143 tests across 11 files; `bun run build` passed with worker and Anchor flags false.
+- The executor is dependency-injected and tested with mocks; no execution CLI wiring, browser adapter change, paid session, credential handoff or backend installation is included.
+
+## Final validation boundary
+
+Each group passed its focused test file and the full cumulative snapshot check before staging, and the final standard Turbopack production build passed against the combined selected source.
+These 143 tests cover the committed baseline plus the seven selected groups, not the larger mixed working tree or its pending UI/Convex changes.
+No selected file changes browser behavior or application route wiring, so browser suites and the backend-dependent pipeline were not run for this commit-only slice.
+No UI/Convex/cloud/package/environment changes, private artifacts or session transcripts are staged by this work, and no push, sync, deployment or paid call is authorized by these commits.
+Dependency installation reproducibility and the documented Node runtime upgrade remain separate follow-ups.
