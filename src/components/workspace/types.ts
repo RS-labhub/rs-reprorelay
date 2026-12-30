@@ -1,0 +1,40 @@
+import type { FunctionReturnType } from "convex/server";
+import type { ReactNode } from "react";
+import type { api } from "../../../convex/_generated/api";
+
+export type Membership = FunctionReturnType<typeof api.teams.mine>[number];
+export type VisibleMembership = Membership & { team: NonNullable<Membership["team"]> };
+export type WorkspaceSection = "overview" | "access" | "targets" | "reports" | "queue" | "worker" | "runs";
+export type TeamSection = Exclude<WorkspaceSection, "overview" | "worker">;
+export type SettingsSection = Extract<TeamSection, "access" | "targets">;
+export type TeamMembers = FunctionReturnType<typeof api.teams.members>;
+export type TeamTargets = FunctionReturnType<typeof api.targets.list>;
+export type TeamReports = FunctionReturnType<typeof api.reports.list>;
+export type ReportDetailData = FunctionReturnType<typeof api.reports.get>;
+export type ApprovalQueueData = FunctionReturnType<typeof api.runs.queue>;
+export type ApprovalQueueEntry = ApprovalQueueData["awaiting"][number];
+export type RunHistoryData = FunctionReturnType<typeof api.runs.history>;
+export type RunInspectionData = FunctionReturnType<typeof api.runs.inspect>;
+export type EvidenceListData = FunctionReturnType<typeof api.evidence.list>;
+export type EvidenceEntry = EvidenceListData["entries"][number];
+export type EvidenceBytes = FunctionReturnType<typeof api.evidence.read>;
+export type ProposalListData = FunctionReturnType<typeof api.proposals.forRun>;
+export type ProposalDetailData = FunctionReturnType<typeof api.proposals.inspect>;
+export type ProposalEntry = ProposalListData["entries"][number];
+export type VerificationData = FunctionReturnType<typeof api.verification.context>;
+export type ReadState<T> = { kind: "loading" } | { kind: "error" } | { kind: "ready"; data: T };
+export type WorkspaceState =
+  | { kind: "loading" }
+  | { kind: "signed_out" }
+  | { kind: "unavailable" }
+  | { kind: "error" }
+  | { kind: "ready"; memberships: Membership[] };
+
+export type WorkspaceScreenProps = {
+  state: WorkspaceState;
+  accountName?: string;
+  createTeam?: (name: string) => Promise<string>;
+  renderSettings?: (membership: VisibleMembership, section: TeamSection, onNavigationLockChange: (locked: boolean) => void) => ReactNode;
+  initialWorkerRequestId?: string;
+  renderWorker?: (memberships: VisibleMembership[], onNavigationLockChange: (locked: boolean) => void) => ReactNode;
+};
