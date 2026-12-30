@@ -69,10 +69,18 @@ An initial junction-based snapshot passed check but failed Turbopack dependency 
 - Cumulative validation: `bun run check` passed lint, TypeScript and all 143 tests across 11 files; `bun run build` passed with worker and Anchor flags false.
 - The executor is dependency-injected and tested with mocks; no execution CLI wiring, browser adapter change, paid session, credential handoff or backend installation is included.
 
+## 8. Registered reproduction preflight regression coverage
+
+- File: `tests/unit/workflow.test.ts`; the existing registered workflow implementation is unchanged.
+- Acceptance: preserve the exact approved plan, exercise the real validation step, reject private origins/unsafe paths/schema violations and fail a fetch tripwire if any network request is attempted.
+- The concurrent test-only extension was reviewed and validated against the selected baseline without importing other working-tree changes.
+- Focused validation: `bun run test tests/unit/workflow.test.ts`, all five tests passed with zero fetch calls.
+- Final cumulative validation: `bun run check` passed lint, TypeScript and all 147 tests across 11 files; the standard `bun run build` passed again with worker and Anchor flags false.
+
 ## Final validation boundary
 
 Each group passed its focused test file and the full cumulative snapshot check before staging, and the final standard Turbopack production build passed against the combined selected source.
-These 143 tests cover the committed baseline plus the seven selected groups, not the larger mixed working tree or its pending UI/Convex changes.
+These 147 tests cover the committed baseline plus the eight selected groups, not the larger mixed working tree or its pending UI/Convex changes.
 No selected file changes browser behavior or application route wiring, so browser suites and the backend-dependent pipeline were not run for this commit-only slice.
 No UI/Convex/cloud/package/environment changes, private artifacts or session transcripts are staged by this work, and no push, sync, deployment or paid call is authorized by these commits.
 Dependency installation reproducibility and the documented Node runtime upgrade remain separate follow-ups.
