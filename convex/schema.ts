@@ -1,11 +1,17 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { failureCode, plan, role, runResult, runStatus } from "./validators";
+import { failureCode, plan, role, runResult, runStatus, verificationSource } from "./validators";
 
 export default defineSchema({
-  teams: defineTable({ name: v.string(), createdBy: v.string() }),
-  memberships: defineTable({ teamId: v.id("teams"), subject: v.string(), role })
+  teams: defineTable({ name: v.string(), createdBy: v.string(), deletion: v.optional(v.object({ by: v.string(), at: v.number() })) }),
+  invitations: defineTable({
+    teamId: v.id("teams"), tokenHash: v.string(), role: v.union(v.literal("viewer"), v.literal("developer"), v.literal("admin")),
+    issuedBy: v.string(), expiresAt: v.number(), state: v.union(v.literal("pending"), v.literal("revoked"), v.literal("accepted")),
+    acceptedBy: v.optional(v.string()), closedAt: v.optional(v.number()),
+  }).index("by_team", ["teamId"]).index("by_hash", ["tokenHash"]),
+  memberships: defineTable({ teamId: v.id("teams"), subject: v.string(), role, retainedForDeletion: v.optional(v.literal(true)) })
     .index("by_subject", ["subject"])
+    .index("by_subject_retained", ["subject", "retainedForDeletion"])
     .index("by_team_subject", ["teamId", "subject"])
     .index("by_team_role", ["teamId", "role"]),
   targets: defineTable({ teamId: v.id("teams"), name: v.string(), origin: v.string(), enabled: v.boolean(), createdBy: v.string() })
@@ -19,13 +25,25 @@ export default defineSchema({
     approvedBy: v.optional(v.string()), approvedAt: v.optional(v.number()),
     claimedBy: v.optional(v.string()), leaseUntil: v.optional(v.number()),
     completedAt: v.optional(v.number()), result: v.optional(runResult), failureCode: v.optional(failureCode),
-  }).index("by_team_status", ["teamId", "status"]).index("by_report", ["reportId"]),
+    verification: v.optional(v.object({ sourceRunId: v.id("runs"), source: verificationSource })),
+  }).index("by_team_status", ["teamId", "status"]).index("by_report", ["reportId"]).index("by_team_source", ["teamId", "verification.sourceRunId"]),
   events: defineTable({ teamId: v.id("teams"), actor: v.string(), kind: v.string(), entityId: v.string(), at: v.number() })
-    .index("by_team", ["teamId"]),
+    .index("by_team", ["teamId"])
+    .index("by_team_kind_at", ["teamId", "kind", "at"])
+    .index("by_team_entity_at", ["teamId", "entityId", "at"]),
+  evidence: defineTable({
+    teamId: v.id("teams"), runId: v.id("runs"), uploadedBy: v.string(), source: v.literal("manual"),
+    artifactStep: v.optional(v.number()), artifactDigest: v.optional(v.string()),
+    state: v.union(v.literal("quarantined"), v.literal("shared"), v.literal("deleted")),
+    storageId: v.optional(v.id("_storage")), expiresAt: v.optional(v.number()),
+    width: v.optional(v.number()), height: v.optional(v.number()), byteLength: v.optional(v.number()),
+    reviewedBy: v.optional(v.string()), reviewedAt: v.optional(v.number()),
+    deletedAt: v.optional(v.number()), deletionReason: v.optional(v.union(v.literal("manual"), v.literal("expired"))),
+  }).index("by_team_run", ["teamId", "runId"]).index("by_team_expiry", ["teamId", "expiresAt"]),
   patchProposals: defineTable({
     teamId: v.id("teams"), runId: v.id("runs"), proposedBy: v.string(),
     baseCommit: v.string(), summary: v.string(), diff: v.string(),
     status: v.union(v.literal("pending_review"), v.literal("accepted"), v.literal("rejected")),
     reviewedBy: v.optional(v.string()), reviewedAt: v.optional(v.number()),
-  }).index("by_team", ["teamId"]),
+  }).index("by_team", ["teamId"]).index("by_team_run", ["teamId", "runId"]),
 });

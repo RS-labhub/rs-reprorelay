@@ -8,13 +8,17 @@
  * @module
  */
 
+import type * as evidence from "../evidence.js";
+import type * as invitations from "../invitations.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_verification from "../lib/verification.js";
 import type * as proposals from "../proposals.js";
 import type * as reports from "../reports.js";
 import type * as runs from "../runs.js";
 import type * as targets from "../targets.js";
 import type * as teams from "../teams.js";
 import type * as validators from "../validators.js";
+import type * as verification from "../verification.js";
 
 import type {
   ApiFromModules,
@@ -23,13 +27,17 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  evidence: typeof evidence;
+  invitations: typeof invitations;
   "lib/auth": typeof lib_auth;
+  "lib/verification": typeof lib_verification;
   proposals: typeof proposals;
   reports: typeof reports;
   runs: typeof runs;
   targets: typeof targets;
   teams: typeof teams;
   validators: typeof validators;
+  verification: typeof verification;
 }>;
 
 /**

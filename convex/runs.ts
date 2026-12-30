@@ -1,11 +1,18 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, query, type MutationCtx } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
 import { audit, requirePermission } from "./lib/auth";
-import { action, failureCode, runResult } from "./validators";
+import { action, failureCode, runResult, runStatus } from "./validators";
 import { buildPlan, validateResult } from "../src/lib/domain/plan";
+import { can } from "../src/lib/domain/permissions";
+import { inspectObservation, lifecycleEvents, type RunEventKind, type RunObservation } from "../src/lib/domain/run-inspection";
+import { validateVerification } from "./lib/verification";
 
 const LEASE_MS = 5 * 60 * 1000;
+const CLAIM_WINDOW_MS = 24 * 60 * 60 * 1000;
+const MAX_TEAM_CLAIMS = 5;
+const APPROVAL_FRESHNESS_MS = 30 * 60 * 1000;
+type ClaimedRun = Doc<"runs"> & { status: "running"; claimedBy: string; leaseUntil: number };
 
 async function enabledTarget(ctx: MutationCtx, targetId: Id<"targets">, teamId: Id<"teams">) {
   const target = await ctx.db.get("targets", targetId);
@@ -36,6 +43,7 @@ export const approve = mutation({
     if (run.status !== "awaiting_approval") throw new ConvexError("INVALID_STATE");
     if (run.requestedBy === identity.subject) throw new ConvexError("INDEPENDENT_APPROVAL_REQUIRED");
     await enabledTarget(ctx, run.targetId, run.teamId);
+    await validateVerification(ctx, run);
     await ctx.db.patch("runs", runId, { status: "queued", approvedBy: identity.subject, approvedAt: Date.now() });
     await audit(ctx, run.teamId, identity.subject, "run.approved", runId);
   },
@@ -43,16 +51,26 @@ export const approve = mutation({
 
 export const claimNext = mutation({
   args: { teamId: v.id("teams") },
-  handler: async (ctx, { teamId }) => {
+  handler: async (ctx, { teamId }): Promise<ClaimedRun | null> => {
     const { identity } = await requirePermission(ctx, teamId, "run:execute");
+    const now = Date.now();
+    // Running state, not an elapsed lease, owns the slot until explicit reconciliation.
+    const running = await ctx.db.query("runs").withIndex("by_team_status", (q) => q.eq("teamId", teamId).eq("status", "running")).first();
+    if (running) return null;
+    const recentClaims = await ctx.db.query("events").withIndex("by_team_kind_at", (q) => q.eq("teamId", teamId).eq("kind", "run.claimed").gt("at", now - CLAIM_WINDOW_MS)).order("desc").take(MAX_TEAM_CLAIMS);
+    // Threshold detection only, not an exact total; no claim refund on failure or expiry.
+    if (recentClaims[MAX_TEAM_CLAIMS - 1]) return null;
     const candidates = await ctx.db.query("runs").withIndex("by_team_status", (q) => q.eq("teamId", teamId).eq("status", "queued")).take(20);
     for (const run of candidates) {
+      const approvedAt = run.approvedAt;
+      if (!run.approvedBy || run.approvedBy === run.requestedBy || typeof approvedAt !== "number" || !Number.isSafeInteger(approvedAt) || approvedAt < 0 || approvedAt > now || now - approvedAt > APPROVAL_FRESHNESS_MS) continue;
       const target = await ctx.db.get("targets", run.targetId);
       if (!target || target.teamId !== teamId || !target.enabled) continue;
+      try { await validateVerification(ctx, run); } catch { continue; }
       // Re-check that the approver still has approval authority.
       const approver = await ctx.db.query("memberships").withIndex("by_team_subject", (q) => q.eq("teamId", teamId).eq("subject", run.approvedBy!)).unique();
-      if (!approver || !["owner", "admin"].includes(approver.role)) continue;
-      const leaseUntil = Date.now() + LEASE_MS;
+      if (!approver || approver.retainedForDeletion || !["owner", "admin"].includes(approver.role)) continue;
+      const leaseUntil = now + LEASE_MS;
       await ctx.db.patch("runs", run._id, { status: "running", claimedBy: identity.subject, leaseUntil });
       await audit(ctx, teamId, identity.subject, "run.claimed", run._id);
       return { ...run, status: "running" as const, claimedBy: identity.subject, leaseUntil };
@@ -69,6 +87,7 @@ export const complete = mutation({
     const { identity } = await requirePermission(ctx, run.teamId, "run:execute");
     if (run.status !== "running" || run.claimedBy !== identity.subject || !run.leaseUntil || run.leaseUntil <= Date.now()) throw new ConvexError("INVALID_LEASE");
     await enabledTarget(ctx, run.targetId, run.teamId);
+    await validateVerification(ctx, run);
     const result = validateResult(run.plan, args.result);
     await ctx.db.patch("runs", run._id, { status: "completed", result, completedAt: Date.now() });
     await audit(ctx, run.teamId, identity.subject, "run.completed", run._id);
@@ -118,5 +137,127 @@ export const get = query({
     if (!run) throw new ConvexError("NOT_FOUND");
     await requirePermission(ctx, run.teamId, "read");
     return run;
+  },
+});
+
+type QueueStatus = "awaiting_approval" | "queued";
+type QueueEntry = {
+  runId: Id<"runs">;
+  teamId: Id<"teams">;
+  status: QueueStatus;
+  requestedAt: number;
+  requestedBy: string;
+  requestedByCurrentUser: boolean;
+  approvedBy: string | null;
+  approvedAt: number | null;
+  verificationSourceRunId?: Id<"runs">;
+  report: { title: string; description: string } | null;
+  target: { name: string; origin: string; enabled: boolean } | null;
+  plan: Doc<"runs">["plan"] | null;
+  canApprove: boolean;
+  canCancel: boolean;
+  approvalBlock: "role" | "self" | "target_disabled" | "invalid_context" | "already_approved" | null;
+};
+type QueueData = { canManage: boolean; awaiting: QueueEntry[]; queued: QueueEntry[]; hasMoreAwaiting: boolean; hasMoreQueued: boolean };
+
+async function queueEntry(ctx: QueryCtx, run: Doc<"runs">, status: QueueStatus, teamId: Id<"teams">, subject: string, canManage: boolean): Promise<QueueEntry> {
+  const [report, target] = await Promise.all([ctx.db.get("reports", run.reportId), ctx.db.get("targets", run.targetId)]);
+  let plan: QueueEntry["plan"] = null;
+  const related = run.teamId === teamId && report?.teamId === teamId && target?.teamId === teamId && report.targetId === target._id && run.plan.origin === target.origin;
+  if (related) {
+    try { await validateVerification(ctx, run); plan = buildPlan(run.plan); } catch { /* Invalid persisted plans are not reviewable through this boundary. */ }
+  }
+  const requestedByCurrentUser = run.requestedBy === subject;
+  const approvalBlock: QueueEntry["approvalBlock"] = !plan ? "invalid_context" : !canManage ? "role" : status === "queued" ? "already_approved" : requestedByCurrentUser ? "self" : !target?.enabled ? "target_disabled" : null;
+  return {
+    runId: run._id, teamId, status, requestedAt: run._creationTime, requestedBy: run.requestedBy, requestedByCurrentUser,
+    approvedBy: run.approvedBy ?? null, approvedAt: run.approvedAt ?? null,
+    report: plan && report ? { title: report.title, description: report.description } : null,
+    target: plan && target ? { name: target.name, origin: target.origin, enabled: target.enabled } : null,
+    plan, canApprove: approvalBlock === null, canCancel: canManage, approvalBlock,
+    ...(run.verification && plan ? { verificationSourceRunId: run.verification.sourceRunId } : {}),
+  };
+}
+
+export const queue = query({
+  args: { teamId: v.id("teams") },
+  handler: async (ctx, { teamId }): Promise<QueueData> => {
+    const { identity, membership } = await requirePermission(ctx, teamId, "read");
+    const canManage = can(membership.role, "run:approve");
+    const [awaiting, queued] = await Promise.all([
+      ctx.db.query("runs").withIndex("by_team_status", (q) => q.eq("teamId", teamId).eq("status", "awaiting_approval")).order("asc").take(51),
+      ctx.db.query("runs").withIndex("by_team_status", (q) => q.eq("teamId", teamId).eq("status", "queued")).order("asc").take(51),
+    ]);
+    const [awaitingEntries, queuedEntries] = await Promise.all([
+      Promise.all(awaiting.slice(0, 50).map((run) => queueEntry(ctx, run, "awaiting_approval", teamId, identity.subject, canManage))),
+      Promise.all(queued.slice(0, 50).map((run) => queueEntry(ctx, run, "queued", teamId, identity.subject, canManage))),
+    ]);
+    return {
+      canManage,
+      awaiting: awaitingEntries,
+      queued: queuedEntries,
+      hasMoreAwaiting: awaiting.length > 50,
+      hasMoreQueued: queued.length > 50,
+    };
+  },
+});
+
+type InspectedRun = {
+  runId: Id<"runs">; teamId: Id<"teams">; status: Doc<"runs">["status"];
+  requestedAt: number; requestedBy: string; approvedBy: string | null; approvedAt: number | null;
+  claimedBy: string | null; leaseUntil: number | null; completedAt: number | null;
+  report: { title: string; description: string } | null;
+  target: { name: string; origin: string; enabled: boolean } | null;
+  plan: Doc<"runs">["plan"] | null; observation: RunObservation;
+  verificationSourceRunId?: Id<"runs">;
+};
+type RunHistoryEntry = Pick<InspectedRun, "runId" | "teamId" | "status" | "requestedAt" | "completedAt"> & { reportTitle: string | null; targetOrigin: string | null; observationKind: RunObservation["kind"] };
+type RunHistory = { teamId: Id<"teams">; status: Doc<"runs">["status"]; entries: RunHistoryEntry[]; hasMore: boolean };
+type RunInspection = { run: InspectedRun; events: { id: Id<"events">; kind: RunEventKind; actor: string; at: number }[]; hasMoreEvents: boolean; omittedEvents: boolean };
+
+async function inspectRecord(ctx: QueryCtx, run: Doc<"runs">): Promise<InspectedRun> {
+  const [report, target] = await Promise.all([ctx.db.get("reports", run.reportId), ctx.db.get("targets", run.targetId)]);
+  let plan: InspectedRun["plan"] = null;
+  if (report?.teamId === run.teamId && target?.teamId === run.teamId && report.targetId === target._id && run.plan.origin === target.origin) {
+    try { plan = buildPlan(run.plan); } catch { /* Withhold invalid or cross-team review context. */ }
+  }
+  return {
+    runId: run._id, teamId: run.teamId, status: run.status, requestedAt: run._creationTime, requestedBy: run.requestedBy,
+    approvedBy: run.approvedBy ?? null, approvedAt: run.approvedAt ?? null, claimedBy: run.claimedBy ?? null,
+    leaseUntil: run.leaseUntil ?? null, completedAt: run.completedAt ?? null,
+    report: plan && report ? { title: report.title, description: report.description } : null,
+    target: plan && target ? { name: target.name, origin: target.origin, enabled: target.enabled } : null,
+    plan, observation: inspectObservation({ status: run.status, plan, result: run.result, failureCode: run.failureCode }),
+    ...(run.verification && plan ? { verificationSourceRunId: run.verification.sourceRunId } : {}),
+  };
+}
+
+export const history = query({
+  args: { teamId: v.id("teams"), status: runStatus },
+  handler: async (ctx, { teamId, status }): Promise<RunHistory> => {
+    await requirePermission(ctx, teamId, "read");
+    const records = await ctx.db.query("runs").withIndex("by_team_status", (q) => q.eq("teamId", teamId).eq("status", status)).order("desc").take(51);
+    const entries = await Promise.all(records.slice(0, 50).map(async (record): Promise<RunHistoryEntry> => {
+      const run = await inspectRecord(ctx, record);
+      return { runId: run.runId, teamId, status, requestedAt: run.requestedAt, completedAt: run.completedAt, reportTitle: run.report?.title ?? null, targetOrigin: run.target?.origin ?? null, observationKind: run.observation.kind };
+    }));
+    return { teamId, status, entries, hasMore: records.length > 50 };
+  },
+});
+
+export const inspect = query({
+  args: { teamId: v.id("teams"), runId: v.id("runs") },
+  handler: async (ctx, { teamId, runId }): Promise<RunInspection> => {
+    await requirePermission(ctx, teamId, "read");
+    const record = await ctx.db.get("runs", runId);
+    if (!record || record.teamId !== teamId) throw new ConvexError("NOT_FOUND");
+    const candidates = await ctx.db.query("events").withIndex("by_team_entity_at", (q) => q.eq("teamId", teamId).eq("entityId", runId)).order("desc").take(101);
+    const window = candidates.slice(0, 100);
+    const relevant = window.filter((event) => lifecycleEvents.some((kind) => kind === event.kind));
+    return {
+      run: await inspectRecord(ctx, record),
+      events: relevant.reverse().map((event) => ({ id: event._id, kind: event.kind as RunEventKind, actor: event.actor, at: event.at })),
+      hasMoreEvents: candidates.length > 100, omittedEvents: relevant.length !== window.length,
+    };
   },
 });

@@ -1,6 +1,8 @@
 import { ConvexError } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
+import type { Doc } from "../_generated/dataModel";
+import type { UserIdentity } from "convex/server";
 import { can, type Permission } from "../../src/lib/domain/permissions";
 
 export async function requireIdentity(ctx: QueryCtx | MutationCtx) {
@@ -9,13 +11,22 @@ export async function requireIdentity(ctx: QueryCtx | MutationCtx) {
   return identity;
 }
 
-export async function requirePermission(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">, permission: Permission) {
+export async function requireMembership(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">): Promise<{ identity: UserIdentity; membership: Doc<"memberships"> }> {
   const identity = await requireIdentity(ctx);
   const membership = await ctx.db.query("memberships").withIndex("by_team_subject", (q) =>
     q.eq("teamId", teamId).eq("subject", identity.subject),
   ).unique();
-  if (!membership || !can(membership.role, permission)) throw new ConvexError("FORBIDDEN");
+  if (!membership) throw new ConvexError("FORBIDDEN");
   return { identity, membership };
+}
+
+export async function requirePermission(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">, permission: Permission) {
+  const current = await requireMembership(ctx, teamId);
+  if (!can(current.membership.role, permission)) throw new ConvexError("FORBIDDEN");
+  const team = await ctx.db.get("teams", teamId);
+  if (!team) throw new ConvexError("NOT_FOUND");
+  if (team.deletion || current.membership.retainedForDeletion) throw new ConvexError("TEAM_DELETED");
+  return current;
 }
 
 export async function audit(ctx: MutationCtx, teamId: Id<"teams">, actor: string, kind: string, entityId: string) {

@@ -119,8 +119,9 @@ describe("approval, leases and evidence", () => {
     await dev.mutation(api.runs.claimNext, { teamId });
     await dev.mutation(api.runs.complete, { runId, result: { assertions: [{ step: 0, passed: false }] } });
     const proposalId = await dev.mutation(api.proposals.create, proposal);
-    await expect(dev.mutation(api.proposals.review, { proposalId, decision: "accepted" })).rejects.toThrow("FORBIDDEN");
-    await admin.mutation(api.proposals.review, { proposalId, decision: "accepted" });
+    const expectedSnapshot = (await admin.query(api.proposals.inspect, { teamId, runId, proposalId })).snapshot!;
+    await expect(dev.mutation(api.proposals.review, { teamId, runId, proposalId, decision: "accepted", reviewedAsInert: true, expectedSnapshot })).rejects.toThrow("FORBIDDEN");
+    await admin.mutation(api.proposals.review, { teamId, runId, proposalId, decision: "accepted", reviewedAsInert: true, expectedSnapshot });
     expect((await dev.query(api.proposals.list, { teamId }))[0].status).toBe("accepted");
     const events = await t.run(async (ctx) => ctx.db.query("events").withIndex("by_team", (q) => q.eq("teamId", teamId)).collect());
     expect(events.some((event) => event.kind === "proposal.accepted")).toBe(true);
