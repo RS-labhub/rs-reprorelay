@@ -1,0 +1,107 @@
+import { randomBytes } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
+import { z } from "zod";
+import type { RunResult } from "../domain/plan";
+import { CAPABILITY_TTL_MS, localWorkerOrigin, MIN_WORKER_LIFETIME_MS, PAIRING_TTL_MS, REPORT_BUDGET_MS, teamIdSchema, WorkerError, workerErrorCodes, workerIdSchema, workerRunSchema, workerSecretSchema, type WorkerFailure, type WorkerRun } from "../domain/worker";
+
+const pairSchema = z.object({ requestId: workerIdSchema, comparison: z.string().regex(/^[A-F0-9]{4}-[A-F0-9]{4}$/), expiresAt: z.number().finite() }).strict();
+const redemptionSchema = z.discriminatedUnion("status", [z.object({ status: z.literal("pending") }).strict(), z.object({ status: z.literal("approved"), capability: workerSecretSchema, teamId: teamIdSchema, expiresAt: z.number().finite() }).strict()]);
+export interface PairingNotice { comparison: string; approvalUrl: string; expiresAt: number }
+
+/** Node/CLI only. Proofs never enter URLs, stdout, environment variables, files, or child-process arguments. */
+export class LocalWorkerClient {
+  #origin: string;
+  #capability?: string;
+  #expiresAt = 0;
+  #attemptedPair = false;
+  constructor(origin: string | undefined, private readonly http: typeof fetch = fetch) { this.#origin = localWorkerOrigin(origin); }
+  toJSON(): Record<string, never> { return {}; }
+
+  async #post(action: string, secret: string, body: unknown, signal?: AbortSignal): Promise<{ status: number; value: unknown }> {
+    let response: Response;
+    try {
+      response = await this.http(`${this.#origin}/api/worker/${action}`, {
+        method: "POST", redirect: "error", credentials: "omit", cache: "no-store",
+        headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
+        signal: AbortSignal.any([AbortSignal.timeout(REPORT_BUDGET_MS + 2000), ...(signal ? [signal] : [])]),
+      });
+    } catch { throw new WorkerError("RECONCILE_REQUIRED"); }
+    let value: unknown;
+    try {
+      // Successful broker responses contain only bounded plans and pairing metadata.
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      try {
+        while (true) {
+          const { value: chunk, done } = await reader.read();
+          if (done) break;
+          size += chunk.byteLength;
+          if (size > 65_536) throw new Error();
+          chunks.push(chunk);
+        }
+        value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      } finally { void reader.cancel().catch(() => {}); }
+    } catch { throw new WorkerError(response.ok ? "INVALID_REQUEST" : "BACKEND_UNAVAILABLE"); }
+    if (!response.ok) {
+      const parsed = z.object({ error: z.enum(workerErrorCodes) }).safeParse(value);
+      throw new WorkerError(parsed.success ? parsed.data.error : "BACKEND_UNAVAILABLE");
+    }
+    return { status: response.status, value };
+  }
+
+  async pair(notify: (notice: PairingNotice) => void, signal?: AbortSignal): Promise<{ teamId: string; expiresAt: number }> {
+    if (this.#attemptedPair) throw new WorkerError("INVALID_STATE");
+    this.#attemptedPair = true;
+    const proof = randomBytes(32).toString("base64url");
+    let requestId: string | undefined;
+    try {
+      const created = await this.#post("pair", proof, {}, signal);
+      const parsed = pairSchema.safeParse(created.value);
+      if (!parsed.success || parsed.data.expiresAt <= Date.now() || parsed.data.expiresAt > Date.now() + PAIRING_TTL_MS + 1000) throw new WorkerError("INVALID_REQUEST");
+      const pair = parsed.data;
+      requestId = pair.requestId;
+      notify({ comparison: pair.comparison, expiresAt: pair.expiresAt, approvalUrl: `${this.#origin}/app?workerRequestId=${pair.requestId}` });
+      const deadline = AbortSignal.any([AbortSignal.timeout(Math.max(1, pair.expiresAt - Date.now())), ...(signal ? [signal] : [])]);
+      while (!deadline.aborted) {
+        const response = await this.#post("redeem", proof, { requestId }, deadline);
+        const redeemed = redemptionSchema.safeParse(response.value);
+        if (!redeemed.success) throw new WorkerError("INVALID_REQUEST");
+        if (redeemed.data.status === "approved") {
+          const { capability, expiresAt, teamId } = redeemed.data;
+          if (response.status !== 200 || expiresAt - Date.now() < MIN_WORKER_LIFETIME_MS || expiresAt > Date.now() + CAPABILITY_TTL_MS + 1000) throw new WorkerError("REAUTH_REQUIRED");
+          this.#capability = capability;
+          this.#expiresAt = expiresAt;
+          return { teamId, expiresAt };
+        }
+        if (response.status !== 202) throw new WorkerError("INVALID_REQUEST");
+        // Only explicit pending responses are polled, never network errors or claims.
+        await wait(1000, undefined, { signal: deadline });
+      }
+      throw new WorkerError("PAIRING_UNAVAILABLE");
+    } catch (error) {
+      if (requestId) { try { await this.#post("cancel", proof, { requestId }); } catch { /* TTL is the backstop. No retries. */ } }
+      throw error instanceof WorkerError ? error : new WorkerError("PAIRING_UNAVAILABLE");
+    }
+  }
+
+  #credential(): string {
+    if (!this.#capability || this.#expiresAt <= Date.now()) throw new WorkerError("INVALID_CREDENTIAL");
+    return this.#capability;
+  }
+  async claim(): Promise<WorkerRun | null> {
+    if (this.#expiresAt - Date.now() < MIN_WORKER_LIFETIME_MS) throw new WorkerError("REAUTH_REQUIRED");
+    const { value } = await this.#post("claim", this.#credential(), {});
+    const parsed = z.object({ run: workerRunSchema.nullable() }).strict().safeParse(value);
+    if (!parsed.success) throw new WorkerError("RECONCILE_REQUIRED");
+    return parsed.data.run;
+  }
+  async complete(result: RunResult): Promise<void> { await this.#post("complete", this.#credential(), { result }); }
+  async fail(failureCode: WorkerFailure): Promise<void> { await this.#post("fail", this.#credential(), { failureCode }); }
+  async revoke(): Promise<void> {
+    const capability = this.#capability;
+    this.#capability = undefined;
+    if (capability) { try { await this.#post("revoke", capability, {}); } catch { /* Closed/expired grants require no retry. */ } }
+  }
+}

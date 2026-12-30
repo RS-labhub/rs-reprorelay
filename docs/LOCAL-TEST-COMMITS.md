@@ -52,3 +52,11 @@ An initial junction-based snapshot passed check but failed Turbopack dependency 
 - Focused validation: `bun run test tests/unit/worker-http.test.ts`, all 21 tests passed.
 - Cumulative validation: `bun run check` passed lint, TypeScript and all 117 tests in the isolated snapshot.
 - Application route wiring and real-session pairing remain excluded and unverified.
+
+## 6. Injected local worker client transport
+
+- Files: `src/lib/factory/worker-client.ts`, `tests/unit/worker-client.test.ts`.
+- Acceptance: reject remote origins, retain credentials only in memory, suppress provider details, cancel rather than retry lost redemption, enforce request deadlines/response bounds and avoid replay after uncertain claim or terminal responses.
+- Focused validation: `bun run test tests/unit/worker-client.test.ts`, all 10 tests passed with an injected mock HTTP function, including five concurrent local regression additions reviewed before staging.
+- Cumulative validation: `bun run check` passed lint, TypeScript and all 127 tests in the isolated snapshot.
+- Shared source hashes are compared with the tested snapshot before staging; no browser client, live route, backend adapter or execution entry point is included.
