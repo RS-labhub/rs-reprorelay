@@ -43,3 +43,12 @@ An initial junction-based snapshot passed check but failed Turbopack dependency 
 - Focused validation: `bun run test tests/unit/worker-broker.test.ts`, all 27 tests passed.
 - Cumulative validation: `bun run check` passed lint, TypeScript and all 96 tests in the isolated snapshot.
 - Backend operations remain injected; no WorkOS/Convex adapter, credential endpoint, execution CLI or live authentication was committed or exercised.
+
+## 5. Local HTTP transport boundaries with mocked authentication
+
+- Files: `src/lib/factory/worker-http.ts`, `tests/unit/worker-http.test.ts`.
+- Acceptance: reject disabled/hosted/spoofed requests, separate CLI and browser credential modes, require same-origin JSON for browser mutations, bound payloads, sanitize errors and block claims without execution opt-in.
+- Tests construct in-memory Request/Response objects with injected synthetic authentication and backend operations; no listener, live route, account or remote request is involved.
+- Focused validation: `bun run test tests/unit/worker-http.test.ts`, all 21 tests passed.
+- Cumulative validation: `bun run check` passed lint, TypeScript and all 117 tests in the isolated snapshot.
+- Application route wiring and real-session pairing remain excluded and unverified.
