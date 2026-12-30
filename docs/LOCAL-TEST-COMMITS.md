@@ -1,0 +1,20 @@
+# Local-only test commit ledger
+
+## Scope
+
+The operator approved small commits of existing local tests and their required non-UI implementation on 2026-12-30.
+UI components/routes/styles, Convex functions/schema/generated bindings, cloud configuration, dependency changes and tests requiring those pending changes are excluded.
+This ledger records isolated validation, not live-service verification or completion of the full application.
+
+Validation starts from an exported committed baseline and adds only each selected group cumulatively, without copying environment files or unrelated working-tree changes.
+Existing installed dependencies were copied into the temporary snapshot without an installation or network request; this is not a fresh lockfile-install test.
+The shared frontend, build output and occupied fixture ports remain untouched.
+An initial junction-based snapshot passed check but failed Turbopack dependency resolution, and a Webpack diagnostic attempt also failed; replacing only the temporary dependency junction with a physical copy allowed the unchanged standard build command to pass.
+
+## 1. Recorded run observation classification
+
+- Files: `src/lib/domain/run-inspection.ts`, `tests/unit/run-inspection.test.ts`.
+- Acceptance: distinguish completed matches/mismatches from recorded execution/cleanup/lease failures; withhold malformed or absent results and never interpret running state as completed evidence.
+- Focused validation: `bun run test tests/unit/run-inspection.test.ts`, all 10 tests passed.
+- Cumulative validation: `bun run check` passed lint, TypeScript and all 51 tests; `bun run build` passed in the physical-dependency snapshot.
+- No UI component, backend contract, registration or browser behavior was changed, so no browser suite was needed for this group.
