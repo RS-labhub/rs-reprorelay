@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_EVIDENCE_BYTES, prepareEvidencePng } from "../../src/lib/domain/evidence";
+import { can } from "../../src/lib/domain/permissions";
 import { pngChunk, syntheticPng } from "../fixtures/evidence-png";
 
 function appendBeforeEnd(png: ArrayBuffer, chunk: Uint8Array): ArrayBuffer {
@@ -54,5 +55,11 @@ describe("bounded evidence PNG containers", () => {
     for (const chunk of extra) { fragmented.set(chunk, offset); offset += chunk.length; }
     fragmented.set(original.subarray(33), offset);
     expect(() => prepareEvidencePng(fragmented.buffer)).toThrow("INVALID_EVIDENCE_PNG");
+  });
+  it("grants evidence write to developers+, review to admins+, and neither to viewers", () => {
+    for (const role of ["owner", "admin", "developer", "viewer"] as const) {
+      expect(can(role, "evidence:write")).toBe(role !== "viewer");
+      expect(can(role, "evidence:review")).toBe(role === "owner" || role === "admin");
+    }
   });
 });
