@@ -6,12 +6,14 @@ import { checkPublicDns, requestAllowed } from "../integrations/network-policy";
 import { buildPlan, planSchema, safePath, validateResult, type ReproductionPlan, type RunResult } from "../domain/plan";
 import { bounded, BROWSER_BUDGET_MS } from "../domain/worker";
 import type { Browser } from "playwright";
+import { createWorkerCapture, type ArtifactCapture } from "./worker-artifact";
 
 /** Local mode is fixture-only; it cannot be selected through a Convex report or target. */
-export async function executeInContext(context: BrowserContext, input: ReproductionPlan, outputDir: string, mode: "cloud" | "local-fixture" = "cloud"): Promise<RunResult> {
+export async function executeInContext(context: BrowserContext, input: ReproductionPlan, outputDir: string, mode: "cloud" | "local-fixture" = "cloud", fixtureCapture?: ArtifactCapture): Promise<RunResult> {
   const plan = mode === "cloud" ? buildPlan(input) : planSchema.parse(input);
   if (mode === "local-fixture" && plan.origin !== "http://127.0.0.1:3100") throw new Error("Only the local test fixture is permitted");
   safePath(plan.path);
+  const capture = mode === "cloud" ? await createWorkerCapture(outputDir, plan) : fixtureCapture;
   context.setDefaultTimeout(5000);
   context.setDefaultNavigationTimeout(15000);
   await context.route("**/*", async (route) => {
@@ -25,8 +27,8 @@ export async function executeInContext(context: BrowserContext, input: Reproduct
     page.on("popup", (popup) => { void popup.close(); });
     page.on("dialog", (dialog) => { void dialog.dismiss(); });
   });
+  if (!capture) await mkdir(outputDir, { recursive: true });
   const page = await context.newPage();
-  await mkdir(outputDir, { recursive: true });
   const watchdog = setTimeout(() => { void context.close().catch(() => {}); }, 90_000);
   const assertions: RunResult["assertions"] = [];
   try {
@@ -39,7 +41,10 @@ export async function executeInContext(context: BrowserContext, input: Reproduct
         const observed = (await locator.innerText()).trim();
         assertions.push({ step, passed: observed === action.expected });
         // Raw observed text isn't sent to Convex; screenshot is local and may contain sensitive data.
-        await page.screenshot({ path: join(outputDir, `assertion-${step}.png`), animations: "disabled", timeout: 5000 });
+        if (capture) {
+          const png = await page.screenshot({ type: "png", animations: "disabled", timeout: 5000 });
+          await capture.record(step, Uint8Array.from(png).buffer);
+        } else await page.screenshot({ path: join(outputDir, `assertion-${step}.png`), animations: "disabled", timeout: 5000 });
       }
     }
     return validateResult(plan, { assertions });

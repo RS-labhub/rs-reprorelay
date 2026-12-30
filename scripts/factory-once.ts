@@ -1,42 +1,40 @@
-import { resolve } from "node:path";
-import { ConvexHttpClient } from "convex/browser";
-import { api } from "../convex/_generated/api";
-import type { Id } from "../convex/_generated/dataModel";
-import { mastra } from "../src/mastra";
-import { runWithAnchor } from "../src/lib/factory/browser-runner";
-import { AnchorError } from "../src/lib/integrations/anchor";
+import { LocalWorkerClient } from "../src/lib/factory/worker-client";
+import { executeWorkerOnce, requireWorkerExecution } from "../src/lib/factory/worker-once";
+import { WorkerError } from "../src/lib/domain/worker";
 
 async function main() {
-  const url = process.env.NEXT_PUBLIC_CONVEX_URL;
-  const token = process.env.REPRORELAY_WORKER_TOKEN;
-  const teamId = process.env.REPRORELAY_TEAM_ID;
-  if (!url || !token || !teamId) throw new Error("Configure Convex URL, team ID, and a WorkOS worker access token in .env.local");
-  if (process.env.REPRORELAY_ENABLE_ANCHOR !== "true" || !process.env.ANCHORBROWSER_API_KEY) {
-    throw new Error("Anchor key and explicit paid execution opt-in are required before claiming a run");
-  }
-  if (!/^[a-zA-Z0-9]+$/.test(teamId)) throw new Error("Invalid team ID");
-  const convex = new ConvexHttpClient(url);
-  convex.setAuth(token);
-  const run = await convex.mutation(api.runs.claimNext, { teamId: teamId as Id<"teams"> });
-  if (!run) { console.log("No approved, enabled run is available."); return; }
+  requireWorkerExecution(process.argv.slice(2), process.env);
+  const [{ mastra }, { runWithAnchor }] = await Promise.all([import("../src/mastra"), import("../src/lib/factory/browser-runner")]);
+  const client = new LocalWorkerClient(process.env.REPRORELAY_WORKER_ORIGIN);
+  const controller = new AbortController();
+  const interrupt = () => controller.abort();
+  process.once("SIGINT", interrupt);
+  process.once("SIGTERM", interrupt);
   try {
-    const workflow = await mastra.getWorkflow("reproductionWorkflow").createRun();
-    const planned = await workflow.start({ inputData: run.plan });
-    if (planned.status !== "success") throw new Error("Plan validation failed");
-    const result = await runWithAnchor(planned.result, resolve("artifacts", run._id));
-    await convex.mutation(api.runs.complete, { runId: run._id, result });
-    console.log("Run completed. Assertion outcomes stored in Convex; screenshots remain private on this machine.");
-  } catch (error) {
-    const failureCode = error instanceof AnchorError ? error.code : "execution_failed";
-    await convex.mutation(api.runs.fail, { runId: run._id, failureCode });
-    // No vendor messages, URLs or tokens leave the process.
-    throw new Error(`Run failed (${failureCode}). Check vendor session cleanup before requesting a retry.`);
+    const paired = await client.pair(({ comparison, approvalUrl }) => {
+      console.log(`Compare this non-secret pairing phrase in your signed-in local browser: ${comparison}`);
+      console.log(`Open Worker pairing in your signed-in local workspace: ${approvalUrl}`);
+      console.log("Compare the phrase and explicitly select a developer/admin/owner team. Approval lets this opted-in CLI continue toward one independently approved run.");
+    }, controller.signal);
+    console.log(`Approved team ID (REPRORELAY_TEAM_ID): ${paired.teamId}`);
+    const status = await executeWorkerOnce(client, async (plan) => {
+      const workflow = await mastra.getWorkflow("reproductionWorkflow").createRun();
+      const planned = await workflow.start({ inputData: plan });
+      if (planned.status !== "success") throw new WorkerError("INVALID_STATE");
+      return planned.result;
+    }, (plan, outputDir, signal) => runWithAnchor(plan, outputDir, signal), controller.signal);
+    console.log(status === "empty" ? "No approved, enabled run is available. No browser was started." : "Run completed. Assertion outcomes stored in Convex; screenshots remain private on this machine.");
+  } finally {
+    process.removeListener("SIGINT", interrupt);
+    process.removeListener("SIGTERM", interrupt);
+    await client.revoke();
   }
 }
 
 main().catch((error: unknown) => {
-  // Only errors we create are safe; Convex/network errors may carry credentials or payloads.
-  const known = error instanceof Error && /^(Configure Convex|Anchor key|Invalid team|Run failed)/.test(error.message);
-  console.error(known ? (error as Error).message : "Factory could not finish. Check configuration, membership, approval and token expiry locally.");
+  // No provider bodies, credentials, stack traces, or arbitrary error strings leave the process.
+  const code = error instanceof WorkerError ? error.code : "BACKEND_UNAVAILABLE";
+  console.error(`Factory stopped (${code}).`);
+  console.error(code === "DISABLED" ? "Local broker configuration, Anchor key, paid-execution opt-in, and --execute are required before pairing. Do not enable paid execution without separate approval." : "Check local pairing, membership, token expiry, and run state. For uncertain claims/results or cleanup failures, inspect the exact run and vendor sessions before requesting a new approved run; do not retry blindly.");
   process.exitCode = 1;
 });

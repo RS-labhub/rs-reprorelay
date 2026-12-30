@@ -1,7 +1,7 @@
-import { resolve } from "node:path";
 import { buildPlan, validateResult, type ReproductionPlan, type RunResult } from "../domain/plan";
 import { bounded, BROWSER_BUDGET_MS, CLEANUP_BUDGET_MS, localWorkerOrigin, REPORT_BUDGET_MS, WorkerError, type WorkerFailure, type WorkerRun } from "../domain/worker";
 import { AnchorError } from "../integrations/anchor";
+import { workerArtifactDirectory } from "./worker-artifact";
 
 export interface WorkerOperations {
   claim(): Promise<WorkerRun | null>;
@@ -27,7 +27,7 @@ export async function executeWorkerOnce(client: WorkerOperations, validate: (pla
     if (run.leaseUntil - Date.now() < BROWSER_BUDGET_MS + CLEANUP_BUDGET_MS + REPORT_BUDGET_MS + 5000) throw new WorkerError("INVALID_STATE");
     const signal = AbortSignal.any([AbortSignal.timeout(BROWSER_BUDGET_MS), ...(externalSignal ? [externalSignal] : [])]);
     if (signal.aborted) throw new WorkerError("INVALID_STATE");
-    result = validateResult(plan, await bounded(execute(planned, resolve("artifacts", run.id), signal), BROWSER_BUDGET_MS + CLEANUP_BUDGET_MS, "RECONCILE_REQUIRED"));
+    result = validateResult(plan, await bounded(execute(planned, workerArtifactDirectory(run.id), signal), BROWSER_BUDGET_MS + CLEANUP_BUDGET_MS, "RECONCILE_REQUIRED"));
   } catch (error) {
     const code = error instanceof AnchorError ? error.code : "execution_failed";
     try { await client.fail(code); } catch { throw new WorkerError("RECONCILE_REQUIRED"); }
