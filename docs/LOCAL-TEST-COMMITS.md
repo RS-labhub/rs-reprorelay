@@ -117,3 +117,12 @@ Dependency installation reproducibility and the documented Node runtime upgrade 
 - Focused validation: `bun run test tests/unit/invitation.test.ts`, both tests passed using only local Web Crypto and URL parsing.
 - Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 165 tests across 15 files.
 - No invitation UI, database functions, memberships, real links, identity provider or cloud operation is included.
+
+## 13. Bounded synthetic PNG container validation
+
+- Files: `src/lib/domain/evidence.ts`, `tests/fixtures/evidence-png.ts`, and only the PNG-validation lines of `tests/unit/evidence.test.ts`.
+- Acceptance: preserve bounded supported still-image containers, strip ancillary metadata and reject malformed/checksum-corrupted/oversized/animated/fragmented inputs without decoding pixels or accessing real files.
+- Focused validation: `bun run test tests/unit/evidence.test.ts`, all six selected PNG tests passed.
+- Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 171 tests across 16 files.
+- The permission import and evidence-role test are deliberately not staged because they require the excluded permission/backend changes; the full shared working file is preserved unchanged.
+- No Convex storage operation, UI image code, real artifact or cloud operation is included.
