@@ -2,7 +2,7 @@ import { authkitProxy } from "@workos-inc/authkit-nextjs";
 import { NextResponse, type NextRequest, type NextFetchEvent } from "next/server";
 import { authConfigured } from "./lib/config";
 
-const workosProxy = authkitProxy({ middlewareAuth: { enabled: true, unauthenticatedPaths: ["/", "/sign-in", "/callback"] } });
+const workosProxy = authkitProxy({ middlewareAuth: { enabled: true, unauthenticatedPaths: ["/", "/sign-in", "/callback", "/join"] } });
 
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   // Missing credentials never grant access: data lives behind Convex auth/RBAC.
@@ -16,4 +16,4 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
   return workosProxy(request, event);
 }
 
-export const config = { matcher: ["/", "/sign-in", "/sign-out", "/callback", "/app/:path*", "/api/workspace"] };
+export const config = { matcher: ["/", "/sign-in", "/sign-out", "/callback", "/join", "/app/:path*", "/api/workspace/:path*"] };
