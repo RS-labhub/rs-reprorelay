@@ -177,3 +177,13 @@ No UI component/style/route, Convex/backend/auth grant, cloud configuration, dep
 - Cumulative isolated validation: `bun run check` passed lint, application TypeScript and all 198 tests across 21 files; standard `bun run build` passed with worker/Anchor flags false and Next.js telemetry disabled.
 - The owned environment-free snapshot was refreshed from `45d33f8` before adding only this existing portable helper and test; dependencies were reused without installation, and no shared build output or frontend/fixture port was used.
 - No React component, account lookup, route, UI wiring or browser behavior is included, so browser/pipeline suites were not rerun; the supplied names in these tests are synthetic.
+
+## 19. Pure inert proposal-draft boundary
+
+- Files: `src/lib/domain/proposal-draft.ts`, `tests/unit/proposal-draft.test.ts`.
+- Acceptance: bind exact supplied context and original text, validate completed recorded evidence, reject unsupported paths/revisions/aliases/authority fields/no-op edits and enforce per-file/aggregate UTF-8 byte, line and file-count budgets without accessing or changing a repository.
+- Focused validation on 2026-12-30: `bun run test tests/unit/proposal-draft.test.ts`, all 42 synthetic cases passed.
+- Final cumulative isolated validation: `bun run check` passed lint, application TypeScript and all 240 tests across 22 files; standard `bun run build` passed with worker/Anchor flags false and Next.js telemetry disabled.
+- The first cumulative check passed lint/TypeScript and 238 tests but two existing Convex tests exceeded their unchanged five-second deadlines; one unchanged full-check rerun passed all 240 before the passing build, with no assertion, configuration, timeout or source changes.
+- The owned snapshot was refreshed from `ee83fd8` before adding only this existing helper/test, reusing dependencies without installation or private environment files; shared build output, frontend/fixture ports and other sessions' authorization/worker-artifact/run-safeguard/P2 work were untouched.
+- This pure validator is not wired into any workflow, route, UI, worker or backend; it establishes supplied-data consistency, not repository provenance, generation, authorization, application or a verified fix, and browser/pipeline suites were not rerun because browser behavior did not change.
