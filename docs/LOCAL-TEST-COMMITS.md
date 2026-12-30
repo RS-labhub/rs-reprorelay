@@ -26,3 +26,11 @@ An initial junction-based snapshot passed check but failed Turbopack dependency 
 - Focused validation: `bun run test tests/unit/workflow-contracts.test.ts`, all 12 tests passed.
 - Cumulative validation: `bun run check` passed lint, TypeScript and all 63 tests in the isolated snapshot.
 - No workflow registration, UI, backend or browser behavior changed; the final cumulative build is recorded separately below.
+
+## 3. Unregistered deterministic observation workflow
+
+- Files: `src/mastra/workflows/recorded-observation.ts`, `tests/unit/recorded-observation-workflow.test.ts`.
+- Acceptance: execute the two schema-bound local Mastra steps, preserve failure distinctions, reject malformed input and leave the application's workflow registration unchanged.
+- Focused validation: `bun run test tests/unit/recorded-observation-workflow.test.ts`, all six tests passed, including an actual local workflow run with a fetch tripwire reporting zero calls.
+- Cumulative validation: `bun run check` passed lint, TypeScript and all 69 tests in the isolated snapshot.
+- No model, durable storage, route, application registration or worker integration was added.
