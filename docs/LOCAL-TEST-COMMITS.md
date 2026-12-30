@@ -93,3 +93,11 @@ Dependency installation reproducibility and the documented Node runtime upgrade 
 - These are portable data validators and tests only, with no React, route, vendor client, backend function or UI component dependency.
 - Focused validation: `bun run test tests/unit/plan-draft.test.ts`, all six tests passed.
 - Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 153 tests across 12 files.
+
+## 10. Inert proposal text and semantic snapshot contracts
+
+- Files: `src/lib/domain/proposal-review.ts`, `tests/unit/proposal-review.test.ts`.
+- Acceptance: bound inert revision/summary/diff data, preserve literal text, expose control characters, compare exact semantic snapshots and withhold malformed observations without claiming patch applicability.
+- Focused validation: `bun run test tests/unit/proposal-review.test.ts`, all five tests passed.
+- Cumulative isolated validation: `bun run check` passed lint, TypeScript and all 158 tests across 13 files.
+- Only portable text/data helpers are included, not proposal UI, Convex review operations, repository access or generation.
