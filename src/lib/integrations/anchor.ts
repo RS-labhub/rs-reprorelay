@@ -10,7 +10,8 @@ export class AnchorBrowser {
     if (!apiKey) throw new Error("ANCHORBROWSER_API_KEY is required");
   }
 
-  async createSession(origin: string): Promise<{ id: string; cdpUrl: string }> {
+  async createSession(origin: string, signal?: AbortSignal): Promise<{ id: string; cdpUrl: string }> {
+    signal?.throwIfAborted();
     // Never automatically retry creation: a timeout may already have allocated a paid session.
     const response = await this.http("https://api.anchorbrowser.io/v1/sessions", {
       method: "POST",
@@ -22,7 +23,7 @@ export class AnchorBrowser {
           recording: { active: false },
         },
       }),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.any([AbortSignal.timeout(30_000), ...(signal ? [signal] : [])]),
     });
     if (!response.ok) throw new AnchorError("execution_failed");
     const payload: unknown = await response.json();

@@ -6,7 +6,7 @@ const { connect } = vi.hoisted(() => ({ connect: vi.fn() }));
 vi.mock("playwright", () => ({ chromium: { connectOverCDP: connect } }));
 vi.mock("../../src/lib/integrations/network-policy", () => ({ checkPublicDns: vi.fn(), requestAllowed: vi.fn() }));
 
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); vi.useRealTimers(); });
 const created = () => Response.json({ data: { id: "session-fixture", cdp_url: "wss://connect.anchorbrowser.io/session-fixture" } });
 const plan = { version: 1 as const, origin: "https://checkout.reprorelay.dev", path: "/", actions: [{ kind: "assert_text" as const, selector: '[data-testid="total"]', expected: "$78" }] };
 
@@ -28,6 +28,38 @@ describe("Anchor lifecycle without paid calls", () => {
     vi.stubEnv("REPRORELAY_ENABLE_ANCHOR", "false");
     await expect(runWithAnchor(plan, "artifacts/test")).rejects.toThrow("disabled");
     expect(connect).not.toHaveBeenCalled();
+  });
+  it("does not create a paid session when the total execution signal is already aborted", async () => {
+    vi.stubEnv("REPRORELAY_ENABLE_ANCHOR", "true");
+    vi.stubEnv("ANCHORBROWSER_API_KEY", "test-only-key");
+    const http = vi.fn();
+    vi.stubGlobal("fetch", http);
+    await expect(runWithAnchor(plan, "artifacts/test", AbortSignal.abort())).rejects.toThrow("execution_failed");
+    expect(http).not.toHaveBeenCalled();
+    expect(connect).not.toHaveBeenCalled();
+  });
+  it("cleans up a known session when total cancellation interrupts an unfinished CDP connection", async () => {
+    vi.stubEnv("REPRORELAY_ENABLE_ANCHOR", "true");
+    vi.stubEnv("ANCHORBROWSER_API_KEY", "test-only-key");
+    const controller = new AbortController();
+    const http = vi.fn().mockResolvedValueOnce(created()).mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", http);
+    connect.mockImplementation(() => { controller.abort(); return new Promise(() => {}); });
+    await expect(runWithAnchor(plan, "artifacts/test", controller.signal)).rejects.toThrow("execution_failed");
+    expect(http).toHaveBeenCalledTimes(2);
+    expect(http.mock.calls[1][1].method).toBe("DELETE");
+  });
+  it("bounds a hung vendor cleanup and reports cleanup failure rather than success", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("REPRORELAY_ENABLE_ANCHOR", "true");
+    vi.stubEnv("ANCHORBROWSER_API_KEY", "test-only-key");
+    const http = vi.fn().mockResolvedValueOnce(created()).mockImplementationOnce(() => new Promise(() => {}));
+    vi.stubGlobal("fetch", http);
+    connect.mockRejectedValue(new Error("sensitive CDP details"));
+    const rejected = expect(runWithAnchor(plan, "artifacts/test")).rejects.toThrow("cleanup_failed");
+    await vi.advanceTimersByTimeAsync(15_001);
+    await rejected;
+    expect(http).toHaveBeenCalledTimes(2);
   });
   it("ends the paid session even if CDP connection fails", async () => {
     vi.stubEnv("REPRORELAY_ENABLE_ANCHOR", "true");

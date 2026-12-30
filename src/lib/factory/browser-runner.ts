@@ -4,6 +4,8 @@ import { chromium, type BrowserContext } from "playwright";
 import { AnchorBrowser, AnchorError } from "../integrations/anchor";
 import { checkPublicDns, requestAllowed } from "../integrations/network-policy";
 import { buildPlan, planSchema, safePath, validateResult, type ReproductionPlan, type RunResult } from "../domain/plan";
+import { bounded, BROWSER_BUDGET_MS } from "../domain/worker";
+import type { Browser } from "playwright";
 
 /** Local mode is fixture-only; it cannot be selected through a Convex report or target. */
 export async function executeInContext(context: BrowserContext, input: ReproductionPlan, outputDir: string, mode: "cloud" | "local-fixture" = "cloud"): Promise<RunResult> {
@@ -47,22 +49,44 @@ export async function executeInContext(context: BrowserContext, input: Reproduct
   }
 }
 
-export async function runWithAnchor(input: ReproductionPlan, outputDir: string): Promise<RunResult> {
+/** Abort stops waiting for an operation, while late resource creation is still disposed of. */
+async function abortable<T>(start: () => Promise<T>, signal: AbortSignal, disposeLate?: (value: T) => Promise<unknown>): Promise<T> {
+  if (signal.aborted) throw new AnchorError("execution_failed");
+  return new Promise<T>((resolve, reject) => {
+    const stopped = () => { signal.removeEventListener("abort", stopped); reject(new AnchorError("execution_failed")); };
+    signal.addEventListener("abort", stopped, { once: true });
+    void Promise.resolve().then(() => {
+      if (signal.aborted) throw new AnchorError("execution_failed");
+      return start();
+    }).then((value) => {
+      if (signal.aborted) {
+        if (disposeLate) void bounded(Promise.resolve().then(() => disposeLate(value)), 15_000, "RECONCILE_REQUIRED").catch(() => {});
+        reject(new AnchorError("execution_failed"));
+      } else resolve(value);
+    }, reject).finally(() => signal.removeEventListener("abort", stopped));
+  });
+}
+
+export async function runWithAnchor(input: ReproductionPlan, outputDir: string, externalSignal?: AbortSignal): Promise<RunResult> {
   if (process.env.REPRORELAY_ENABLE_ANCHOR !== "true") throw new Error("Anchor execution is disabled; explicit operator opt-in is required");
+  const signal = AbortSignal.any([AbortSignal.timeout(BROWSER_BUDGET_MS), ...(externalSignal ? [externalSignal] : [])]);
   const plan = buildPlan(input);
-  await checkPublicDns(plan.origin);
+  await abortable(() => checkPublicDns(plan.origin), signal);
   const anchor = new AnchorBrowser(process.env.ANCHORBROWSER_API_KEY ?? "");
-  const session = await anchor.createSession(plan.origin);
+  const session = await abortable(() => anchor.createSession(plan.origin, signal), signal, (late) => anchor.endSession(late.id));
+  let browser: Browser | undefined;
+  let context: BrowserContext | undefined;
   try {
-    const browser = await chromium.connectOverCDP(session.cdpUrl, { timeout: 15000 });
-    try {
-      const context = await browser.newContext({ serviceWorkers: "block", acceptDownloads: false });
-      try { return await executeInContext(context, plan, outputDir); }
-      finally { await context.close().catch(() => {}); }
-    } finally { await browser.close().catch(() => {}); }
+    browser = await abortable(() => chromium.connectOverCDP(session.cdpUrl, { timeout: 15000 }), signal, (late) => late.close());
+    const connected = browser;
+    context = await abortable(() => connected.newContext({ serviceWorkers: "block", acceptDownloads: false }), signal, (late) => late.close());
+    const active = context;
+    return await abortable(() => executeInContext(active, plan, outputDir), signal);
   } finally {
+    // Browser transport teardown gets one shared five-second budget; vendor cleanup has an independent deadline.
+    await bounded(Promise.allSettled([context?.close(), browser?.close()]), 5000, "RECONCILE_REQUIRED").catch(() => {});
     // A cleanup failure overrides the result: don't label an open paid session as success.
-    try { await anchor.endSession(session.id); }
+    try { await bounded(anchor.endSession(session.id), 15_000, "RECONCILE_REQUIRED"); }
     catch { throw new AnchorError("cleanup_failed"); }
   }
 }
