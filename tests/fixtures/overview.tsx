@@ -4,6 +4,7 @@ import { ConvexProvider, type ConvexReactClient } from "convex/react";
 import { getFunctionName } from "convex/server";
 import type { Id } from "../../convex/_generated/dataModel";
 import { ConnectedTeamOverview } from "../../src/components/workspace/connected-overview";
+import { WorkspaceScreen } from "../../src/components/workspace/workspace-screen";
 import type { RunHistoryData, TeamReports, TeamTargets, VisibleMembership } from "../../src/components/workspace/types";
 
 const teamId = "synthetic_overview_team" as Id<"teams">;
@@ -56,10 +57,16 @@ export function OverviewFixture({ scenario }: { scenario: string }) {
   });
   return <>
     <p className="supporting">Synthetic connected overview fixture. All memberships and activity are supplied test data.</p>
-    <ConvexProvider client={transport.client}><main className="workspace-main"><h1>Team overview</h1>{access !== "ready" ? <p role="alert">{access === "signed_out" ? "Sign in again to confirm your access." : "Team data is hidden while the connection is unavailable."}</p> : <ConnectedTeamOverview key={`${membership.team._id}:${membership.role}`} membership={membership} locked={locked} onOpenReports={(id, create) => setDestination(create ? "new-report" : id ?? "reports")} onOpenTargets={() => setDestination("targets")} onOpenRuns={id => setDestination(id ?? "runs")} />}</main></ConvexProvider>
+    <ConvexProvider client={transport.client}>{scenario.includes("shell") ? <WorkspaceScreen
+      state={access === "ready" ? { kind: "ready", memberships: [membership] } : { kind: access === "signed_out" ? "signed_out" : "unavailable" }}
+      initialLocation={{ team: teamId, section: "overview" }}
+      renderOverview={(selected, navigation, openTargets) => <ConnectedTeamOverview membership={selected} locked={locked || navigation.locked} onOpenReports={(id, create) => create ? navigation.openNewReport() : navigation.openReport(id)} onOpenTargets={openTargets} onOpenRuns={navigation.openRun} />}
+      renderSettings={(_selected, section) => <p>Synthetic {section} destination</p>}
+    /> : <main className="workspace-main"><h1>Team overview</h1>{access !== "ready" ? <p role="alert">{access === "signed_out" ? "Sign in again to confirm your access." : "Team data is hidden while the connection is unavailable."}</p> : <ConnectedTeamOverview key={`${membership.team._id}:${membership.role}`} membership={membership} locked={locked} onOpenReports={(id, create) => setDestination(create ? "new-report" : id ?? "reports")} onOpenTargets={() => setDestination("targets")} onOpenRuns={id => setDestination(id ?? "runs")} />}</main>}</ConvexProvider>
     <aside aria-label="Synthetic overview controls">
       <output aria-label="Overview destination">{destination}</output>
       <output aria-label="Overview mutations">{transport.mutationCount()}</output>
+      <button type="button" onClick={() => setMembership(current => ({ ...current, team: { ...current.team, name: "Team renamed elsewhere" } }))}>Rename team elsewhere</button>
       <button type="button" onClick={() => transport.change("error")}>Simulate activity error</button>
       <button type="button" onClick={() => transport.change("loading")}>Simulate activity loading</button>
       <button type="button" onClick={() => transport.change("ready")}>Restore activity</button>

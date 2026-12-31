@@ -857,3 +857,39 @@ body:has(.settings-dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+.section-team { display: grid; justify-items: end; text-align: right; min-width: 0; max-width: 55%; overflow-wrap: anywhere; }
+.section-team strong { font-weight: 600; }
+.compact-team-id { min-width: 0; }
+.compact-team-id .copy-feedback:not(:empty) { display: block; }
+.section-team { flex: 0 1 auto; }
+.team-id-action { min-height: 44px; }
+.copy-value[data-copied="true"] svg { color: var(--success); }
+.copy-value { display: inline-flex; max-width: 100%; align-items: center; gap: 8px; text-align: inherit; padding: 4px 0; background: none; border: 0; border-radius: 4px; color: var(--ink-secondary); font-size: 13px; }
+.copy-value > :first-child { overflow-wrap: anywhere; user-select: all; min-width: 0; }
+.copy-value svg { flex: none; width: 15px; height: 15px; }
+.copy-value:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.workspace-overview, .overview-activity, .team-context-content { display: grid; gap: 24px; min-width: 0; }
+.overview-next { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.overview-next .panel-heading { flex: 1; padding: 24px; }
+.overview-next .panel-content { padding: 24px 24px 24px 0; }
+.overview-next .form-actions { margin: 0; }
+.overview-activity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; }
+.overview-activity-grid .settings-row { align-items: flex-start; gap: 12px; padding-block: 16px; }
+.overview-activity-grid .settings-row-content { min-width: min(100%, 200px); }
+.overview-activity-grid .settings-row > .button { margin-top: 4px; padding-inline: 12px; }
+.overview-history-window { margin-bottom: 12px; }
+.overview-history-window summary, .overview-run-context summary { cursor: pointer; min-height: 28px; padding-block: 4px; }
+.overview-history-window p { margin-top: 8px; }
+.overview-run-context code { margin-top: 8px; }
+.overview-run-list { max-height: 28rem; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding-inline-end: 8px; }
+.overview-scroll-hint { margin-bottom: 8px; }
+.team-context-content .permission-section { margin-top: 0; }
+@media (max-width: 1199px) {
+  .overview-next { display: block; }
+  .overview-next .panel-content { padding: 0 24px 24px; }
+  .overview-activity-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  .section-team { max-width: 100%; justify-items: start; text-align: left; }
+}

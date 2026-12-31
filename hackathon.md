@@ -526,3 +526,10 @@ Repeated actors keep the same label within the record, missing attribution remai
 Final `bun run check` passed lint, both TypeScript projects and all 712 tests, and `bun run build` passed; the earlier worker-artifact failures did not reproduce outside the sandbox, with all 12 filesystem cases passing.
 All 141 selected synthetic Chrome checks have passing evidence: 136 passed initially, then all 49 Runs/deletion/profile checks passed after correcting stale assertions and improving timeline text spacing; both-theme captures at 1440/1024/390/320px passed overflow, contrast and keyboard checks, with desktop/mobile captures reviewed inline.
 Marked the user-facing copy task complete in `TODO.md` and documented participant labels in `DESIGN.md`; the Impeccable detector reported existing stylesheet advisories outside this copy change, and no backend sync, real account mutation, worker execution or deployment occurred.
+
+### 2026-12-31 - working tree: actionable workspace acceptance
+
+Verified the existing role-sensitive next action, owner invitations and five recent saved reports ahead of team details and permissions, using current authorized report/target queries (`src/components/workspace/{team-overview,connected-overview,workspace-screen,workspace-client}.tsx`).
+Writers reach report creation or approved-target setup as their role permits, viewers inspect stored work, and loading, denied, foreign-team, role-change, disconnected and navigation-lock cases hide obsolete actions.
+The isolated three-task candidate passed `bun run check` with all 692 tests across 47 files, `bun run build` and all ten synthetic Chrome Overview checks, including both-theme desktop and narrow layouts; the shared working tree separately passed 721 tests and its production build.
+Marked the local workspace criterion complete in `TODO.md`; no live collaboration, backend sync or execution is established by these synthetic checks.

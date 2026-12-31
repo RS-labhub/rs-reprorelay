@@ -35,7 +35,7 @@ export function TargetSettings({ membership, targets, actions, onNavigationLockC
     if (await action.perform(() => actions.register({ name: name.trim(), origin: normalized, authorizedToTest: attested }), "Authorized target registered and enabled. No browser run was started.")) { setAdding(false); setName(""); setOrigin(""); setAttested(false); }
   }
   if (action.problem?.denied) return <SettingsFeedback action={action} />;
-  return <TextPanel id="approved-targets" title="Approved targets" focusableHeading description="Exact application origins your team is authorized to test. Registration does not approve or start a browser run.">
+  return <TextPanel id="approved-targets" title="Registered origins" focusableHeading description="Exact application origins your team is authorized to test. Registration does not approve or start a browser run.">
     <div className="settings-toolbar"><p className="supporting">{targets ? `${targets.length} of 50 target slots used` : "Checking approved targets…"}</p>{manager && targets && !adding && <button type="button" className="button button-primary" disabled={action.disabled || targets.length >= 50} onClick={() => { setAdding(true); requestAnimationFrame(() => nameInput.current?.focus()); }}>Register target</button>}</div>
     {!manager && <p className="settings-permission supporting">Read-only access. An admin or owner must register or enable targets.</p>}
     <SettingsFeedback action={action} />

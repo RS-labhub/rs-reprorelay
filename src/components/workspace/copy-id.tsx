@@ -1,29 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useCopyFeedback } from "./use-copy-feedback";
 import { Icon } from "@/components/ui/icon";
 
-export function CopyTeamId({ value }: { value: string }) {
-  const [feedback, setFeedback] = useState("");
-  const [copying, setCopying] = useState(false);
-  async function copy() {
-    setCopying(true);
-    try {
-      await navigator.clipboard.writeText(value);
-      setFeedback("Team ID copied.");
-    } catch {
-      setFeedback("Clipboard unavailable. Select the team ID above and copy it manually.");
-    } finally {
-      setCopying(false);
-    }
-  }
+export function CopyTeamId({ value, compact = false }: { value: string; compact?: boolean }) {
+  const clipboard = useCopyFeedback();
+  const copied = Boolean(clipboard.copied);
+  const feedback = copied ? "Team ID copied." : clipboard.failed ? "Clipboard unavailable. Select the team ID and copy it manually." : "";
+  const copy = () => clipboard.copy(value, "value");
   return (
-    <div className="identifier-block">
-      <code className="technical-value">{value}</code>
-      <button type="button" className="button button-secondary button-compact" onClick={copy} disabled={copying}>
-        <Icon name={feedback === "Team ID copied." ? "check" : "copy"} />{copying ? "Copying team ID…" : "Copy team ID"}
+    <div className={compact ? "compact-team-id" : "identifier-block"}>
+      <button type="button" className={compact ? "copy-value" : "copy-value team-id-action"} onClick={copy} aria-label="Copy team ID" title="Copy team ID" data-copied={copied}>
+        <code className={compact ? undefined : "technical-value"}>{value}</code><Icon name={copied ? "check" : "copy"} />
       </button>
-      <span role="status" className="copy-feedback">{feedback}</span>
+      <span role="status" className={copied ? "sr-only" : "copy-feedback"}>{feedback}</span>
     </div>
   );
 }

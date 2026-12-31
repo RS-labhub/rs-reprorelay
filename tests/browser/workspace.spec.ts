@@ -308,7 +308,7 @@ test("keyboard navigation, mobile drawer focus, long names, and reduced motion r
   await expect(page.locator(".technical-value")).toContainText("synthetic_long_");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.getByRole("button", { name: "Copy team ID", exact: true })).toHaveCSS("min-height", "44px");
-  await expect(page.getByRole("button", { name: "Create team", exact: true })).toHaveCSS("transition-duration", "0s");
+  await expect(page.getByRole("button", { name: "Copy team ID", exact: true })).toHaveCSS("transition-duration", "0s");
 });
 
 test("shared dropdown supports keyboard selection, typeahead, Escape, and outside dismissal", async ({ page }) => {

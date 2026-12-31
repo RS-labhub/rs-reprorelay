@@ -58,7 +58,7 @@ export function AccessSettings({ membership, members, currentSubject, actions, o
   if (deleted) return <TextPanel id="deleted-team" title="Empty team deleted"><p role="status">Deletion was confirmed. Previous settings are hidden; team identity and owner-authorized audit history are retained, not erased.</p><a className="button button-secondary" href="/app">Return to workspaces</a></TextPanel>;
   if (left) return <TextPanel id="left-team" title="You left this team"><p role="status">Your membership removal was confirmed. Previous team settings are hidden.</p><a className="button button-secondary" href="/app">Return to workspaces</a></TextPanel>;
   if (action.problem?.denied) return <SettingsFeedback action={action} />;
-  return <TextPanel id="access-settings" title="Access settings" description="Only owners can invite people or change member roles.">
+  return <TextPanel id="access-settings" title="Team access" description="Only owners can invite people or change member roles.">
     <div className="settings-toolbar"><p className="supporting">{members ? `${members.length} of 100 member slots used` : "Checking team membership…"}</p>{manager && members && !adding && <button type="button" className="button button-primary" disabled={action.disabled || members.length >= 100} onClick={() => { setAdding(true); requestAnimationFrame(() => input.current?.focus()); }}>Add member</button>}</div>
     {!manager && <p className="settings-permission supporting">Read-only access to team management. Ask a team owner to add users, assign roles, or remove another member. You can leave your own membership below.</p>}
     <SettingsFeedback action={action} />

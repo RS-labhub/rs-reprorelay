@@ -149,6 +149,7 @@ export function WorkspaceScreen({ state, currentSubject, createTeam, renderSetti
           {(selected || showCreateForm) && <button type="button" className="workspace-back" disabled={creationLocked || settingsLocked} onClick={showWorkspaces}><Icon name="arrowLeft" />All workspaces</button>}
           <div className="page-header">
           <div><h1 id="workspace-title" ref={heading} tabIndex={-1}>{pageTitle ?? selected?.team.name ?? "Team workspace"}</h1><p>{selected && section === "overview" && renderSettings ? overviewGuidance[selected.role] : pageTitle || selected ? descriptions[section] : "Choose a team to open its workspace."}</p></div>
+          {pageTitle && selected && <aside className="section-team" aria-label="Current workspace"><strong>{selected.team.name}</strong><CopyTeamId key={selected.team._id} value={selected.team._id} compact /></aside>}
           {selected?.role === "owner" && renderSettings && section === "overview" && !showCreateForm ? <button type="button" className={renderOverview ? "button button-secondary" : "button button-primary"} disabled={creationLocked || settingsLocked} onClick={() => openSection("access")}><Icon name="plus" />Invite people</button> : canCreate && !selected && !showCreateForm && section !== "worker" && <button ref={createButton} type="button" className="button button-primary" disabled={settingsLocked} onClick={() => { setCreating(true); requestAnimationFrame(() => document.getElementById("team-name")?.focus()); }}><Icon name="plus" />Create team</button>}
           </div>
         </div>
@@ -164,7 +165,7 @@ export function WorkspaceScreen({ state, currentSubject, createTeam, renderSetti
           </TextPanel> : section !== "overview" && section !== "worker" && renderSettings ? <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}:${section}`} className="settings-region"><OpenTargetsContext.Provider value={() => {
             if (creationLock.current || settingsLock.current || !can(selected.role, "target:manage")) return;
             openSection("targets");
-          }}><SettingsSlot render={renderSettings} membership={selected} section={section} onNavigationLockChange={setSettingsNavigationLock} /></OpenTargetsContext.Provider></div> : <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}`} className="settings-region">{renderOverview && <OverviewSlot render={renderOverview} membership={selected} navigation={navigation} openTargets={() => openSection("targets")} />}<TeamOverview membership={selected} settingsAvailable={Boolean(renderSettings)} /></div>}
+          }}><SettingsSlot render={renderSettings} membership={selected} section={section} onNavigationLockChange={setSettingsNavigationLock} /></OpenTargetsContext.Provider></div> : <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}`} className="settings-region workspace-overview">{renderOverview && <OverviewSlot render={renderOverview} membership={selected} navigation={navigation} openTargets={() => openSection("targets")} />}<TeamOverview membership={selected} settingsAvailable={Boolean(renderSettings)} /></div>}
         </RecordNavigationContext.Provider>}
         <footer className="workspace-footer"><Icon name="shield" /><p>Approvals stay explicit. Browser execution requires a separate, approved run.</p></footer>
       </main>
@@ -184,8 +185,9 @@ function WorkerSlot({ render, memberships, onNavigationLockChange }: { render: N
   return render(memberships, onNavigationLockChange);
 }
 
-function TeamOverview({ membership: { team, role }, settingsAvailable }: { membership: VisibleMembership; settingsAvailable: boolean }) {
-  return <>
+function TeamOverview({ membership, settingsAvailable }: { membership: VisibleMembership; settingsAvailable: boolean }) {
+  const { team, role } = membership;
+  const context = <div className="team-context-content">
     <TextPanel id="team-context-heading" title="Team context" description="The team ID identifies this workspace. Sharing it won’t give anyone access.">
       <dl className="team-details"><div><dt>Team name</dt><dd>{team.name}</dd></div><div><dt>Your role</dt><dd><span className="role-badge">{role}</span></dd></div><div className="team-id-row"><dt>Team ID</dt><dd><CopyTeamId key={team._id} value={team._id} /></dd></div></dl>
     </TextPanel>
@@ -194,5 +196,8 @@ function TeamOverview({ membership: { team, role }, settingsAvailable }: { membe
       <div className="table-scroll" role="region" aria-label="Your team permissions" tabIndex={0}><table><caption className="sr-only">Permissions for your {role} membership</caption><thead><tr><th scope="col">Capability</th><th scope="col">Access</th><th scope="col">Scope</th></tr></thead><tbody>{permissions.map(({ label, permission, detail }) => <tr key={permission}><th scope="row">{label}</th><td><span className={`permission-value ${can(role, permission) ? "" : "permission-restricted"}`}>{can(role, permission) ? <><Icon name="check" />Allowed</> : "Not granted"}</span></td><td>{detail}</td></tr>)}</tbody></table></div>
       <p className="supporting implementation-note"><Icon name="info" />{settingsAvailable ? "Approval queues a run. A paired worker must pick it up before a browser starts." : "Only the overview is available here. Reload the workspace to check for other sections."}</p>
     </section>
+  </div>;
+  return <>
+    {context}
   </>;
 }

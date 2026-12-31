@@ -3,6 +3,56 @@ import { mkdir } from "node:fs/promises";
 
 const base = `http://127.0.0.1:${process.env.REPRORELAY_UI_FIXTURE_PORT || 3103}/`;
 
+test("the integrated overview keeps its next action in the first viewport and separates activity at every width", async ({ page }) => {
+  await mkdir("artifacts/overview-review", { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  for (const width of [1440, 1024, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${base}?scenario=overview-shell-owner`);
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+      const action = (await page.getByRole("button", { name: "New report", exact: true }).boundingBox())!;
+      expect(action.y + action.height).toBeLessThan(900);
+      const next = (await page.getByRole("region", { name: "Report a bug", exact: true }).boundingBox())!;
+      const issues = (await page.getByRole("region", { name: "Needs attention", exact: true }).boundingBox())!;
+      const reports = (await page.getByRole("region", { name: "Recent reports", exact: true }).boundingBox())!;
+      expect(issues.y - (next.y + next.height)).toBeGreaterThanOrEqual(20);
+      if (width === 1440) {
+        expect(Math.abs(issues.y - reports.y)).toBeLessThan(2);
+        expect(reports.x - (issues.x + issues.width)).toBeGreaterThanOrEqual(20);
+      } else {
+        expect(reports.y - (issues.y + issues.height)).toBeGreaterThanOrEqual(20);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await expect(page.getByRole("button", { name: "Invite people", exact: true })).toBeVisible();
+      await page.screenshot({ path: `artifacts/overview-review/shell-${theme}-${width}.png`, fullPage: true, animations: "disabled" });
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test("integrated overview keeps team details and permissions visible and exact navigation works", async ({ page }) => {
+  await page.goto(`${base}?scenario=overview-shell-long-owner`);
+  await expect(page.getByRole("heading", { name: "Team context", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your team permissions" })).toBeVisible();
+  await expect(page.locator(".team-context-content").locator("xpath=ancestor::details")).toHaveCount(0);
+  await expect(page.locator(".technical-value")).toHaveText("synthetic_overview_team");
+  const copy = page.getByRole("button", { name: "Copy team ID", exact: true });
+  await expect(copy).toBeVisible();
+  await copy.focus();
+  await expect(copy).toBeFocused();
+  await page.getByText("5 recorded issues in this limited window", { exact: true }).click();
+  await expect(page.getByText(/This is a limited history window, not the team’s total/)).toBeVisible();
+  const issue = page.getByRole("list", { name: "Runs needing attention" }).getByRole("listitem").first();
+  await issue.getByText("Run details", { exact: true }).click();
+  await expect(issue).toContainText("synthetic_overview_run_1");
+  await expect(issue.getByText(/Finished/)).toBeVisible();
+  await page.getByRole("button", { name: "Inspect run synthetic_overview_run_1", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Runs", exact: true })).toBeFocused();
+  await expect(page).toHaveURL(/tab=runs&run=synthetic_overview_run_1/);
+});
+
 test("the overview shows bounded recent team reports and routes to the exact selected record without writes", async ({ page }) => {
   const external: string[] = [];
   page.on("request", request => { if (!request.url().startsWith(base)) external.push(request.url()); });
