@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { win32 } from "node:path";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const pluginSource = readFileSync(".opencode/plugin/entire.ts", "utf8");
 const sourceFile = ts.createSourceFile("entire.ts", pluginSource, ts.ScriptTarget.Latest, true);
@@ -14,6 +14,50 @@ if (!hookFunction) throw new Error("Entire hook command builder is missing");
 const hookScript = ts.transpileModule(hookFunction.getText(sourceFile), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
 }).outputText;
+
+const legacyEntry = sourceFile.statements.find(statement =>
+  ts.isVariableStatement(statement) && statement.declarationList.declarations.some(declaration =>
+    ts.isIdentifier(declaration.name) && declaration.name.text === "EntirePlugin"),
+);
+const modernEntry = sourceFile.statements.find(statement =>
+  ts.isFunctionDeclaration(statement) && statement.name?.text === "entireSetup",
+);
+if (!legacyEntry || !modernEntry) throw new Error("Entire OpenCode entry points are missing");
+
+function enterPlugin(name: "EntirePlugin" | "entireSetup", environment: Record<string, string>, argument: object, shadowedByLegacyCopy = () => true): Promise<unknown> {
+  const statement = name === "EntirePlugin" ? legacyEntry! : modernEntry!;
+  const script = ts.transpileModule(statement.getText(sourceFile), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
+  }).outputText;
+  return runInNewContext(`${script}\n${name}(argument)`, {
+    process: { env: environment }, argument, shadowedByLegacyCopy,
+  }) as Promise<unknown>;
+}
+
+describe("opt-in Entire capture for OpenCode", () => {
+  it.each<Record<string, string>>([{}, { REPRORELAY_ENTIRE_OPENCODE_CAPTURE: "0" }, { REPRORELAY_ENTIRE_OPENCODE_CAPTURE: "false" }])("skips the legacy plugin before lifecycle setup (%j)", async environment => {
+    const shadowed = vi.fn(() => true);
+    await expect(enterPlugin("EntirePlugin", environment, { directory: "fixture" }, shadowed)).resolves.toEqual({});
+    expect(shadowed).not.toHaveBeenCalled();
+  });
+
+  it.each<Record<string, string>>([{}, { REPRORELAY_ENTIRE_OPENCODE_CAPTURE: "0" }, { REPRORELAY_ENTIRE_OPENCODE_CAPTURE: "false" }])("skips modern session access and subscriptions (%j)", async environment => {
+    const context = { get session(): never { throw new Error("Session access must remain disabled"); } };
+    await expect(enterPlugin("entireSetup", environment, context)).resolves.toBeUndefined();
+  });
+
+  it("allows explicit opt-in to reach the existing legacy setup", async () => {
+    const shadowed = vi.fn(() => true);
+    await enterPlugin("EntirePlugin", { REPRORELAY_ENTIRE_OPENCODE_CAPTURE: "1" }, { directory: "fixture" }, shadowed);
+    expect(shadowed).toHaveBeenCalledOnce();
+  });
+
+  it("allows explicit opt-in to reach the existing modern context check", async () => {
+    const readSession = vi.fn(() => undefined);
+    await enterPlugin("entireSetup", { REPRORELAY_ENTIRE_OPENCODE_CAPTURE: "1" }, { get session() { return readSession(); } });
+    expect(readSession).toHaveBeenCalledOnce();
+  });
+});
 
 function command(platform: string, env: Record<string, string>, files: string[]): string[] {
   // Evaluate only the installed command builder, never the plugin lifecycle or real hooks.

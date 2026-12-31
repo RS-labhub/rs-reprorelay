@@ -77,6 +77,7 @@ function shadowedByLegacyCopy(): boolean {
 
 // OpenCode 1 plugin.
 const EntirePlugin: Plugin = async ({ directory }) => {
+  if (process.env.REPRORELAY_ENTIRE_OPENCODE_CAPTURE !== "1") return {}
   if (shadowedByLegacyCopy()) return {}
   // Track seen user messages to fire turn-start only once per message
   const seenUserMessages = new Set<string>()
@@ -659,6 +660,7 @@ const v2DetachedWaitPolls = 1_200
 const v2RepoSelectorEnv = ["GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]
 
 async function entireSetup(ctx: any) {
+  if (process.env.REPRORELAY_ENTIRE_OPENCODE_CAPTURE !== "1") return
   if (!(ctx?.session?.hook && ctx?.tool?.hook && ctx?.event?.subscribe && ctx?.location?.directory)) return
   const directory: string = ctx.location.directory
   const hookEnv: Record<string, string | undefined> = { ...process.env }
