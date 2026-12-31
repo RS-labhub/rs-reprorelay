@@ -7,9 +7,11 @@ import { invitationHash, INVITATION_LIFETIME_MS, validInvitationSecret } from ".
 const invitationRole = v.union(v.literal("viewer"), v.literal("developer"), v.literal("admin"));
 const snapshot = v.object({ invitationId: v.id("invitations"), teamId: v.id("teams"), teamName: v.string(), role: invitationRole, expiresAt: v.number() });
 type Snapshot = Infer<typeof snapshot>;
+const inspection = v.object({ ...snapshot.fields, alreadyMember: v.optional(v.literal(true)) });
+type Inspection = Infer<typeof inspection>;
 const unavailable = (): never => { throw new ConvexError("INVITATION_UNAVAILABLE"); };
 
-async function inspectToken(ctx: MutationCtx, token: string): Promise<{ invitation: Doc<"invitations">; expected: Snapshot; subject: string }> {
+async function inspectToken(ctx: MutationCtx, token: string): Promise<{ invitation: Doc<"invitations">; expected: Snapshot; subject: string; existing: Doc<"memberships"> | null }> {
   const identity = await requireIdentity(ctx);
   if (!validInvitationSecret(token)) return unavailable();
   const hash = await invitationHash(token);
@@ -21,8 +23,8 @@ async function inspectToken(ctx: MutationCtx, token: string): Promise<{ invitati
     ctx.db.query("memberships").withIndex("by_team_subject", q => q.eq("teamId", invitation.teamId).eq("subject", identity.subject)).unique(),
   ]);
   if (!team || team.deletion || issuer?.role !== "owner" || issuer.retainedForDeletion) return unavailable();
-  if (existing) throw new ConvexError("ALREADY_MEMBER");
-  return { invitation, subject: identity.subject, expected: { invitationId: invitation._id, teamId: team._id, teamName: team.name, role: invitation.role, expiresAt: invitation.expiresAt } };
+  if (existing?.retainedForDeletion) return unavailable();
+  return { invitation, existing, subject: identity.subject, expected: { invitationId: invitation._id, teamId: team._id, teamName: team.name, role: invitation.role, expiresAt: invitation.expiresAt } };
 }
 
 export const create = mutation({
@@ -60,13 +62,17 @@ export const revoke = mutation({
   },
 });
 export const inspect = mutation({
-  args: { token: v.string() }, returns: snapshot,
-  handler: async (ctx, { token }): Promise<Snapshot> => (await inspectToken(ctx, token)).expected,
+  args: { token: v.string() }, returns: inspection,
+  handler: async (ctx, { token }): Promise<Inspection> => {
+    const actual = await inspectToken(ctx, token);
+    return actual.existing ? { ...actual.expected, alreadyMember: true } : actual.expected;
+  },
 });
 export const accept = mutation({
   args: { token: v.string(), expected: snapshot, joinReviewed: v.boolean() }, returns: v.id("teams"),
   handler: async (ctx, { token, expected, joinReviewed }): Promise<Id<"teams">> => {
     const actual = await inspectToken(ctx, token);
+    if (actual.existing) throw new ConvexError("ALREADY_MEMBER");
     if (!joinReviewed) throw new ConvexError("INVITATION_REVIEW_REQUIRED");
     if (actual.expected.invitationId !== expected.invitationId || actual.expected.teamId !== expected.teamId || actual.expected.teamName !== expected.teamName || actual.expected.role !== expected.role || actual.expected.expiresAt !== expected.expiresAt) return unavailable();
     if ((await ctx.db.query("memberships").withIndex("by_team_subject", q => q.eq("teamId", expected.teamId)).take(100)).length >= 100) throw new ConvexError("MEMBER_LIMIT");

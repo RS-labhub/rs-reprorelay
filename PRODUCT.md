@@ -31,6 +31,7 @@ patch proposal → approved verification run. Local operators run the worker; Co
 
 ## Brand Commitments
 Exact product name: R's ReproRelay. Professional, direct language. Impeccable is the only design skill.
+Brand lockup: when the R icon is next to the product name, the visible text is only `'s ReproRelay`, matching the auth pages; retain the full name for assistive technology, and use `R's ReproRelay` when no icon accompanies it.
 
 ## Evidence on Hand
 New project initialized for Build Break. No public deployment, real user metrics, testimonials, or completed cloud runs.

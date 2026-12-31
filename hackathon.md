@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2026-12-31T16:36:49Z
+- **Last updated:** 2026-12-31T17:36:03Z
 
 ## Partner evidence
 
@@ -483,3 +483,28 @@ Final local validation passed `bun run check` with all 710 tests across 48 files
 All 47 selected Chrome checks have passing evidence: 43 passed initially, then two missing-server cases, the interrupted visual check and the new anonymous avatar-route case passed with both servers available.
 The successful check used an existing worker test's required temporary parent directory, and desktop/320px synthetic renders were reviewed in both themes, including icon placement, keyboard operation, saving, reload persistence, session recovery and sidebar consistency.
 WorkOS persistence is covered with mocks and intercepted synthetic responses; no real avatar write, hosted account change or deployment was performed.
+
+### 2026-12-31 - working tree: guided team joining
+Rebuilt `/join` with the selected split layout, concise invitation messaging and the auth form's grain texture (`src/components/workspace/{join-invitation,join-illustration,join-ascii-background}.tsx`, `src/app/workspace.css`).
+The original interactive workspace card and centered steps remain on desktop; the latest requested mobile layout hides both and shows the complete form without internal scrolling.
+Mobile entry has 24px horizontal padding, 48px controls, 16px input text and 20px to 24px form gaps, while short-screen invitation review keeps its own tighter spacing.
+Home navigation stays in the header across sign-in, mobile home/theme targets are 44px, and the product lockup matches the auth pages.
+A faded bottom ASCII film spans the viewport with varied workshop roofs, a review tower, a replay hall and stacks behind the navigation report, moving courier handoff, independent review, replay and recorded evidence; its shared scene scaling preserves heads, and mobile camera movement follows the story.
+Six much fainter static ASCII reports, branches, invitations, browser frames, paths and gears are scattered across the rest of the page.
+The background pauses during form focus and when hidden or offscreen; reduced motion shows static evidence, while the desktop foreground animation settles within 2.2 seconds.
+Final local validation passed lint, both TypeScript projects, all 693 tests across 46 files, the production build and all 26 targeted Chrome invitation checks (`tests/browser/{invitations,workspace-invitations}.spec.ts`).
+Both-theme entry, signed-out and review states fit seven viewport sizes from 320x568 through 1440x900 without page or form scrolling; additional checks cover full viewport skyline width, varied roof heights, faint decorations and larger mobile controls.
+Direct visual review of final normal/reduced-motion and compact layout captures found no material issue; automated follow-up review was unavailable due to a session limit, and frame-rate performance was not measured.
+All browser evidence uses synthetic fixtures; real hosted invitation acceptance remains unverified.
+
+
+### 2026-12-31 - working tree: invitation recovery and mobile polish
+
+Existing members now receive a normal invitation-inspection result and an Open workspace action instead of an inspection server error; acceptance still denies duplicate membership and preserves the existing role, invitation usage and audit history (`convex/invitations.ts`, `src/components/workspace/join-invitation.tsx`, `tests/convex/invitations.test.ts`).
+Mobile invitation review is centered below the stable header, with at least 24px outer gutters, a gently fading textured form surface, balanced faint ASCII details and a complete bottom skyline; the brand links to the landing page, and the review checkbox retains neutral touch feedback and visible keyboard focus (`src/app/workspace.css`, `src/components/workspace/join-ascii-background.tsx`, `tests/browser/invitations.spec.ts`).
+All 26 selected Chrome invitation checks have passing evidence: 25 passed in the combined run, then the existing-member console assertion passed after explicitly satisfying the synthetic server's missing favicon request.
+The tests cover both themes, entry/sign-in/review/already-member states from 320x568 to 1440x900, full-length synthetic team IDs, touch, keyboard, navigation locks and the existing animation behavior; final synthetic renders were inspected directly.
+Final `bun run check` passed lint, both TypeScript projects and all 712 tests across 48 files; `bun run build` passed.
+Temporary diagnostic scripts/configuration were removed.
+The already-member backend change remains local and unsynced; no real invitation acceptance or deployment was performed.
+The isolated feature commit candidate passed bun run check (686 tests across 46 files), bun run build and all 18 Chrome invitation tests before committing.

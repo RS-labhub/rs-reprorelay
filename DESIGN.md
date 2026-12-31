@@ -282,6 +282,26 @@ Team selection shows the real name, database-backed role, and complete team ID.
 The compact top-of-rail menu shows team names and roles; the selected team's complete ID remains available in Team context rather than inflating every option.
 Never treat a viewer as eligible for execution pairing or preselect an arbitrary first team for security-sensitive approval.
 
+### Team invitation entry
+
+The join page retains the selected Guided handoff layout with the original interactive workspace card and centered joining steps on desktop.
+At 700px and below, hide the foreground card and all three steps, preserve larger form headings and show the complete form without an internal scroll area.
+Mobile entry and sign-in use 24px horizontal panel padding, 48px controls, 16px input text and 20px to 24px fieldset gaps; restrict tighter spacing to review on short phones.
+Inset the mobile form a further 8px from the page padding, giving it at least 24px outer gutters on each side.
+Keep the form surface solid near its heading and gently fade its background to 84% opacity at the bottom; preserve full-opacity text, controls and the auth grain overlay.
+Start the mobile content closer to the header so the extra space belongs to the form.
+During invitation review, visually hide the introductory heading on mobile and center the form in the available height below the header, retaining its accessible page heading.
+Keep touch feedback on the review checkbox itself, with a transparent label tap highlight and the shared keyboard focus ring.
+Keep Back to home beside the shared theme toggle in the header before and after sign-in; mobile targets are at least 44px, and the narrowest header shortens the visible home label without changing its accessible name.
+The product lockup also links to the landing page at `/`; it follows the same fragment cleanup and pending-request navigation lock as Back to home.
+Use the auth form's exact local grain texture, with the existing neutral actions and brand lockup.
+A faded ASCII factory skyline occupies the entire viewport width along the bottom, with sawtooth workshop roofs, a taller review tower, a replay hall and stacks of different heights behind the existing report, handoff, review and evidence story.
+This user-requested scenery is specific to join and does not change the neutral workspace styling.
+Scatter much fainter static ASCII reports, branches, invitations, browser frames, paths and gears across the whole page, with balanced right-side details and an annex completing the skyline's right edge.
+Scale that complete scene together, reserve its top fade for sky, and pan the camera on mobile.
+The decorative story pauses during form focus, when hidden or offscreen; reduced motion presents static evidence, and the page has no playback controls.
+Fit normal supported viewports without page scrolling while allowing the document to grow for exceptional content or magnification.
+
 ### Account entry and personal settings
 
 The selected split layout gives product context 46% of the desktop width and centers account actions in a 400px column.

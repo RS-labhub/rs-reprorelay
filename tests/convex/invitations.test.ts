@@ -76,11 +76,20 @@ describe("owner-controlled invitation contracts", () => {
   it("does not upgrade an existing member and binds revocation to the supplied authorized team", async () => {
     const { owner, recipient, teamId, issue } = await setup();
     const invite = await issue();
+    const expected = await recipient.mutation(api.invitations.inspect, { token });
     await owner.mutation(api.teams.setMember, { teamId, subject: "user_recipient", role: "developer" });
-    await expect(recipient.mutation(api.invitations.inspect, { token })).rejects.toThrow("ALREADY_MEMBER");
+    const invitationsBefore = await owner.query(api.invitations.list, { teamId });
+    const eventsBefore = await owner.query(api.teams.events, { teamId });
+    await expect(recipient.mutation(api.invitations.inspect, { token })).resolves.toEqual({ ...expected, alreadyMember: true });
+    await expect(owner.mutation(api.invitations.inspect, { token })).resolves.toEqual({ ...expected, alreadyMember: true });
+    await expect(recipient.mutation(api.invitations.accept, { token, expected, joinReviewed: true })).rejects.toThrow("ALREADY_MEMBER");
+    expect(await owner.query(api.invitations.list, { teamId })).toEqual(invitationsBefore);
+    expect(await owner.query(api.teams.events, { teamId })).toEqual(eventsBefore);
     const otherTeam = await owner.mutation(api.teams.create, { name: "Other fixture" });
     await expect(owner.mutation(api.invitations.revoke, { teamId: otherTeam, invitationId: invite.invitationId })).rejects.toThrow("NOT_FOUND");
     expect((await recipient.query(api.teams.mine, {}))[0].role).toBe("developer");
+    await owner.mutation(api.invitations.revoke, { teamId, invitationId: invite.invitationId });
+    await expect(recipient.mutation(api.invitations.inspect, { token })).rejects.toThrow("INVITATION_UNAVAILABLE");
   });
   it("bounds creation and acceptance without exposing other membership records", async () => {
     const { t, recipient, teamId, issue } = await setup();

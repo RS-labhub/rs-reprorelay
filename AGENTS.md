@@ -9,6 +9,11 @@ Always use bun instead of any other package managers.
 - Do not use em dashes in authored prose, documentation, or responses. Use commas, colons, parentheses, or separate sentences instead.
 - Keep each prose sentence on a single source line, regardless of length. Do not insert manual line breaks in the middle of a sentence; let the editor or interface wrap it visually. Preserve structural line breaks for paragraphs, lists, tables, and code.
 
+## Brand lockup
+- The full product name is `R's ReproRelay`.
+- When the R app mark appears beside the name, show only `'s ReproRelay` as visible text so the R is not duplicated; match `src/app/auth/account-page.tsx` and retain the full name for assistive technology with a screen-reader-only R or an accessible label.
+- Use the full product name in standalone text without the app mark; do not rename ReproRelay to ReproReplay.
+
 ## Non-negotiables
 - Convex is the authority for teams, memberships, roles, approvals, runs, and audit events.
 - Every public team query/mutation checks identity AND database membership. Never trust a role, user ID, approval, or team ID supplied by a client without authorization.

@@ -14,19 +14,19 @@ export function InvitationsFixture({ scenario }: { scenario: string }) {
   const [release, setRelease] = useState<() => void>();
   const [revision, setRevision] = useState(false);
   const [query, setQuery] = useState<"ready" | "error" | "loading">("ready");
-  const teamId = "synthetic_invitation_team" as Id<"teams">;
+  const teamId = "synthetic_invitation_team_0000001" as Id<"teams">;
   const [expected] = useState<InvitationPreview>(() => ({ invitationId: "synthetic_invitation_001" as Id<"invitations">, teamId, teamName: "Invitation engineering", role: "viewer", expiresAt: Date.now() + (scenario === "invitation-expiring" ? 2000 : 86400000) }));
   const wait = async () => { if (scenario.endsWith("pending")) await new Promise<void>(resolve => setRelease(() => resolve)); };
   return <>
-    <p style={{ padding: 12 }}>Synthetic invitation fixture. No real authentication, memberships or vendor requests.</p>
+    <p className="invitation-fixture-label" style={{ padding: 12 }}>Synthetic invitation fixture. No real authentication, memberships or vendor requests.</p>
     {scenario.startsWith("invitation-owner") ? <main style={{ maxWidth: 920, margin: "0 auto", padding: 16 }}><AccessSettings key={role} membership={{ team: { _id: teamId, name: "Invitation engineering", createdBy: "user_owner", _creationTime: 1 }, role }} currentSubject="user_owner" members={[{ _id: "synthetic_member" as Id<"memberships">, _creationTime: 1, subject: "user_owner", role, teamId }]} actions={{ setMember: async () => { setMembershipWrites(count => count + 1); }, removeMember: async () => { setMembershipWrites(count => count + 1); } }} onNavigationLockChange={setLocked} invitations={query !== "ready" ? { kind: query } : { kind: "ready", entries, actions: {
       create: async input => { setWrites(count => count + 1); await wait(); if (scenario.endsWith("uncertain")) throw new Error("Synthetic raw provider detail"); const record = { invitationId: `synthetic_invitation_${entries.length + 1}` as Id<"invitations">, expiresAt: Date.now() + 86400000, role: input.role, state: "pending" as const, createdAt: Date.now() }; setEntries(current => [...current, record]); return record; },
       revoke: async invitationId => { setWrites(count => count + 1); await wait(); setEntries(current => current.map(entry => entry.invitationId === invitationId ? { ...entry, state: "revoked" } : entry)); },
     } }} /></main> : <JoinInvitation session={session} accountName="Synthetic recipient" actions={{
-      inspect: async () => { setReads(count => count + 1); if (scenario === "invitation-invalid") throw new ConvexError("INVITATION_UNAVAILABLE"); return expected; },
+      inspect: async () => { setReads(count => count + 1); if (scenario === "invitation-invalid") throw new ConvexError("INVITATION_UNAVAILABLE"); return scenario === "invitation-already-member" ? { ...expected, alreadyMember: true } : expected; },
       accept: async () => { setWrites(count => count + 1); await wait(); if (scenario === "invitation-uncertain") throw new Error("Synthetic raw provider detail"); if (revision) throw new ConvexError("INVITATION_UNAVAILABLE"); },
     }} />}
-    <aside aria-label="Synthetic invitation controls" style={{ padding: 16 }}>
+    <aside className="invitation-fixture-controls" aria-label="Synthetic invitation controls" style={{ padding: 16 }}>
       <output aria-label="Invitation mutations">{writes}</output><output aria-label="Invitation inspections">{reads}</output><output aria-label="Membership control writes">{membershipWrites}</output><output aria-label="Invitation navigation locked">{String(locked)}</output>
       <button onClick={() => release?.()}>Resolve invitation request</button><button onClick={() => setRole("viewer")}>Demote invitation owner</button><button onClick={() => setSession("signed_out")}>Lose invitation session</button><button onClick={() => setSession("unavailable")}>Lose invitation connection</button><button onClick={() => setSession("ready")}>Restore invitation connection</button><button onClick={() => setRevision(true)}>Revoke fixture invitation</button><button onClick={() => setQuery("error")}>Fail invitation query</button><button onClick={() => setQuery("loading")}>Load invitation query</button>
     </aside>
