@@ -6,7 +6,7 @@ import { getFunctionName } from "convex/server";
 import type { Id } from "../../convex/_generated/dataModel";
 import { ConnectedRuns } from "../../src/components/workspace/connected-runs";
 import { WorkspaceScreen } from "../../src/components/workspace/workspace-screen";
-import { inspectObservation, type RunState } from "../../src/lib/domain/run-inspection";
+import { inspectObservation, needsAttention, type RunState, type RunHistoryFilter } from "../../src/lib/domain/run-inspection";
 import type { RunHistoryData, RunInspectionData, VisibleMembership, WorkspaceState } from "../../src/components/workspace/types";
 
 const teamId = "synthetic_run_team" as Id<"teams">;
@@ -48,7 +48,7 @@ export function RunsFixture({ scenario }: { scenario: string }) {
     const failure = new Error("Synthetic raw provider payload must never appear. Missing or denied runs function.");
     const notify = () => { cache.clear(); for (const listener of listeners) listener(); };
     const client = {
-      watchQuery: (query: Parameters<typeof getFunctionName>[0], args: { teamId: string; status?: RunState; runId?: string }) => ({
+      watchQuery: (query: Parameters<typeof getFunctionName>[0], args: { teamId: string; status?: RunHistoryFilter; runId?: string }) => ({
         localQueryResult: () => {
           const key = `${getFunctionName(query)}:${JSON.stringify(args)}`;
           if (cache.has(key)) return cache.get(key);
@@ -77,7 +77,7 @@ export function RunsFixture({ scenario }: { scenario: string }) {
             cache.set(key, result);
             return result;
           }
-          const entries: RunHistoryData["entries"] = scenario === "runs-empty" || args.teamId !== teamId ? [] : records.filter(({ run }) => run.status === args.status).map(({ run }) => ({ runId: run.runId, teamId: run.teamId, status: run.status, requestedAt: run.requestedAt, completedAt: run.completedAt, reportTitle: run.report?.title ?? null, targetOrigin: run.target?.origin ?? null, observationKind: run.observation.kind }));
+          const entries: RunHistoryData["entries"] = scenario === "runs-empty" || args.teamId !== teamId ? [] : records.filter(({ run }) => (args.status === "needs_attention" ? needsAttention(run.status, run.observation.kind) : run.status === args.status)).map(({ run }) => ({ runId: run.runId, teamId: run.teamId, status: run.status, requestedAt: run.requestedAt, completedAt: run.completedAt, reportTitle: run.report?.title ?? null, targetName: run.target?.name ?? null, targetOrigin: run.target?.origin ?? null, observationKind: run.observation.kind }));
           const result = { teamId: scenario === "runs-foreign-list" ? "foreign_team" : args.teamId, status: args.status, entries, hasMore: scenario === "runs-truncated" };
           cache.set(key, result);
           return result;

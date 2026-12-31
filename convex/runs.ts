@@ -5,7 +5,7 @@ import { audit, requirePermission } from "./lib/auth";
 import { action, failureCode, runResult, runStatus } from "./validators";
 import { buildPlan, validateResult } from "../src/lib/domain/plan";
 import { can } from "../src/lib/domain/permissions";
-import { inspectObservation, lifecycleEvents, type RunEventKind, type RunObservation } from "../src/lib/domain/run-inspection";
+import { inspectObservation, lifecycleEvents, needsAttention, type RunEventKind, type RunObservation, type RunHistoryFilter } from "../src/lib/domain/run-inspection";
 import { validateVerification } from "./lib/verification";
 
 const LEASE_MS = 5 * 60 * 1000;
@@ -211,8 +211,8 @@ type InspectedRun = {
   plan: Doc<"runs">["plan"] | null; observation: RunObservation;
   verificationSourceRunId?: Id<"runs">;
 };
-type RunHistoryEntry = Pick<InspectedRun, "runId" | "teamId" | "status" | "requestedAt" | "completedAt"> & { reportTitle: string | null; targetOrigin: string | null; observationKind: RunObservation["kind"] };
-type RunHistory = { teamId: Id<"teams">; status: Doc<"runs">["status"]; entries: RunHistoryEntry[]; hasMore: boolean };
+type RunHistoryEntry = Pick<InspectedRun, "runId" | "teamId" | "status" | "requestedAt" | "completedAt"> & { reportTitle: string | null; targetName: string | null; targetOrigin: string | null; observationKind: RunObservation["kind"] };
+type RunHistory = { teamId: Id<"teams">; status: RunHistoryFilter; entries: RunHistoryEntry[]; hasMore: boolean };
 type RunInspection = { run: InspectedRun; events: { id: Id<"events">; kind: RunEventKind; actor: string; at: number }[]; hasMoreEvents: boolean; omittedEvents: boolean };
 
 async function inspectRecord(ctx: QueryCtx, run: Doc<"runs">): Promise<InspectedRun> {
@@ -233,15 +233,18 @@ async function inspectRecord(ctx: QueryCtx, run: Doc<"runs">): Promise<Inspected
 }
 
 export const history = query({
-  args: { teamId: v.id("teams"), status: runStatus },
+  args: { teamId: v.id("teams"), status: v.union(runStatus, v.literal("needs_attention")) },
   handler: async (ctx, { teamId, status }): Promise<RunHistory> => {
     await requirePermission(ctx, teamId, "read");
-    const records = await ctx.db.query("runs").withIndex("by_team_status", (q) => q.eq("teamId", teamId).eq("status", status)).order("desc").take(51);
-    const entries = await Promise.all(records.slice(0, 50).map(async (record): Promise<RunHistoryEntry> => {
+    const states = status === "needs_attention" ? ["completed", "failed"] as const : [status];
+    const windows = await Promise.all(states.map(state => ctx.db.query("runs").withIndex("by_team_status", (q) => q.eq("teamId", teamId).eq("status", state)).order("desc").take(51)));
+    const records = windows.flatMap(window => window.slice(0, 50)).sort((a, b) => b._creationTime - a._creationTime || b._id.localeCompare(a._id));
+    const entries = await Promise.all(records.map(async (record): Promise<RunHistoryEntry> => {
       const run = await inspectRecord(ctx, record);
-      return { runId: run.runId, teamId, status, requestedAt: run.requestedAt, completedAt: run.completedAt, reportTitle: run.report?.title ?? null, targetOrigin: run.target?.origin ?? null, observationKind: run.observation.kind };
+      return { runId: run.runId, teamId, status: run.status, requestedAt: run.requestedAt, completedAt: run.completedAt, reportTitle: run.report?.title ?? null, targetName: run.target?.name ?? null, targetOrigin: run.target?.origin ?? null, observationKind: run.observation.kind };
     }));
-    return { teamId, status, entries, hasMore: records.length > 50 };
+    const matching = status === "needs_attention" ? entries.filter(entry => needsAttention(entry.status, entry.observationKind)) : entries;
+    return { teamId, status, entries: matching.slice(0, 50), hasMore: windows.some(window => window.length > 50) || matching.length > 50 };
   },
 });
 

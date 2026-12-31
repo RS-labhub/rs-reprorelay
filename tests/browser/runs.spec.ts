@@ -27,7 +27,7 @@ test("members inspect immutable action-aligned mismatches separately from lifecy
   page.on("request", (request) => { if (!request.url().startsWith(base)) external.push(request.url()); });
   await openRuns(page);
   await expect(page.getByRole("combobox", { name: "Run status" })).toHaveText("Completed");
-  await expect(page.getByRole("list", { name: "Team runs" })).toContainText("Lifecycle: Completed");
+  await expect(page.getByRole("list", { name: "Team runs" })).toContainText("Status: Completed");
   await inspect(page);
   await expect(page.getByRole("status").filter({ hasText: "Assertion mismatch" })).toBeVisible();
   const actions = page.getByRole("list", { name: "Run plan observations" }).getByRole("listitem");
@@ -45,7 +45,16 @@ test("members inspect immutable action-aligned mismatches separately from lifecy
   await expect(events).toHaveCount(4);
   await expect(events.first()).toContainText("Run requested");
   await expect(events.last()).toContainText("Run completed");
-  await expect(page.getByText("This is a completed observation, not an execution or cleanup failure.", { exact: false })).toBeVisible();
+  await expect(events.first()).toContainText("Participant 1");
+  await expect(events.last()).toContainText("Participant 2");
+  await page.getByText("Run identifiers and attribution", { exact: true }).click();
+  const attribution = page.locator("details").filter({ has: page.getByText("Run identifiers and attribution", { exact: true }) });
+  for (const [label, value] of [["Requested by", "Participant 1"], ["Approved by", "Participant 2"], ["Picked up by", "Participant 3"]]) {
+    await expect(attribution.locator("div").filter({ has: page.getByText(label, { exact: true }) }).locator("dd")).toHaveText(value);
+  }
+  await expect(page.locator(".settings-region")).not.toContainText(/user_(requester|admin|worker)_synthetic/);
+  await expect(page.getByText("Participant numbers apply only to this run and do not indicate current team access.", { exact: true })).toBeVisible();
+  await expect(page.getByText("An assertion mismatch is separate from an execution or cleanup failure.", { exact: false })).toBeVisible();
   await expect(page.getByRole("link", { name: /Download screenshot|View screenshot|Public evidence/ })).toHaveCount(0);
   await noWrites(page);
   expect(external).toEqual([]);
@@ -54,19 +63,19 @@ test("members inspect immutable action-aligned mismatches separately from lifecy
 test("passing assertions are not labeled a verified fix and invalid joined observations are unavailable", async ({ page }) => {
   await openRuns(page); await inspect(page, "synthetic_passed");
   await expect(page.getByRole("status").filter({ hasText: "Assertions passed" })).toBeVisible();
-  await expect(page.getByText("This is not a verified fix", { exact: false })).toBeVisible();
+  await expect(page.getByText("This alone does not verify a fix", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Back to runs", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Runs", exact: true })).toBeFocused();
   await inspect(page, "synthetic_unavailable");
   await expect(page.getByRole("status").filter({ hasText: "Observation unavailable" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Run plan observations" })).toHaveCount(0);
-  await expect(page.getByText("Joined context and assertion details are hidden", { exact: false })).toBeVisible();
+  await expect(page.getByText("Plan and assertion details are hidden", { exact: false })).toBeVisible();
   await noWrites(page);
 });
 
 test("execution, cleanup and recorded expiry failures retain distinct explanations without retry controls", async ({ page }) => {
   await openRuns(page); await filter(page, "Failed");
-  for (const [id, label, explanation] of [["synthetic_execution", "Execution failed", "execution failure"], ["synthetic_cleanup", "Cleanup failed", "remote browser may need operator inspection"], ["synthetic_expiry", "Lease expired (recorded)", "does not prove a remote browser stopped"]]) {
+  for (const [id, label, explanation] of [["synthetic_execution", "Execution failed", "execution failure"], ["synthetic_cleanup", "Cleanup failed", "check whether the remote browser is still running"], ["synthetic_expiry", "Lease expired (recorded)", "does not confirm that the remote browser stopped"]]) {
     await inspect(page, id);
     await expect(page.getByRole("status").filter({ hasText: label })).toBeVisible();
     await expect(page.locator(".run-observation")).toContainText(explanation);
@@ -79,14 +88,14 @@ test("execution, cleanup and recorded expiry failures retain distinct explanatio
 test("elapsed client lease time warns without manufacturing a persisted expiry or failure", async ({ page }) => {
   await page.clock.install();
   await openRuns(page); await filter(page, "Running"); await inspect(page, "synthetic_elapsed");
-  await expect(page.locator(".run-lease-note")).toContainText("Lease deadline passed locally");
+  await expect(page.locator(".run-lease-note")).toContainText("The run time limit has passed on this device");
   await expect(page.getByText("Running", { exact: true })).toBeVisible();
   await expect(page.getByText("Lease expiry recorded", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Back to runs" }).click();
   await inspect(page, "synthetic_running");
-  await expect(page.locator(".run-lease-note")).toContainText("Lease time is advisory");
+  await expect(page.locator(".run-lease-note")).toContainText("The time limit shown here is advisory");
   await page.clock.fastForward(301_000);
-  await expect(page.locator(".run-lease-note")).toContainText("Lease deadline passed locally");
+  await expect(page.locator(".run-lease-note")).toContainText("The run time limit has passed on this device");
   await expect(page.getByText("Running", { exact: true })).toBeVisible();
   await noWrites(page);
 });
@@ -96,12 +105,53 @@ test("all lifecycle filters and viewer inspection remain read-only with no fabri
   for (const label of ["Awaiting approval", "Queued", "Running", "Completed", "Failed", "Cancelled"]) {
     await filter(page, label);
     await expect(page.getByRole("list", { name: "Team runs" })).toBeVisible();
-    await expect(page.getByText("This is a bounded window, not a total count.", { exact: false })).toBeVisible();
+    await expect(page.getByText("Recent runs only; this is not the team's total.", { exact: false })).toBeVisible();
     await noWrites(page);
   }
+  await filter(page, "Awaiting approval");
+  await inspect(page, "synthetic_pending");
+  await page.getByText("Run identifiers and attribution", { exact: true }).click();
+  const attribution = page.locator("details").filter({ has: page.getByText("Run identifiers and attribution", { exact: true }) });
+  await expect(attribution.getByText("Participant 1", { exact: true })).toBeVisible();
+  await expect(attribution.getByText("Not recorded", { exact: true })).toHaveCount(2);
+  await expect(attribution).not.toContainText(/user_/);
+  await page.getByRole("button", { name: "Back to runs", exact: true }).click();
+  await filter(page, "Cancelled");
   await inspect(page, "synthetic_cancelled");
   await expect(page.getByText("Run cancelled", { exact: true })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "No assertion result recorded" })).toBeVisible();
+});
+
+test("Needs attention combines four recorded issue types and opens the exact run without writes", async ({ page }) => {
+  await openRuns(page, "runs-viewer");
+  await filter(page, "Needs attention");
+  const issues = page.getByRole("list", { name: "Runs needing attention" });
+  await expect(issues.getByRole("listitem")).toHaveCount(4);
+  for (const label of ["Assertion mismatch", "Execution failed", "Cleanup failed", "Lease expired (recorded)"]) await expect(issues).toContainText(label);
+  await expect(issues).not.toContainText(/synthetic_passed|synthetic_unavailable|synthetic_elapsed|synthetic_cancelled/);
+  await expect(issues.getByRole("listitem").first()).toContainText("Synthetic checkout");
+  await expect(issues.getByRole("listitem").first().locator("time")).toHaveCount(2);
+  await expect(page.getByText(/newest 50 completed and 50 failed requests/)).toBeVisible();
+  await inspect(page, "synthetic_cleanup");
+  await expect(page.locator(".run-observation")).toContainText("Cleanup failed");
+  await page.getByRole("button", { name: "Back to runs" }).click();
+  await expect(page.getByRole("combobox", { name: "Run status" })).toHaveText("Needs attention");
+  await expect(issues.getByRole("listitem")).toHaveCount(4);
+  await page.getByRole("button", { name: "Simulate history error" }).click();
+  await expect(issues).toHaveCount(0);
+  await expect(page.getByRole("alert")).toContainText("Run inspection unavailable");
+  await noWrites(page);
+});
+
+test("empty and truncated attention windows do not assert that all team runs passed", async ({ page }) => {
+  await openRuns(page, "runs-empty");
+  await filter(page, "Needs attention");
+  await expect(page.getByRole("heading", { name: "No recorded issues in this window" })).toBeVisible();
+  await expect(page.getByText(/does not establish that all runs passed/)).toBeVisible();
+  await openRuns(page, "runs-truncated");
+  await filter(page, "Needs attention");
+  await expect(page.getByRole("status").filter({ hasText: "Older issues may be missing" })).toBeVisible();
+  await noWrites(page);
 });
 
 test("bounded list/timeline windows and missing events are disclosed without invented milestones", async ({ page }) => {
@@ -109,10 +159,10 @@ test("bounded list/timeline windows and missing events are disclosed without inv
   await expect(page.getByRole("status").filter({ hasText: "Only the newest 50 requests" })).toBeVisible();
   await inspect(page);
   await expect(page.getByRole("status").filter({ hasText: "Older event records exist" })).toBeVisible();
-  await expect(page.getByText("Unrecognized entity event records were withheld.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Some event records could not be displayed.", { exact: false })).toBeVisible();
   await openRuns(page, "runs-no-events"); await inspect(page);
   await expect(page.getByRole("list", { name: "Recorded run events" })).toHaveCount(0);
-  await expect(page.getByText("Run metadata is not synthesized into timeline entries.", { exact: false })).toBeVisible();
+  await expect(page.getByText("No timeline entries have been inferred from its current status.", { exact: false })).toBeVisible();
 });
 
 test("missing functions, loading, empty and foreign-team list states fail closed without raw errors", async ({ page }) => {
@@ -123,7 +173,7 @@ test("missing functions, loading, empty and foreign-team list states fail closed
     await expect(page.getByText("Synthetic raw provider payload", { exact: false })).toHaveCount(0);
   }
   await openRuns(page, "runs-loading");
-  await expect(page.getByRole("status").filter({ hasText: "Loading the selected state" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Loading recent runs with this status" })).toBeVisible();
   await openRuns(page, "runs-empty");
   await expect(page.getByRole("heading", { name: "No runs in this view" })).toBeVisible();
   await noWrites(page);
@@ -213,6 +263,9 @@ test("both-theme runs and timeline layouts preserve keyboard focus and contrast 
         contrast.push(...pairs.map((pair) => ({ theme, ...pair })));
       }
       if (width === 1440 || width === 320) await page.screenshot({ path: `${directory}/${theme}-${width}-list.png`, fullPage: true, animations: "disabled" });
+      await filter(page, "Needs attention");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (width === 1440 || width === 320) await page.screenshot({ path: `${directory}/${theme}-${width}-attention.png`, fullPage: true, animations: "disabled" });
       await inspect(page);
       await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); window.scrollTo(0, 0); });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

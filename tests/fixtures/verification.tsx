@@ -48,7 +48,7 @@ export function VerificationFixture({ scenario }: { scenario: string }) {
           if (cache.has(key)) return cache.get(key);
           let data: unknown;
           if (name === "runs:history") {
-            const entries: RunHistoryData["entries"] = args.teamId === teamId && args.status === "completed" ? [{ runId: viewed.run.runId, teamId, status: "completed", requestedAt: viewed.run.requestedAt, completedAt: viewed.run.completedAt, reportTitle: viewed.run.report!.title, targetOrigin: viewed.run.target!.origin, observationKind: viewed.run.observation.kind }] : [];
+            const entries: RunHistoryData["entries"] = args.teamId === teamId && args.status === "completed" ? [{ runId: viewed.run.runId, teamId, status: "completed", requestedAt: viewed.run.requestedAt, completedAt: viewed.run.completedAt, reportTitle: viewed.run.report!.title, targetName: viewed.run.target!.name, targetOrigin: viewed.run.target!.origin, observationKind: viewed.run.observation.kind }] : [];
             data = { teamId: args.teamId, status: args.status, entries, hasMore: false };
           } else if (name === "runs:inspect") {
             if (runState === "error") throw new Error("Synthetic raw provider payload must never appear");

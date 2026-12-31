@@ -508,3 +508,13 @@ Final `bun run check` passed lint, both TypeScript projects and all 712 tests ac
 Temporary diagnostic scripts/configuration were removed.
 The already-member backend change remains local and unsynced; no real invitation acceptance or deployment was performed.
 The isolated feature commit candidate passed bun run check (686 tests across 46 files), bun run build and all 18 Chrome invitation tests before committing.
+
+### 2026-12-31 - working tree: Needs attention in Overview and Runs
+
+Overview and Runs now share recorded issue rows for completed assertion mismatches, execution failures, cleanup failures and recorded lease expiry, with report/app context, recorded times and direct exact-run inspection (`convex/runs.ts`, `src/lib/domain/run-inspection.ts`, `src/components/workspace/{run-history,connected-overview,team-overview,connected-runs,runs-section,workspace-client}.tsx`).
+The membership-authorized query inspects at most 50 completed and 50 failed requests, returns up to 50 issues and displays five in Overview; limited/partial-history notices remain visible, unavailable observations do not count as passed and locally elapsed leases do not manufacture recorded expiry.
+Final local validation passed lint, both TypeScript projects and all 713 tests across 48 files through `bun run check`, plus `bun run build` and all 94 selected synthetic Chrome checks covering Runs, Overview, exact-record navigation, evidence, proposals and verification.
+Both-theme checks at 1440/1024/390/320px passed overflow, keyboard and existing contrast assertions, and eight fresh desktop/320px captures received scoped inline Impeccable review with disposition: ship.
+The final check used process-scoped workspace temporary directories, and disposable diagnostic launchers/configuration were removed; `TODO.md` records local implementation completion and leaves cloud installation/live authorization verification unchecked.
+No backend sync, real run/account/storage mutation, worker or paid-browser execution, deployment or commit occurred; the existing cloud development backend needs a separately approved sync before it accepts the new filter.
+The isolated commit candidate separately passed `bun run check` (692 tests across 47 files), `bun run build` and all 94 selected synthetic Chrome regressions, without including concurrent profile, invitation, team-renaming or layout work.

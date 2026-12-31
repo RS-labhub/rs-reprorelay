@@ -3,6 +3,10 @@ import { validateResult, type ReproductionPlan, type RunResult } from "./plan";
 export const runStates = ["awaiting_approval", "queued", "running", "completed", "failed", "cancelled"] as const;
 export type RunState = typeof runStates[number];
 export type RunObservationKind = "not_recorded" | "assertions_passed" | "assertion_mismatch" | "execution_failed" | "cleanup_failed" | "lease_expired" | "unavailable";
+export type RunHistoryFilter = RunState | "needs_attention";
+export function needsAttention(status: RunState, kind: RunObservationKind): boolean {
+  return status === "completed" && kind === "assertion_mismatch" || status === "failed" && (kind === "execution_failed" || kind === "cleanup_failed" || kind === "lease_expired");
+}
 export type RunObservation = { kind: RunObservationKind; assertions: RunResult["assertions"] | null };
 export const runStateLabels: Record<RunState, string> = { awaiting_approval: "Awaiting approval", queued: "Queued", running: "Running", completed: "Completed", failed: "Failed", cancelled: "Cancelled" };
 export const observationLabels: Record<RunObservationKind, string> = { not_recorded: "No assertion result recorded", assertions_passed: "Assertions passed", assertion_mismatch: "Assertion mismatch", execution_failed: "Execution failed", cleanup_failed: "Cleanup failed", lease_expired: "Lease expired (recorded)", unavailable: "Observation unavailable" };

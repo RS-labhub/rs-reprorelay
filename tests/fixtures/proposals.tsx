@@ -54,7 +54,7 @@ export function ProposalsFixture({ scenario }: { scenario: string }) {
           if (state === "loading") return undefined;
           let result: unknown;
           if (name === "runs:history") {
-            const entries: RunHistoryData["entries"] = args.teamId === teamId && args.status === "completed" ? [{ runId, teamId, status: "completed", requestedAt: run.run.requestedAt, completedAt: run.run.completedAt, reportTitle: run.run.report!.title, targetOrigin: run.run.target!.origin, observationKind: "assertion_mismatch" }] : [];
+            const entries: RunHistoryData["entries"] = args.teamId === teamId && args.status === "completed" ? [{ runId, teamId, status: "completed", requestedAt: run.run.requestedAt, completedAt: run.run.completedAt, reportTitle: run.run.report!.title, targetName: run.run.target!.name, targetOrigin: run.run.target!.origin, observationKind: "assertion_mismatch" }] : [];
             result = { teamId: args.teamId, status: args.status, entries, hasMore: false };
           } else if (name === "runs:inspect") result = run;
            else if (name === "evidence:list") result = { teamId: args.teamId, runId: args.runId, canUpload: role !== "viewer", entries: [], hasMore: false };

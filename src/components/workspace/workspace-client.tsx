@@ -11,6 +11,8 @@ import { ConnectedReports } from "./connected-reports";
 import { ConnectedQueue } from "./connected-queue";
 import { WorkerPairing } from "./worker-pairing";
 import { ConnectedRuns } from "./connected-runs";
+import { ConnectedTeamOverview } from "./connected-overview";
+import type { WorkspaceLocation } from "@/lib/domain/workspace-location";
 
 class TeamQueryBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -20,11 +22,18 @@ class TeamQueryBoundary extends Component<{ children: ReactNode }, { failed: boo
   }
 }
 
-export function WorkspaceClient({ initialWorkerRequestId }: { initialWorkerRequestId?: string }) {
+export function WorkspaceClient({ initialWorkerRequestId, initialLocation }: { initialWorkerRequestId?: string; initialLocation?: WorkspaceLocation }) {
   const { user, loading } = useAuth();
   const auth = useConvexAuth();
   const connection = useConvexConnectionState();
   const [stalled, setStalled] = useState(false);
+  const [entry, setEntry] = useState({ location: initialLocation, subject: user?.id });
+  const accessLost = !loading && !user || !connection.isWebSocketConnected && (connection.hasEverConnected || stalled) || !loading && !auth.isLoading && !auth.isAuthenticated;
+  if (entry.location && (accessLost || entry.subject && user?.id && entry.subject !== user.id)) {
+    setEntry({ location: undefined, subject: user?.id });
+  } else if (!entry.subject && user?.id) {
+    setEntry({ ...entry, subject: user.id });
+  }
   useEffect(() => {
     const timeout = window.setTimeout(() => setStalled(true), 12000);
     return () => window.clearTimeout(timeout);
@@ -33,11 +42,11 @@ export function WorkspaceClient({ initialWorkerRequestId }: { initialWorkerReque
   if (!connection.isWebSocketConnected && (connection.hasEverConnected || stalled)) return <WorkspaceScreen key="unavailable" state={{ kind: "unavailable" }} />;
   if (loading || auth.isLoading) return <WorkspaceScreen key="loading" state={{ kind: stalled ? "error" : "loading" }} />;
   if (!auth.isAuthenticated) return <WorkspaceScreen key="denied" state={{ kind: "signed_out" }} />;
-  return <TeamQueryBoundary key={user?.id}><TeamWorkspace accountName={displayName(user)} currentSubject={user!.id} initialWorkerRequestId={initialWorkerRequestId} /></TeamQueryBoundary>;
+  return <TeamQueryBoundary key={user?.id}><TeamWorkspace accountName={displayName(user)} currentSubject={user!.id} initialWorkerRequestId={initialWorkerRequestId} initialLocation={entry.location} /></TeamQueryBoundary>;
 }
 
-function TeamWorkspace({ accountName, currentSubject, initialWorkerRequestId }: { accountName: string; currentSubject: string; initialWorkerRequestId?: string }) {
+function TeamWorkspace({ accountName, currentSubject, initialWorkerRequestId, initialLocation }: { accountName: string; currentSubject: string; initialWorkerRequestId?: string; initialLocation?: WorkspaceLocation }) {
   const memberships = useQuery(api.teams.mine, {});
   const create = useMutation(api.teams.create);
-  return <WorkspaceScreen state={memberships === undefined ? { kind: "loading" } : { kind: "ready", memberships }} accountName={accountName} createTeam={async (name) => create({ name })} initialWorkerRequestId={initialWorkerRequestId} renderWorker={(memberships, onNavigationLockChange) => <WorkerPairing memberships={memberships} initialRequestId={initialWorkerRequestId} onNavigationLockChange={onNavigationLockChange} />} renderSettings={(membership, section, onNavigationLockChange) => section === "reports" ? <ConnectedReports membership={membership} onNavigationLockChange={onNavigationLockChange} /> : section === "queue" ? <ConnectedQueue membership={membership} onNavigationLockChange={onNavigationLockChange} /> : section === "runs" ? <ConnectedRuns membership={membership} onNavigationLockChange={onNavigationLockChange} /> : <ConnectedSettings membership={membership} section={section} currentSubject={currentSubject} onNavigationLockChange={onNavigationLockChange} />} />;
+  return <WorkspaceScreen currentSubject={currentSubject} state={memberships === undefined ? { kind: "loading" } : { kind: "ready", memberships }} accountName={accountName} initialLocation={initialLocation} createTeam={async (name) => create({ name })} initialWorkerRequestId={initialWorkerRequestId} renderOverview={(membership, navigation, openTargets) => <ConnectedTeamOverview membership={membership} locked={navigation.locked} onOpenReports={(id, create) => create ? navigation.openNewReport() : navigation.openReport(id)} onOpenTargets={openTargets} onOpenRuns={navigation.openRun} />} renderWorker={(memberships, onNavigationLockChange) => <WorkerPairing memberships={memberships} initialRequestId={initialWorkerRequestId} onNavigationLockChange={onNavigationLockChange} />} renderSettings={(membership, section, onNavigationLockChange) => section === "reports" ? <ConnectedReports membership={membership} onNavigationLockChange={onNavigationLockChange} /> : section === "queue" ? <ConnectedQueue membership={membership} onNavigationLockChange={onNavigationLockChange} /> : section === "runs" ? <ConnectedRuns membership={membership} onNavigationLockChange={onNavigationLockChange} /> : <ConnectedSettings membership={membership} section={section} currentSubject={currentSubject} onNavigationLockChange={onNavigationLockChange} />} />;
 }

@@ -8,12 +8,14 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { PlanPreview } from "./plan-preview";
 import type { ReportDetailData } from "./types";
 import type { useSettingsAction } from "./settings-feedback";
+import { useRecordNavigation } from "./record-navigation";
 
 type ActionState = ReturnType<typeof useSettingsAction>;
 export type RequestPlan = (input: { reportId: Id<"reports">; path: string; actions: ReproductionPlan["actions"] }) => Promise<Id<"runs">>;
 const initialDraft = (): PlanDraft => ({ path: "/", actions: [{ id: "step-1", kind: "assert_text", testId: "", expected: "" }] });
 
 export function PlanEditor({ report, origin, requestPlan, action }: { report: ReportDetailData["report"]; origin: string; requestPlan: RequestPlan; action: ActionState }) {
+  const navigation = useRecordNavigation();
   const [draft, setDraft] = useState<PlanDraft>(initialDraft);
   const [errors, setErrors] = useState<PlanDraftErrors>();
   const [reviewed, setReviewed] = useState<ReproductionPlan>();
@@ -62,7 +64,7 @@ export function PlanEditor({ report, origin, requestPlan, action }: { report: Re
       requestAnimationFrame(() => document.getElementById("requested-plan-heading")?.focus());
     }
   }
-  if (submitted && reviewed) return <section className="report-subsection" aria-labelledby="requested-plan-heading"><h3 id="requested-plan-heading" tabIndex={-1}>Plan requested, awaiting approval</h3><p className="supporting">This stored plan is immutable. A different admin or owner must approve it, and an explicitly opted-in worker is needed for execution.</p><p className="supporting">Run ID: <code className="wrap-identifier">{submitted}</code></p><PlanPreview plan={reviewed} /><button type="button" className="button button-secondary" onClick={() => { setSubmitted(undefined); setReviewed(undefined); setDraft(initialDraft()); setAnnouncement("New local draft opened. The previous run is unchanged."); requestAnimationFrame(() => document.getElementById("plan-path")?.focus()); }}>Prepare another plan</button></section>;
+  if (submitted && reviewed) return <section className="report-subsection" aria-labelledby="requested-plan-heading"><h3 id="requested-plan-heading" tabIndex={-1}>Plan requested, awaiting approval</h3><p className="supporting">A different admin or owner must approve these saved steps before a worker can pick them up. Ask a teammate to review the request in Approval queue.</p><details><summary>Request identifier</summary><p className="supporting">Run ID: <code className="wrap-identifier">{submitted}</code></p></details><PlanPreview plan={reviewed} /><div className="form-actions">{navigation && <button type="button" className="button button-primary" disabled={action.disabled} onClick={() => navigation.openRun(submitted)}>Open request</button>}<button type="button" className="button button-secondary" disabled={action.disabled} onClick={() => { setSubmitted(undefined); setReviewed(undefined); setDraft(initialDraft()); setAnnouncement("New local draft opened. The previous run is unchanged."); requestAnimationFrame(() => document.getElementById("plan-path")?.focus()); }}>Prepare another plan</button></div></section>;
   return <section className="report-subsection" aria-labelledby="plan-editor-heading">
     <div className="section-heading"><h3 id="plan-editor-heading">Reproduction plan</h3><p>Choose a path, then 1 to 12 ordered actions. Include at least one assertion. Drafts stay in this view only and are discarded when you leave.</p></div>
     <p className="supporting">Target: <code className="wrap-identifier">{origin}</code></p>

@@ -56,7 +56,7 @@ export function EvidenceFixture({ scenario }: { scenario: string }) {
           if (name === "runs:inspect" && detailState !== "ready") { if (detailState === "error") throw new Error("Synthetic raw provider payload must not appear"); return undefined; }
           let result: unknown;
           if (name === "runs:history") {
-            const entries: RunHistoryData["entries"] = args.teamId === teamId && args.status === "completed" ? [{ runId, teamId, status: "completed", requestedAt: data.run.requestedAt, completedAt: data.run.completedAt, reportTitle: data.run.report!.title, targetOrigin: data.run.target!.origin, observationKind: "assertion_mismatch" }] : [];
+            const entries: RunHistoryData["entries"] = args.teamId === teamId && args.status === "completed" ? [{ runId, teamId, status: "completed", requestedAt: data.run.requestedAt, completedAt: data.run.completedAt, reportTitle: data.run.report!.title, targetName: data.run.target!.name, targetOrigin: data.run.target!.origin, observationKind: "assertion_mismatch" }] : [];
             result = { teamId: args.teamId, status: args.status, entries, hasMore: false };
           } else if (name === "runs:inspect") result = data;
            else if (name === "proposals:forRun") result = { teamId: args.teamId, runId: args.runId, entries: [], hasMore: false };

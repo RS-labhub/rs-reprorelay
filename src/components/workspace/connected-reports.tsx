@@ -29,5 +29,5 @@ function ReportsData({ membership, onNavigationLockChange }: { membership: Visib
 function ReportData({ membership, targets, reportId, action }: { membership: VisibleMembership; targets: TeamTargets; reportId: Id<"reports">; action: ReportActionState }) {
   const data = useQuery(api.reports.get, { reportId });
   const requestPlan = useMutation(api.runs.request);
-  return <ReportDetail membership={membership} targets={targets} data={data} action={action} requestPlan={(input) => requestPlan(input)} />;
+  return <ReportDetail membership={membership} expectedReportId={reportId} targets={targets} data={data} action={action} requestPlan={(input) => requestPlan(input)} />;
 }

@@ -24,6 +24,8 @@ import { SessionBoundary } from "../../src/components/session-boundary";
 import { AccountForm } from "../../src/app/auth/form";
 import { AccountSessionGuard } from "../../src/components/account-session-guard";
 import { AccountWidgetsFixture } from "./account-widgets";
+import { OverviewFixture } from "./overview";
+import { FirstVisitFixture } from "./first-visit";
 
 const themeScript = document.createElement("script");
 themeScript.textContent = themeBootstrap;
@@ -62,6 +64,8 @@ function Fixture() {
   if (scenario === "account-session") return <><SessionBoundary /><main><h1>Synthetic session-protected account</h1><AccountForm action="/sign-out" label="Sign out" /></main></>;
   if (scenario === "personal-settings") return <AccountShell accountName="Alex Morgan Rivera" memberships={memberships} team="synthetic_team_checkout_001">{name => <p>Synthetic {name} panel</p>}</AccountShell>;
   if (scenario.startsWith("queue-connected-")) return <ConnectedQueueFixture scenario={scenario} />;
+  if (scenario.startsWith("overview")) return <OverviewFixture scenario={scenario} />;
+  if (scenario.startsWith("first-visit")) return <FirstVisitFixture scenario={scenario} />;
   if (scenario.startsWith("worker")) return <WorkerPairingFixture scenario={scenario} />;
   if (scenario.startsWith("runs")) return <RunsFixture scenario={scenario} />;
   if (scenario.startsWith("evidence")) return <EvidenceFixture scenario={scenario} />;

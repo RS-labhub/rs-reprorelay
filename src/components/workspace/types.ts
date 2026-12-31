@@ -1,6 +1,8 @@
 import type { FunctionReturnType } from "convex/server";
 import type { ReactNode } from "react";
 import type { api } from "../../../convex/_generated/api";
+import type { WorkspaceLocation } from "@/lib/domain/workspace-location";
+import type { RecordNavigation } from "./record-navigation";
 
 export type Membership = FunctionReturnType<typeof api.teams.mine>[number];
 export type VisibleMembership = Membership & { team: NonNullable<Membership["team"]> };
@@ -33,8 +35,11 @@ export type WorkspaceState =
 export type WorkspaceScreenProps = {
   state: WorkspaceState;
   accountName?: string;
+  currentSubject?: string;
+  initialLocation?: WorkspaceLocation;
   createTeam?: (name: string) => Promise<string>;
   renderSettings?: (membership: VisibleMembership, section: TeamSection, onNavigationLockChange: (locked: boolean) => void) => ReactNode;
+  renderOverview?: (membership: VisibleMembership, navigation: RecordNavigation, openTargets: () => void) => ReactNode;
   initialWorkerRequestId?: string;
   renderWorker?: (memberships: VisibleMembership[], onNavigationLockChange: (locked: boolean) => void) => ReactNode;
 };

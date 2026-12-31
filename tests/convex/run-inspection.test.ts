@@ -24,6 +24,7 @@ describe("read-only run inspection authorization", () => {
     const { t, outsider, teamId, runId } = await setup();
     for (const [client, code] of [[t, "UNAUTHENTICATED"], [outsider, "FORBIDDEN"]] as const) {
       await expect(client.query(api.runs.history, { teamId, status: "awaiting_approval" })).rejects.toThrow(code);
+      await expect(client.query(api.runs.history, { teamId, status: "needs_attention" })).rejects.toThrow(code);
       await expect(client.query(api.runs.inspect, { teamId, runId })).rejects.toThrow(code);
     }
   });
@@ -33,6 +34,7 @@ describe("read-only run inspection authorization", () => {
     await expect(outsider.query(api.runs.inspect, { teamId: otherTeam, runId })).rejects.toThrow("NOT_FOUND");
     await owner.mutation(api.teams.removeMember, { teamId, subject: "user_viewer" });
     await expect(viewer.query(api.runs.inspect, { teamId, runId })).rejects.toThrow("FORBIDDEN");
+    await expect(viewer.query(api.runs.history, { teamId, status: "needs_attention" })).rejects.toThrow("FORBIDDEN");
   });
   it("lets viewers inspect without mutating records or audit events", async () => {
     const { owner, viewer, teamId, runId } = await setup();
@@ -44,6 +46,61 @@ describe("read-only run inspection authorization", () => {
     expect(await owner.query(api.teams.events, { teamId })).toEqual(before);
     expect((await owner.query(api.runs.get, { runId })).status).toBe("awaiting_approval");
   });
+  it("combines recorded issues across completed and failed runs without inferring expiry or success", async () => {
+    const { t, viewer, owner, teamId, runId } = await setup();
+    const expected: string[] = [];
+    await t.run(async (ctx) => {
+      const source = (await ctx.db.get("runs", runId))!;
+      const { _id, _creationTime, ...base } = source;
+      void _id; void _creationTime;
+      for (const failureCode of ["execution_failed", "cleanup_failed", "lease_expired"] as const) expected.push(await ctx.db.insert("runs", { ...base, status: "failed", failureCode }));
+      for (const passed of [true, false]) {
+        const id = await ctx.db.insert("runs", { ...base, status: "completed", result: { assertions: [{ step: 1, passed }] } });
+        if (!passed) expected.push(id);
+      }
+      await ctx.db.insert("runs", { ...base, status: "completed" });
+      await ctx.db.insert("runs", { ...base, status: "running", leaseUntil: 1 });
+      await ctx.db.insert("runs", { ...base, status: "cancelled" });
+    });
+    const before = await owner.query(api.teams.events, { teamId });
+    const list = await viewer.query(api.runs.history, { teamId, status: "needs_attention" });
+    expect(list.entries.map(entry => entry.runId).sort()).toEqual(expected.sort());
+    expect(list.entries.map(entry => entry.observationKind).sort()).toEqual(["assertion_mismatch", "cleanup_failed", "execution_failed", "lease_expired"]);
+    expect(list.entries.every(entry => entry.reportTitle === "Synthetic bug" && entry.targetName === "Synthetic target")).toBe(true);
+    expect(list.entries.map(entry => entry.requestedAt)).toEqual(list.entries.map(entry => entry.requestedAt).sort((a, b) => b - a));
+    expect(await owner.query(api.teams.events, { teamId })).toEqual(before);
+  });
+  it("discloses partial attention history even when recent successful completions hide an older mismatch", async () => {
+    const { t, viewer, teamId, runId } = await setup();
+    await t.run(async (ctx) => {
+      await ctx.db.patch("runs", runId, { status: "completed", result: { assertions: [{ step: 1, passed: false }] } });
+      const { _id, _creationTime, ...base } = (await ctx.db.get("runs", runId))!;
+      void _id; void _creationTime;
+      for (let i = 0; i < 51; i++) await ctx.db.insert("runs", { ...base, result: { assertions: [{ step: 1, passed: true }] } });
+    });
+    const list = await viewer.query(api.runs.history, { teamId, status: "needs_attention" });
+    expect(list.entries).toEqual([]);
+    expect(list.hasMore).toBe(true);
+  });
+  it("caps the combined attention list at 50 and excludes unrelated team records", async () => {
+    const { t, viewer, outsider, teamId, runId } = await setup();
+    const otherTeam = await outsider.mutation(api.teams.create, { name: "Other issues" });
+    await t.run(async (ctx) => {
+      const { _id, _creationTime, ...base } = (await ctx.db.get("runs", runId))!;
+      void _id; void _creationTime;
+      for (let i = 0; i < 52; i++) {
+        await ctx.db.insert("runs", { ...base, status: "completed", result: { assertions: [{ step: 1, passed: false }] } });
+        await ctx.db.insert("runs", { ...base, status: "failed", failureCode: "cleanup_failed" });
+        await ctx.db.insert("runs", { ...base, teamId: otherTeam, status: "failed", failureCode: "execution_failed" });
+      }
+    });
+    const list = await viewer.query(api.runs.history, { teamId, status: "needs_attention" });
+    expect(list.entries).toHaveLength(50);
+    expect(list.hasMore).toBe(true);
+    expect(list.entries.every(entry => entry.teamId === teamId && entry.observationKind !== "execution_failed")).toBe(true);
+    expect(list.entries.map(entry => entry.requestedAt)).toEqual(list.entries.map(entry => entry.requestedAt).sort((a, b) => b - a));
+    expect((await outsider.query(api.runs.history, { teamId: otherTeam, status: "needs_attention" })).entries).toHaveLength(50);
+  });
   it("withholds foreign or invalid joined context, plans and assertion data", async () => {
     const { t, viewer, outsider, teamId, runId } = await setup();
     const foreignTeam = await outsider.mutation(api.teams.create, { name: "Foreign team" });
@@ -54,6 +111,11 @@ describe("read-only run inspection authorization", () => {
     expect(detail.run).toMatchObject({ plan: null, target: null, report: null, observation: { kind: "unavailable", assertions: null } });
     expect(JSON.stringify(detail)).not.toMatch(/FOREIGN_|foreign\.reprorelay/);
     expect(JSON.stringify(await viewer.query(api.runs.history, { teamId, status: "completed" }))).not.toMatch(/FOREIGN_|foreign\.reprorelay/);
+    expect((await viewer.query(api.runs.history, { teamId, status: "needs_attention" })).entries).toEqual([]);
+    await t.run(async (ctx) => { await ctx.db.patch("runs", runId, { status: "failed", failureCode: "execution_failed" }); });
+    const issues = await viewer.query(api.runs.history, { teamId, status: "needs_attention" });
+    expect(issues.entries[0]).toMatchObject({ reportTitle: null, targetName: null, targetOrigin: null, observationKind: "execution_failed" });
+    expect(JSON.stringify(issues)).not.toMatch(/FOREIGN_|foreign\.reprorelay/);
   });
   it("separates valid assertion mismatch from execution, cleanup and recorded lease expiry", async () => {
     const { t, viewer, teamId, runId } = await setup();

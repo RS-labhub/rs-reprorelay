@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { AppMark } from "@/components/ui/app-mark";
 import { TextPanel } from "@/components/ui/text-panel";
@@ -9,8 +9,21 @@ import { CopyTeamId } from "./copy-id";
 import { CreateTeamForm } from "./create-team-form";
 import { WorkspaceNavigation } from "./navigation";
 import { OpenTargetsContext } from "./target-navigation";
+import { parseWorkspaceLocation } from "@/lib/domain/workspace-location";
+import { RecordNavigationContext, type RecordNavigation } from "./record-navigation";
+import type { Id } from "../../../convex/_generated/dataModel";
 import type { TeamSection, VisibleMembership, WorkspaceScreenProps, WorkspaceSection } from "./types";
 
+const sectionTitles = { access: "Access settings", targets: "Approved targets", reports: "Reports", queue: "Approval queue", runs: "Runs", worker: "Worker pairing" };
+const descriptions = {
+  reports: "Report a bug and plan the steps to reproduce it.",
+  queue: "Review run requests and see what’s ready to start.",
+  runs: "Track runs, inspect evidence and compare results.",
+  access: "Manage invitations, team members and their roles.",
+  targets: "Choose which applications your team can test.",
+  worker: "Connect a local worker to one approved run.",
+  overview: "Pick up your team’s work or report a new bug.",
+};
 const overviewGuidance: Record<VisibleMembership["role"], string> = {
   owner: "Invite people to your team or review run requests in Approval queue.",
   admin: "Set up an app in Approved targets or review run requests in Approval queue.",
@@ -26,26 +39,23 @@ const permissions: { label: string; permission: Permission; detail: string }[] =
   { label: "Manage team access", permission: "member:manage", detail: "Only owners can invite people, change roles or remove members." },
 ];
 
-const sectionTitles = { access: "Access settings", targets: "Approved targets", reports: "Reports", queue: "Approval queue", runs: "Runs", worker: "Worker pairing" };
-
 function readLocation() {
   const params = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
-  const team = params.get("team") ?? "";
-  const tab = params.get("tab") ?? "";
-  const section: WorkspaceSection = Object.hasOwn(sectionTitles, tab) ? tab as WorkspaceSection : "overview";
-  return { team: /^[a-zA-Z0-9_-]{1,128}$/.test(team) ? team : "", section };
+  return parseWorkspaceLocation(Object.fromEntries(params));
 }
 
-function rememberLocation(id: string, section: WorkspaceSection) {
+function rememberLocation(id: string, section: WorkspaceSection, record?: { reportId?: string; runId?: string }) {
   const url = new URL(window.location.href);
   if (id) url.searchParams.set("team", id); else url.searchParams.delete("team");
   if (section !== "overview") url.searchParams.set("tab", section); else url.searchParams.delete("tab");
   if (section !== "worker") url.searchParams.delete("workerRequestId");
+  if (id && section === "reports" && record?.reportId) url.searchParams.set("report", record.reportId); else url.searchParams.delete("report");
+  if (id && (section === "runs" || section === "queue") && record?.runId) url.searchParams.set("run", record.runId); else url.searchParams.delete("run");
   window.history.replaceState(window.history.state, "", url);
 }
 
-export function WorkspaceScreen({ state, createTeam, renderSettings, renderWorker, initialWorkerRequestId, accountName = "Your account" }: WorkspaceScreenProps) {
-  const [initial] = useState(readLocation);
+export function WorkspaceScreen({ state, currentSubject, createTeam, renderSettings, renderOverview, renderWorker, initialLocation, initialWorkerRequestId, accountName = "Your account" }: WorkspaceScreenProps) {
+  const [initial] = useState(() => initialLocation ?? readLocation());
   const [selectedId, setSelectedId] = useState(initial.team);
   const [creating, setCreating] = useState(false);
   const [creationLocked, setCreationLocked] = useState(false);
@@ -60,10 +70,24 @@ export function WorkspaceScreen({ state, createTeam, renderSettings, renderWorke
   const createButton = useRef<HTMLButtonElement>(null);
   const memberships: VisibleMembership[] = state.kind === "ready" ? state.memberships.filter((m): m is VisibleMembership => Boolean(m.team)) : [];
   const selected = memberships.find(({ team }) => team._id === selectedId);
+  const scope = selected ? `${currentSubject ?? ""}:${selected.team._id}:${selected.role}` : "";
+  const [record, setRecord] = useState<{ scope?: string; reportId?: Id<"reports">; runId?: Id<"runs">; newReport: boolean }>({ reportId: initial.reportId as Id<"reports"> | undefined, runId: initial.runId as Id<"runs"> | undefined, newReport: false });
+  if (state.kind !== "ready" && record.scope && (record.reportId || record.runId || record.newReport)) {
+    setRecord({ scope: "", newReport: false });
+  }
+  if (state.kind !== "loading" && record.scope !== scope) {
+    setRecord(record.scope === undefined && selected ? { ...record, scope } : { scope, newReport: false });
+  }
+  useEffect(() => {
+    if (state.kind === "loading") return;
+    rememberLocation(selected?.team._id ?? "", selected || section === "worker" && state.kind === "ready" ? section : "overview", record.scope === scope ? record : undefined);
+  }, [state.kind, selected, section, scope, record]);
+  const pageTitle = section !== "overview" && (selected || section === "worker") ? sectionTitles[section] : undefined;
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const chooseTeam = (id: string) => {
     if (creationLock.current || settingsLock.current) return;
     setSelectedId(id);
+    setRecord({ scope: undefined, newReport: false });
     setCreating(false);
     const next = selected || section === "worker" ? section : "overview";
     setSection(next);
@@ -76,6 +100,7 @@ export function WorkspaceScreen({ state, createTeam, renderSettings, renderWorke
   const openSection = (next: WorkspaceSection) => {
     if (creationLock.current || settingsLock.current) return;
     setSection(next);
+    setRecord({ scope, newReport: false });
     rememberLocation(selected?.team._id ?? "", next);
     setCreating(false);
     requestAnimationFrame(() => heading.current?.focus());
@@ -87,11 +112,31 @@ export function WorkspaceScreen({ state, createTeam, renderSettings, renderWorke
   const showWorkspaces = () => {
     if (creationLock.current || settingsLock.current) return;
     setSelectedId("");
+    setRecord({ scope: "", newReport: false });
     rememberLocation("", "overview");
     setCreating(false);
     setSection("overview");
     setAnnouncement("Workspace list opened. Choose a team to view its workspace.");
     requestAnimationFrame(() => heading.current?.focus());
+  };
+  const navigateRecord = (next: "reports" | "runs" | "queue", value: { reportId?: Id<"reports">; runId?: Id<"runs">; newReport?: boolean }) => {
+    if (!selected || creationLock.current || settingsLock.current || !renderSettings) return;
+    setRecord({ scope, newReport: false, ...value });
+    setSection(next);
+    rememberLocation(selected.team._id, next, value);
+    setCreating(false);
+    const focusId = value.newReport ? "report-target" : next === "reports" && value.reportId ? "saved-report-title" : next === "queue" && value.runId ? "queue-review-heading" : "workspace-title";
+    requestAnimationFrame(() => (document.getElementById(focusId) ?? heading.current)?.focus());
+  };
+  const navigation: RecordNavigation = {
+    reportId: record.scope === scope ? record.reportId : undefined,
+    runId: record.scope === scope ? record.runId : undefined,
+    newReport: record.scope === scope && record.newReport,
+    locked: creationLocked || settingsLocked,
+    openReport: (reportId) => navigateRecord("reports", { reportId }),
+    openNewReport: () => { if (selected && can(selected.role, "report:write")) navigateRecord("reports", { newReport: true }); },
+    openRun: (runId) => navigateRecord("runs", { runId }),
+    openQueue: (runId) => navigateRecord("queue", { runId }),
   };
 
   return (
@@ -103,8 +148,8 @@ export function WorkspaceScreen({ state, createTeam, renderSettings, renderWorke
         <div className="workspace-heading">
           {(selected || showCreateForm) && <button type="button" className="workspace-back" disabled={creationLocked || settingsLocked} onClick={showWorkspaces}><Icon name="arrowLeft" />All workspaces</button>}
           <div className="page-header">
-          <div><h1 ref={heading} tabIndex={-1}>{selected ? selected.team.name : "Team workspace"}</h1><p>{selected && section === "overview" && renderSettings ? overviewGuidance[selected.role] : selected ? "Check your role and what you can do in this team." : "Choose a team to open its workspace."}</p></div>
-          {selected?.role === "owner" && renderSettings && section === "overview" && !showCreateForm ? <button type="button" className="button button-primary" disabled={creationLocked || settingsLocked} onClick={() => openSection("access")}><Icon name="plus" />Invite people</button> : canCreate && !showCreateForm && section !== "worker" && (section === "overview" || !selected) && <button ref={createButton} type="button" className="button button-primary" onClick={() => { setCreating(true); requestAnimationFrame(() => document.getElementById("team-name")?.focus()); }}><Icon name="plus" />Create team</button>}
+          <div><h1 id="workspace-title" ref={heading} tabIndex={-1}>{pageTitle ?? selected?.team.name ?? "Team workspace"}</h1><p>{selected && section === "overview" && renderSettings ? overviewGuidance[selected.role] : pageTitle || selected ? descriptions[section] : "Choose a team to open its workspace."}</p></div>
+          {selected?.role === "owner" && renderSettings && section === "overview" && !showCreateForm ? <button type="button" className={renderOverview ? "button button-secondary" : "button button-primary"} disabled={creationLocked || settingsLocked} onClick={() => openSection("access")}><Icon name="plus" />Invite people</button> : canCreate && !selected && !showCreateForm && section !== "worker" && <button ref={createButton} type="button" className="button button-primary" disabled={settingsLocked} onClick={() => { setCreating(true); requestAnimationFrame(() => document.getElementById("team-name")?.focus()); }}><Icon name="plus" />Create team</button>}
           </div>
         </div>
         <p role="status" className="sr-only">{announcement}</p>
@@ -112,16 +157,15 @@ export function WorkspaceScreen({ state, createTeam, renderSettings, renderWorke
         {state.kind === "loading" && <section className="workspace-message" aria-busy="true"><span className="loading-mark" aria-hidden="true" /><h2>Loading your workspace</h2><p role="status">Checking your session and team memberships…</p></section>}
         {state.kind === "signed_out" && <section className="workspace-message"><Icon name="shield" /><h2>Your session needs attention</h2><p>Team data is hidden. Sign in again to confirm your access.</p><a className="button button-primary" href="/sign-in">Sign in again</a></section>}
         {(state.kind === "unavailable" || state.kind === "error") && <section className="workspace-message" role="alert"><Icon name="info" /><h2>{state.kind === "unavailable" ? "Workspace connection unavailable" : "Team data could not be loaded"}</h2><p>{state.kind === "unavailable" ? "Team data is hidden while the connection is unavailable. Check your internet connection, then reload." : "We couldn’t confirm your access. Reload to check your memberships or sign in again."} If the problem continues, ask a team owner for help.</p><a className="button button-secondary" href="/app">Reload workspace</a><p className="supporting">Reloading reads your memberships. It does not start a run.</p></section>}
-        {showCreateForm && createTeam && <CreateTeamForm createTeam={createTeam} onNavigationLockChange={setNavigationLock} onCancel={() => { setCreating(false); requestAnimationFrame(() => createButton.current?.focus()); }} onCreated={(id) => { chooseTeam(id); setCreating(false); setAnnouncement("Team created. You are its owner."); requestAnimationFrame(() => heading.current?.focus()); }} />}
-        {state.kind === "ready" && !showCreateForm && <>
+        {showCreateForm && createTeam && <CreateTeamForm createTeam={createTeam} onNavigationLockChange={setNavigationLock} onCancel={() => { setCreating(false); requestAnimationFrame(() => createButton.current?.focus()); }} onCreated={(id) => { setSelectedId(id); setSection("overview"); rememberLocation(id, "overview"); setCreating(false); setAnnouncement("Team created. You are its owner."); requestAnimationFrame(() => heading.current?.focus()); }} />}
+        {state.kind === "ready" && !showCreateForm && <RecordNavigationContext.Provider value={navigation}>
           {section === "worker" && renderWorker ? <div key={`worker:${selected?.team._id ?? "none"}`} className="settings-region"><WorkerSlot render={renderWorker} memberships={memberships} onNavigationLockChange={setSettingsNavigationLock} /></div> : !memberships.length ? <section className="workspace-message"><span className="empty-symbol"><Icon name="team" width="28" height="28" /></span><h2>No teams yet</h2><p>Create a team to become its owner, or ask a team owner for a private join code or invitation link.</p><p className="supporting">Signing in does not automatically grant team access.</p></section> : !selected ? <TextPanel id="choose-team-heading" title={selectedId ? "Choose an available team" : "Choose your team"} description={selectedId ? "The selected team is no longer available to your session. Its details have been hidden." : "Only teams you belong to appear here."}>
             <div className="team-list">{memberships.map(({ team, role }) => <div className="team-row" key={team._id}><span className="row-symbol"><Icon name="team" /></span><div className="team-row-content"><h3>{team.name}</h3><span className="role-label">{role}</span><code>{team._id}</code></div><button type="button" className="button button-secondary" onClick={() => { chooseTeam(team._id); requestAnimationFrame(() => heading.current?.focus()); }} aria-label={`Open ${team.name} workspace`}>Open workspace<Icon name="arrow" /></button></div>)}</div>
-          </TextPanel> : section !== "overview" && section !== "worker" && renderSettings ? <div key={`${selected.team._id}:${selected.role}:${section}`} className="settings-region"><OpenTargetsContext.Provider value={() => {
+          </TextPanel> : section !== "overview" && section !== "worker" && renderSettings ? <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}:${section}`} className="settings-region"><OpenTargetsContext.Provider value={() => {
             if (creationLock.current || settingsLock.current || !can(selected.role, "target:manage")) return;
             openSection("targets");
-            requestAnimationFrame(() => document.getElementById("approved-targets")?.focus());
-          }}><SettingsSlot render={renderSettings} membership={selected} section={section} onNavigationLockChange={setSettingsNavigationLock} /></OpenTargetsContext.Provider></div> : <TeamOverview key={selected.team._id} membership={selected} settingsAvailable={Boolean(renderSettings)} />}
-        </>}
+          }}><SettingsSlot render={renderSettings} membership={selected} section={section} onNavigationLockChange={setSettingsNavigationLock} /></OpenTargetsContext.Provider></div> : <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}`} className="settings-region">{renderOverview && <OverviewSlot render={renderOverview} membership={selected} navigation={navigation} openTargets={() => openSection("targets")} />}<TeamOverview membership={selected} settingsAvailable={Boolean(renderSettings)} /></div>}
+        </RecordNavigationContext.Provider>}
         <footer className="workspace-footer"><Icon name="shield" /><p>Approvals stay explicit. Browser execution requires a separate, approved run.</p></footer>
       </main>
     </div>
@@ -130,6 +174,10 @@ export function WorkspaceScreen({ state, createTeam, renderSettings, renderWorke
 
 function SettingsSlot({ render, membership, section, onNavigationLockChange }: { render: NonNullable<WorkspaceScreenProps["renderSettings"]>; membership: VisibleMembership; section: TeamSection; onNavigationLockChange: (locked: boolean) => void }) {
   return render(membership, section, onNavigationLockChange);
+}
+
+function OverviewSlot({ render, membership, navigation, openTargets }: { render: NonNullable<WorkspaceScreenProps["renderOverview"]>; membership: VisibleMembership; navigation: RecordNavigation; openTargets: () => void }) {
+  return render(membership, navigation, openTargets);
 }
 
 function WorkerSlot({ render, memberships, onNavigationLockChange }: { render: NonNullable<WorkspaceScreenProps["renderWorker"]>; memberships: VisibleMembership[]; onNavigationLockChange: (locked: boolean) => void }) {
