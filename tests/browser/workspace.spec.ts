@@ -7,10 +7,55 @@ const choose = async (page: Page, value = "synthetic_team_checkout_001") => {
   await page.getByRole("option").filter({ hasText: value === "synthetic_team_platform_002" ? "Platform reliability" : "Checkout engineering" }).click();
 };
 
-test("the real application route never serves member content to anonymous users", async ({ request }) => {
+test("the account link keeps the name, shows a Settings tooltip and a right-hand arrow", async ({ page }) => {
+  await page.goto(`${base}?scenario=ready`);
+  const link = page.locator(".desktop-navigation .account-link");
+  await expect(link).toHaveAttribute("href", "/account");
+  await expect(link.locator(".account-name")).toBeVisible();
+  await link.hover();
+  const label = link.getByText("Settings", { exact: true });
+  await expect(label).toBeVisible();
+  await expect(link.locator(".account-name")).toBeVisible();
+  await expect(link.locator(".account-name")).toHaveCSS("text-decoration-line", "underline");
+  const text = (await link.locator(".account-name").boundingBox())!;
+  const arrow = (await link.locator("svg").boundingBox())!;
+  expect(arrow.x + arrow.width / 2).toBeGreaterThan(text.x + text.width);
+  await page.mouse.move(0, 0);
+  await page.keyboard.press("Tab");
+  await link.focus();
+  await expect(label).toBeVisible();
+});
+
+test("personal settings share the responsive workspace shell", async ({ page }) => {
+  await page.goto(`${base}?scenario=personal-settings`);
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 760 });
+    for (const name of ["Profile", "Security", "Sessions"]) {
+      const panel = page.getByRole("region", { name });
+      await expect(panel).toContainText(`Synthetic ${name} panel`);
+      await expect(panel.getByRole("heading", { name })).toBeVisible();
+      expect((await panel.boundingBox())!.width).toBe((await page.locator(".workspace-heading").boundingBox())!.width);
+    }
+    await expect(page.getByRole("link", {name:"All workspaces", exact:true})).toHaveAttribute("href", "/app");
+    if (width < 768) await page.getByRole("button", { name: "Navigation" }).click();
+    await expect(page.getByRole("link", {name:"Reports"})).toBeVisible();
+    await expect(page.getByRole("link", {name:/Account settings for/})).toHaveAttribute("href", "/account?team=synthetic_team_checkout_001");
+    await expect(page.getByRole("button", {name:"Sign out"})).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.getByRole("button", {name:/Switch to .* theme/}).click();
+  }
+});
+
+test("the real application route never serves member content to anonymous users", async ({ request, page }) => {
   const response = await request.get("http://127.0.0.1:3101/app", { maxRedirects: 0 });
-  expect([302, 303, 307, 401, 503]).toContain(response.status());
-  expect(await response.text()).not.toContain("Team context");
+  const body = await response.text();
+  if (response.status() === 200) {
+    // Next.js may flush its shell before the async server component redirects.
+    expect(body).toMatch(/<meta[^>]+http-equiv="refresh"[^>]+content="[01];url=\/sign-in"/);
+    await page.goto("http://127.0.0.1:3101/app");
+    await expect(page).toHaveURL("http://127.0.0.1:3101/sign-in");
+  } else expect([302, 303, 307, 401, 503]).toContain(response.status());
+  expect(body).not.toContain("Team context");
 });
 
 test("overview guidance and permissions follow the current team role", async ({ page }) => {
@@ -102,7 +147,7 @@ test("pending creation blocks duplicate submission and uncertain failure does no
   await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "All workspaces", exact: true })).toBeDisabled();
   await expect(page.locator("#desktop-team")).toBeDisabled();
-  await page.locator(".desktop-navigation").getByRole("link", { name: "Workspaces", exact: true }).dispatchEvent("click");
+  await page.locator(".desktop-navigation .brand").dispatchEvent("click");
   await expect(page.getByRole("button", { name: "Creating team…" })).toBeDisabled();
   await expect(page.getByLabel("Create requests")).toHaveText("1");
   await page.getByRole("button", { name: "Resolve creation" }).click();
@@ -114,7 +159,7 @@ test("pending creation blocks duplicate submission and uncertain failure does no
   await expect(page.getByRole("alert")).toContainText("Team creation was not confirmed");
   await expect(page.getByRole("button", { name: "Check team list before retrying" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "All workspaces", exact: true })).toBeDisabled();
-  await page.locator(".desktop-navigation").getByRole("link", { name: "Workspaces", exact: true }).dispatchEvent("click");
+  await page.locator(".desktop-navigation .brand").dispatchEvent("click");
   await expect(page.getByRole("alert")).toContainText("Team creation was not confirmed");
   await expect(page.getByRole("link", { name: "Reload workspace" })).toBeVisible();
   await expect(page.locator("body")).not.toContainText("raw provider payload");
@@ -143,14 +188,14 @@ test("sidebar navigation and the back control return to the workspace list witho
   await expect(page.locator("#desktop-team")).toContainText("Choose a team");
   await page.getByRole("button", { name: "Open Checkout engineering workspace" }).click();
   await page.getByRole("button", { name: "Copy team ID", exact: true }).click();
-  await page.locator(".desktop-navigation").getByRole("link", { name: "Workspaces", exact: true }).click();
+  await page.locator(".desktop-navigation .brand").click();
   await expect(page.getByRole("heading", { name: "Choose your team" })).toBeVisible();
   await expect(page.getByText("Team ID copied.", { exact: true })).toHaveCount(0);
   await choose(page, "synthetic_team_platform_002");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Navigation", exact: true }).click();
   const drawer = page.getByRole("dialog", { name: "Navigation", exact: true });
-  await drawer.getByRole("link", { name: "Workspaces", exact: true }).click();
+  await drawer.locator(".brand").click();
   await expect(drawer).not.toBeVisible();
   await expect(page.getByRole("heading", { name: "Choose your team" })).toBeVisible();
   await page.getByRole("button", { name: "Open Platform reliability workspace" }).click();
@@ -170,7 +215,7 @@ test("the selected membership role sits beside the account name and clears with 
   const roleBox = (await role.boundingBox())!;
   expect(roleBox.x).toBeGreaterThan(nameBox.x + nameBox.width);
   expect(Math.abs(roleBox.y - nameBox.y)).toBeLessThanOrEqual(2);
-  await expect(name).toHaveAttribute("title", "Alexandria Dominique Morgan Rivera-Williams");
+  await expect(name).toHaveText("Alexandria Dominique Morgan Rivera-Williams");
   await choose(page, "synthetic_team_platform_002");
   await expect(account.getByLabel("Role in Platform reliability: owner")).toHaveText("owner");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -202,6 +247,11 @@ test("account identity uses a left name column and a right-aligned role column",
       await expect(role).toHaveText("developer");
       await expect(role).toHaveCSS("text-align", "right");
       for (let theme = 0; theme < 2; theme++) {
+        await expect(navigation.locator(".brand")).toHaveCSS("font-size", "21px");
+        await expect(navigation.locator(".account-area")).toHaveCSS("margin-top", "12px");
+        await expect(navigation.locator(".theme-toggle")).toHaveText(/^(Light|Dark)$/);
+        await expect(navigation.locator(".theme-toggle")).toHaveCSS("font-size", "14px");
+        await expect(navigation.getByRole("button", { name: "Sign out" })).toHaveCSS("font-size", "14px");
         const accountBox = (await account.boundingBox())!;
         const roleBox = (await role.boundingBox())!;
         const nameBox = (await account.locator(".account-name").boundingBox())!;
@@ -361,12 +411,12 @@ test("full account names remain available while long names use visual ellipsis",
   await page.goto(`${base}?scenario=long-account`);
   const name = page.locator(".desktop-navigation .account-name");
   await expect(name).toHaveText("Alexandria Dominique Morgan Rivera-Williams");
-  await expect(name).toHaveAttribute("title", "Alexandria Dominique Morgan Rivera-Williams");
+  await expect(page.locator(".desktop-navigation .account-link")).toHaveAccessibleName("Account settings for Alexandria Dominique Morgan Rivera-Williams");
   await expect(name).toHaveCSS("text-overflow", "ellipsis");
   expect(await name.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Navigation", exact: true }).click();
-  await expect(page.getByRole("dialog").locator(".account-name")).toHaveAttribute("title", "Alexandria Dominique Morgan Rivera-Williams");
+  await expect(page.getByRole("dialog").locator(".account-name")).toHaveText("Alexandria Dominique Morgan Rivera-Williams");
 });
 
 test("team selection sits above navigation with compact options matching the trigger width", async ({ page }) => {
@@ -465,7 +515,9 @@ test("theme toggle sits right of Sign out on the same row across themes and scre
     await page.goto(base);
     if (width < 768) await page.getByRole("button", { name: "Navigation", exact: true }).click();
     const navigation = page.locator(width < 768 ? ".navigation-drawer" : ".desktop-navigation");
-    const signOut = navigation.getByRole("link", { name: "Sign out", exact: true });
+    const signOut = navigation.getByRole("button", { name: "Sign out", exact: true });
+    await expect(signOut.locator("..")).toHaveAttribute("method", "post");
+    await expect(signOut.locator("..")).toHaveAttribute("action", "/sign-out");
     const toggle = navigation.getByRole("button", { name: /Switch to (light|dark) theme/ });
     for (let change = 0; change < 2; change++) {
       const signOutBox = (await signOut.boundingBox())!;

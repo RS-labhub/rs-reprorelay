@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2026-12-30T15:40:56Z
+- **Last updated:** 2026-12-31T11:35:26Z
 
 ## Partner evidence
 
@@ -21,20 +21,69 @@
   Private evidence adds installed transactional storage contracts and a source-wired terminal-run upload/view/mask/review/delete interface, with quarantined manual PNGs, independent replacement sharing, membership-checked bytes, expiry and deletion; storage behavior remains validated only with synthetic files and mocks, not real uploads (`convex/evidence.ts`, `src/components/workspace/{connected-evidence,evidence-section}.tsx`, `tests/convex/evidence.test.ts`, `tests/browser/evidence.spec.ts`).
   Stored proposal review adds installed team/run-scoped metadata/detail reads, an indexed bounded list and exact snapshot-bound independent decisions with atomic audits; local synthetic/mock tests establish inert acceptance/rejection, not repository application or live review (`convex/proposals.ts`, `src/components/workspace/{connected-proposals,proposals-section}.tsx`, `tests/convex/proposal-review.test.ts`, `tests/browser/proposals.spec.ts`).
   Strict empty-team deletion is a later unsynced source extension: owner-only typed confirmation, bounded retained-record blockers, atomic terminal identity/audit membership and protected bounded audit reads; non-empty archive/cascade is only a lifecycle proposal, not an installed service (`convex/{teams,schema,invitations}.ts`, `convex/lib/auth.ts`, `src/components/workspace/delete-team.tsx`, `docs/TEAM-DELETION.md`, `docs/TEAM-LIFECYCLE-PLAN.md`).
-- **WorkOS:** AuthKit routes, session-authenticated workspace API and JWT validation wired; the operator confirmed two-real-profile sign-in, shared-team invitation acceptance, role-aware UI cleanup and sign-out, not completed backend authorization; local worker broker verifies user JWT expiry/session binding and retains tokens server-side, with authenticated pairing tested using mocks rather than a real pairing smoke test (`src/proxy.ts`, `src/app/sign-in/route.ts`, `src/app/api/workspace/route.ts`, `src/lib/integrations/worker-session.ts`, `convex/auth.config.ts`, `docs/CLOUD-DEVELOPMENT.md`).
+- **WorkOS:** direct Google/GitHub handoffs, in-app email forms, sealed verification/MFA challenges, resend and password reset use the server SDK and AuthKit session handling; 40 mocked route tests cover the local authentication boundaries, and the operator reports both dedicated OAuth providers working locally. The earlier two-profile invitation and sign-out observations remain distinct from hosted verification and completed backend authorization. The local worker broker verifies user JWT expiry/session binding and retains tokens server-side, with authenticated pairing tested using mocks rather than a real pairing smoke test (`src/proxy.ts`, `src/app/auth/{start,reset}/route.ts`, `src/lib/account-challenge.ts`, `src/app/api/workspace/route.ts`, `src/lib/integrations/worker-session.ts`, `convex/auth.config.ts`, `tests/unit/account-auth.test.ts`).
 - **Mastra:** registered deterministic plan-validation workflow and a separate unregistered recorded-observation continuation exercised locally without model calls (`src/mastra/index.ts`, `src/mastra/workflows/{reproduction,recorded-observation}.ts`, `tests/unit/{workflow,recorded-observation-workflow}.test.ts`).
-- **Entire:** build tooling, a local Windows shell-resolution repair restored OpenCode session registration; the final metadata check listed eleven sessions and exactly matched the current active caller and worktree, with isolated lint/typecheck/590-test/build validation passing; checkpoint uploads/telemetry remain disabled and transcript completeness, checkpoint commit association and website visibility remain separate (`.entire/settings.json`, `.opencode/plugin/entire.ts`, `tests/unit/entire-opencode.test.ts`, `docs/ENTIRE-SETUP.md`).
+- **Entire** provides opt-in development capture for OpenCode and Codex through separate process-scoped launchers, guarded Codex commands and early OpenCode plugin exits. Thirty focused tests and an isolated 678-test check and production build pass. The current conversation is excluded, uploads and telemetry remain disabled, and actual selected-session recording remains unverified (`.entire/settings.json`, `.codex/hooks.json`, `.opencode/plugin/entire.ts`, `scripts/entire-codex-hook.ts`, `src/lib/integrations/entire-codex.ts`, `tests/unit/entire-{codex,opencode}.test.ts`, `docs/ENTIRE-SETUP.md`).
 - **Anchor Browser:** REST session/CDP adapter, total execution/cancellation budget and independently bounded cleanup implemented; one operator-authorized real blank-session check passed creation, Playwright/CDP, isolated blank DOM access and session DELETE HTTP 200 without retries; application execution remains disabled and full reproduction is unverified (`src/lib/integrations/anchor.ts`, `src/lib/factory/browser-runner.ts`, `tests/unit/anchor.test.ts`, `docs/ANCHOR-SMOKE-TEST.md`).
 
 ## Log
+
+### 2026-12-31: Sign-out origin fix and account navigation
+
+Reproduced a native Chrome form sending an opaque origin and corrected the referrer policy on account form pages while retaining strict origin checks. Personal settings now share the workspace navigation and responsive layout. Local check passed 618 tests, the production build passed and 39 targeted Chrome checks passed. The browser regression exercised an anonymous local POST and the layout used synthetic panels. Authenticated staging logout and hosted widgets still require live verification.
+
+### 2026-12-31: Member identification and invitation recovery
+
+Access settings now uses names and numbered labels in place of account IDs in everyday views. Owners can check IDs in the advanced form. Invitation errors explain how to reopen settings and reach Members. The production build, project check (618 tests) and 25 synthetic Chrome tests passed. These interface changes leave backend access rules unchanged.
 
 ### 2026-12-31: Workspace overview and permissions
 
 The overview suggests a next step for each role and explains who can invite people and approve runs. Reporting, execution, approval and target management now display their own permission checks. The production build, project check (616 tests) and 26 local Chrome workspace tests passed. Synthetic role changes verified that owner guidance and invitation controls disappear after demotion to viewer.
 
+### 2026-12-31: WorkOS account screens and sign-out
+
+Added responsive split sign-in and registration pages, protected Profile, Security and Sessions widgets, and sign-out recovery. The local check passed 616 tests, the production build passed and 50 targeted Chrome tests passed. Desktop light and mobile dark account screens were reviewed locally. Provider settings, real widget actions, hosted methods and production deployment remain unverified.
+
 ### 2026-12-31: Approval queue guidance
 
 Clarified who can approve a run, where to find newer requests and how to recover when the queue is unavailable. Local check and production build passed, including 614 automated tests in the check. All 18 synthetic queue browser tests passed in Chrome, covering access loss, confirmation, keyboard focus and responsive layouts in both themes. Live approvals remain unverified.
+
+### 2026-12-31 - Automatic profile sharing on workspace entry
+
+Directly added members now confirm their own membership when they open the team after a visibility notice. Access settings refreshes WorkOS profiles on opening, confirmation changes and return to the tab. The implementation reuses the installed Convex mutation. `bun run check` passed with 614 tests, the production build passed and 116 focused synthetic Chrome tests passed. The earlier real-account walkthrough covered manual sharing only. No further sync or real account changes were made.
+
+### 2026-12-31 - Direct member profile confirmation
+
+Two separately approved Convex development syncs moved the verified function inventory from 41 to 51 to 52. The operator confirmed Delete appeared for a revoked unused invitation and the missing profile appeared after the directly added member selected Share my profile. `teams.confirmProfile` binds confirmation to the signed-in membership without optional profile claims. Refresh profiles now reads through the scoped WorkOS route. `bun run check` passed with 614 tests, the production build passed and 56 focused synthetic Chrome tests passed. Separate live verification of email visibility across roles remains open.
+
+### 2026-12-30 - Sidebar, copy feedback and existing member profiles
+
+Increased the workspace title and footer labels, tightened sidebar spacing and synchronized two-second copy confirmations across IDs, emails and invitations. The member profile route now recognizes team creators and authenticated profiles directly. `convex/teams.ts` and `convex/schema.ts` add a team-scoped accepted-invitation lookup for older memberships outside the recent audit window.
+
+`bun run check` passed with 611 tests, `bun run build` passed and 35 focused Chrome tests passed after updating the previous scrollbar expectation. The profile tests used synthetic data. The new Convex query and index remain local, and live WorkOS name and owner-only email display remain unverified.
+
+### 2026-12-30 - Account entry and sign-out
+
+Added explicit sign-in and registration pages, changed the workspace sign-out control to a same-origin form submission and preserved the join destination without forwarding invitation secrets.
+Local AuthKit redirect checks confirmed distinct sign-in and sign-up requests with fresh authentication requested. The provider redirects were not followed.
+`bun run check` passed 605 tests, the production build succeeded and 48 Chrome checks passed across the foundation, invitation and workspace suites. Live provider choices, registration and authenticated session transitions remain unverified.
+
+### 2026-12-30 - Team access and member profiles
+
+Added configurable invitation limits and expiry, participant history, audited unused invitation removal, team section headers and accessible copy and checkbox feedback. Access settings resolves missing profile details through a server route with Convex membership checks and owner-only verified emails.
+`bun run check` passed with 603 tests, the production build passed and 125 focused synthetic Chrome tests passed after automatic lookup was added. The WorkOS profile read was mocked. Backend installation and real-user profile verification remain pending.
+
+### 2026-12-30 - Animated homepage examples
+
+The public page now uses the workspace theme colors and illustrates one fictional bug across a four-stage preview and six animated feature examples.
+`bun run check` passed 595 tests, the production build succeeded and four Chrome foundation checks passed, including theme switching and pausing the evidence animation.
+
+### 2026-12-30 - Public landing page
+
+Replaced the root JSON response with an HTML landing page and an animated example of requesting, approving, executing and verifying a browser check in `src/app/{page.tsx,walkthrough.tsx,home.module.css}`.
+The walkthrough uses fictional data and performs no browser runs or session recording.
+`bun run check` passed 593 tests, the production build succeeded and three Chrome foundation checks passed for the public walkthrough, health endpoint and anonymous access denial.
+Real authenticated landing-page transitions remain unverified.
 
 ### 2026-12-30 - Overview team actions and invitation preview
 
@@ -398,3 +447,29 @@ Local fixtures covered keyboard navigation, write locks and narrow layouts in bo
 Committed 49 test and fixture files alongside the matching Convex functions, worker integration and workspace screens in 17 local commits starting at `6638ed4`.
 The combined isolated snapshot passed lint, both TypeScript checks, 590 unit and Convex tests, the production build, 251 Chrome browser/HTTP tests and seven pipeline scenarios (`tests/`, `playwright.config.ts`, `vitest.pipeline.config.ts`).
 Verified all 138 changed paths against that snapshot using existing dependency copies; later concurrent workspace changes and live integrations remain outside these results.
+
+### 2026-12-31 - working tree, selective Entire capture
+Made Codex and OpenCode development recording opt-in through dedicated `codex:tracked` and `opencode:tracked` launches, retaining default exclusion and the existing Windows shell repair (`package.json`, `.codex/hooks.json`, `.opencode/plugin/entire.ts`, `scripts/entire-codex-hook.ts`, `src/lib/integrations/entire-codex.ts`).
+Thirty focused guard tests pass, and the final isolated source/dependency copy passed lint, both TypeScript projects, 678 tests across 43 files and the production build, with all seven owned implementation/configuration/test files matching that copy.
+Filtered metadata listed zero Codex sessions and both current-process opt-in flags were absent. Existing recordings were retained and uploads and telemetry stayed disabled.
+The current conversation was excluded and no transcript was opened, imported, attached or uploaded. Real selected-session recording remains unverified, and Entire 0.13.4 status currently omits the guarded Codex command (`docs/ENTIRE-SETUP.md`, `TODO.md`).
+
+### 2026-12-31 - working tree: direct account access and graphical auth stories
+Completed local direct provider/email authentication, expiring sealed challenges, verification resend and password-reset recovery, with protected account settings and session-boundary regressions (`src/app/auth/`, `src/lib/account-challenge.ts`, `src/components/session-boundary.tsx`, `tests/unit/account-auth.test.ts`).
+Replaced the text-heavy left panels with distinct graphical stories: sign-up explains report writing, teammate approval and recorded outcomes, while sign-in returns attention to workspace tasks; added local monochrome grain, finite motion and static reduced-motion alternatives, with a fixed left panel and scrolling form (`src/app/auth/{preview.tsx,preview.module.css,account.module.css}`, `public/textures/grain.svg`).
+Final local validation passed lint, both TypeScript projects, 678 tests across 43 files, the production build and all 63 targeted Chrome browser tests; existing MIT notices for the Watermelon and Vengeance adaptations were retained, and generated Entire artifacts are excluded from lint.
+Direct Chrome timeline samples received a visual ship verdict for both themes and reduced motion after the motion-capture utility failed on navigation; these samples do not establish frame rate or runtime performance.
+The operator reports dedicated Google and GitHub OAuth working locally; the frontend is not hosted, and staging email delivery, MFA, widget operations, real session revocation and production acceptance remain unverified (`docs/WORKOS-ACCOUNT.md`, `TODO.md`).
+
+### 2026-12-31 - working tree, Entire script cleanup
+Removed the redundant `scripts/entire-codex-hook.ts` wrapper and pointed the package command directly at `src/lib/integrations/entire-codex.ts`, retaining default exclusion and guarded direct execution.
+All 33 focused capture tests pass, including direct command checks from the root and a subdirectory, and the isolated check passed lint, both TypeScript projects and 681 tests across 43 files, followed by a successful production build.
+No recording was created for validation, and no commit or push was made for this cleanup.
+
+### 2026-12-31 - working tree: responsive auth refinement
+Fixed bottom clipping by constraining the story grid and fitting the larger illustrations to the remaining height, reclaiming spacing before shrinking artwork; removed the requested captions and added the linked creator credit (`src/app/auth/{account-page.tsx,account.module.css,preview.tsx,preview.module.css}`).
+Compact screens now use the grain-textured form without a separate top section, with a smaller product mark/name replacing the back link in the form header while preserving invitation returns.
+Added independent password eye controls for sign-in, sign-up and reset/confirmation; Chrome verified keyboard toggling, retained values and no form submission from the visibility buttons (`src/app/auth/form.tsx`, `src/components/ui/icon.tsx`).
+Validation passed lint, both TypeScript projects, 681 tests across 43 files, the production build and all 16 targeted Chrome checks, including ten viewport sizes in both themes and independent form scrolling (`tests/browser/{auth-ui,foundation}.spec.ts`).
+For the requested local auth commit, isolated the account routes, shared auth presentation, dependencies, tests and requested documents from unrelated staged membership and capture-tool changes; the selected snapshot passed lint, both TypeScript projects, 660 tests across 42 files, the production build and all 61 targeted Chrome checks using synthetic auth configuration without private environment files.
+The first browser pass caught one stale navigation selector during partial test selection; selecting the existing brand-navigation correction resolved it, and the full 61-check rerun passed before committing.

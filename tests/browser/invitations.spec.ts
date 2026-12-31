@@ -29,7 +29,10 @@ test("opening an invitation strips its fragment without inspecting or changing m
 test("signed-out handoff does not redirect a secret to sign-in or fetch invitation details", async ({ page }) => {
   await open(page, "invitation-signed-out");
   await expect(page.getByRole("heading", { name: "Sign in before joining", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute("href", "/sign-in");
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute("href", "/sign-in?from=join");
+  await expect(page.getByRole("link", { name: "Create account" })).toHaveAttribute("href", "/sign-up?from=join");
+  await expect(page.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "Open workspace" })).toHaveCount(0);
   expect(new URL(page.url()).hash).toBe("");
   await expect(page.getByText("then reopen the original invitation link", { exact: false })).toBeVisible();
   await expect(page.getByLabel("Invitation inspections", { exact: true })).toHaveText("0");

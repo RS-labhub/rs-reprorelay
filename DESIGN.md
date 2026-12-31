@@ -273,6 +273,36 @@ Team selection shows the real name, database-backed role, and complete team ID.
 The compact top-of-rail menu shows team names and roles; the selected team's complete ID remains available in Team context rather than inflating every option.
 Never treat a viewer as eligible for execution pairing or preselect an arbitrary first team for security-sensitive approval.
 
+### Account entry and personal settings
+
+The selected split layout gives product context 46% of the desktop width and centers account actions in a 400px column.
+The user requested the existing neutral direction with a better provider presentation and left-side animation on 2026-12-31.
+Use a rounded neutral story panel, a 42px desktop headline and locally authored graphical illustrations in a column up to 560px wide.
+Sign-up explains the product value with an illustrated bug report, explicit steps and expected results, a second teammate's approval, and recorded outcomes to review before deciding what to fix.
+Sign-in focuses on returning members: continue a report, review a teammate's plan, or inspect recorded outcomes in their workspace.
+Give the figures accessible illustration labels and omit visible captions, as requested by the user; never fabricate recent activity or private records.
+The sign-up graphic connects a written report to a human reviewer and then to a browser comparison; the sign-in graphic gathers report and evidence sheets into a workspace and returns focus to a report.
+Apply a static, locally served monochrome grain texture to the left panel with an isolated overlay blend; preserve the neutral palette and keep text, graphics and form surfaces above the texture.
+Google and GitHub each get a full-width 48px native POST button with a recognizable provider mark, followed by a quieter email divider and labeled email/password fields.
+Use the existing Vengeance-derived slide underline for the back link, the shared theme toggle, 16px inputs and black or white primary actions.
+At 760px and below, or viewport heights of 480px and below, omit the entire story column and use the full-height form region.
+In this compact layout, replace the Back to home link with a 17px product name and 28px monochrome mark in the form header, without an underline or a separate top section; invitation returns keep their existing destination on that brand link.
+Extend the grain texture behind the compact form on the subtle neutral surface, while inputs and provider buttons retain their own surface colors.
+The user's follow-up removes playback controls and requires distinct illustrations for each page.
+Use a single CSS entrance sequence per illustration, finishing within 4.6 seconds, with static readable content for reduced motion.
+Bound moving sheets to the illustration viewport, draw the sign-up handoff before the approval seal and browser outcome, and keep sign-in focused on returning to work rather than another onboarding sequence.
+Keep the split shell at viewport height and the left story panel fixed within it; only the form region scrolls, including on narrow screens below the compact brand header.
+Use a bounded grid row and a shrinking illustration region so the full artwork stays inside the panel as the viewport gets shorter.
+Reclaim padding and text gaps before reducing the artwork so the graphic remains prominent on short desktop screens.
+Place a quiet Created by Rohan Sharma credit at the bottom of the left panel, linking the name to `https://rohansrma.me`.
+Password fields include a keyboard-accessible eye control with Show password and Hide password labels, an independent confirmation toggle, and a 44px target; toggling visibility preserves the input value and never submits the form.
+Provider buttons share a submission lock and recover on browser Back.
+
+The account name has a 45-degree upward-right arrow on its right.
+Hover and keyboard focus show a Settings tooltip above the underlined name while keeping the name, arrow and team role visible.
+Personal settings reuse the dashboard rail, page heading, content panels and account actions.
+Profile, Security and Sessions are full-width vertical sections on desktop and mobile.
+
 ### Shared dropdowns and account identity
 
 Use `src/components/ui/dropdown.tsx` for every application value selector, backed by Radix Select for keyboard navigation, typeahead, disabled choices, and focus return.
@@ -308,7 +338,13 @@ Do not add a generic retry that can replay browser work or an ambiguous run clai
 
 ### Self-departure confirmation
 
-Place Leave this team in Overview under Team actions, between Team context and the permissions table.
+Use consistent native checkbox semantics with a monochrome checked surface, contrasting tick, keyboard focus and system high-contrast fallback. Team sections use a page title and one-line summary on the left, with the selected team name and copyable ID on the right. Copy success changes the icon to a checkmark for at most two seconds and announces the result to assistive technology. Starting another copy clears the previous confirmation immediately. Access settings separates Invites and Members using underlined controls with counts. Names lead member rows, followed by role, owner-visible email and recorded inviter. Use numbered labels for duplicate or unavailable names and keep provider IDs inside the owner’s advanced manual access form.
+
+Use a 21px workspace wordmark in the rail and drawer and 20px in the mobile header. Leave 12px between the human review note and the footer divider. Set the footer actions to 14px, use the danger color for Sign out and label the theme destination Light or Dark. Use a 4px sidebar scrollbar where supported and the browser's thin setting elsewhere.
+
+Explain profile visibility before workspace entry. Show the notice on the team list and in the switcher when the list is out of view. Direct members open the workspace normally, and unconfirmed deep links show the same notice with an Open workspace action. Member rows refresh automatically and show a short explanation when WorkOS details are unavailable.
+
+Place Leave this team in Overview under Team actions, the last section after the permissions table.
 Only owners manage other people's access; any current member may review removal of their own membership unless they are the last owner.
 Show the exact team name, complete ID, loss of access, preserved team data and external-browser limits before an initially unchecked self-removal attestation.
 Initial focus stays on Keep unchanged; keyboard wrapping includes the checkbox even while confirmation is disabled, Escape cancels only before submission, and cancellation restores trigger focus.

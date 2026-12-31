@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { WorkspaceScreen } from "../../src/components/workspace/workspace-screen";
+import { AccountShell } from "../../src/app/account/shell";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { Membership, WorkspaceState } from "../../src/components/workspace/types";
 import { displayName } from "../../src/lib/domain/display-name";
@@ -19,6 +20,8 @@ import { VerificationFixture } from "./verification";
 import { InvitationsFixture } from "./invitations";
 import { TeamLeaveFixture } from "./team-leave";
 import { TeamDeleteFixture } from "./team-delete";
+import { SessionBoundary } from "../../src/components/session-boundary";
+import { AccountForm } from "../../src/app/auth/form";
 
 const themeScript = document.createElement("script");
 themeScript.textContent = themeBootstrap;
@@ -52,6 +55,8 @@ function Fixture() {
   const [queueRunPresent, setQueueRunPresent] = useState(true);
   const [queueRevision, setQueueRevision] = useState(0);
   const state: WorkspaceState = override ?? (scenario === "loading" ? { kind: "loading" } : scenario === "error" ? { kind: "error" } : scenario === "offline" ? { kind: "unavailable" } : scenario === "signed-out" ? { kind: "signed_out" } : { kind: "ready", memberships });
+  if (scenario === "account-session") return <><SessionBoundary /><main><h1>Synthetic session-protected account</h1><AccountForm action="/sign-out" label="Sign out" /></main></>;
+  if (scenario === "personal-settings") return <AccountShell accountName="Alex Morgan Rivera" memberships={memberships} team="synthetic_team_checkout_001">{name => <p>Synthetic {name} panel</p>}</AccountShell>;
   if (scenario.startsWith("queue-connected-")) return <ConnectedQueueFixture scenario={scenario} />;
   if (scenario.startsWith("worker")) return <WorkerPairingFixture scenario={scenario} />;
   if (scenario.startsWith("runs")) return <RunsFixture scenario={scenario} />;
