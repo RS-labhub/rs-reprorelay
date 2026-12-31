@@ -171,7 +171,7 @@ test("target toggles are reviewed, explicit, and distinguish disabling from term
   await page.getByRole("button", { name: "Disable target", exact: true }).click();
   await expect(page.locator(".target-status")).toHaveText("Disabled");
   await page.getByRole("button", { name: "Enable Synthetic checkout" }).click();
-  await expect(page.getByRole("dialog")).toContainText("previously approved queued runs can become claimable again");
+  await expect(page.getByRole("dialog")).toContainText("previously approved queued runs may be picked up again");
   await page.getByRole("button", { name: "Enable target", exact: true }).click();
   await expect(page.locator(".target-status")).toHaveText("Enabled");
   await expect(page.getByLabel("Settings requests")).toHaveText("2");

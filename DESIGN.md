@@ -358,6 +358,8 @@ Plan/evidence views retain execution order and show expected behavior next to ou
 Distinguish “Assertion mismatch,” “Execution failed,” “Cleanup failed,” and “Verified.”
 Evidence screenshots need protected delivery and review before sharing; public evidence links are not an existing capability.
 Audit timelines show recorded event, authorized actor context, affected record, and time, not invented activity or local notifications disguised as audit records.
+Use numbered participant labels for historical run, approval, proposal and verification attribution when member names are unavailable, with the same label for repeated actors within that record and “Not recorded” for missing attribution.
+Explain that participant numbers apply only to the displayed record and do not indicate current team access; keep provider account IDs inside the owner’s advanced manual access form.
 Proposals stay visibly separate from applied code changes.
 
 Loading preserves reading order without inventing data, using one restrained indicator per region.

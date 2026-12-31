@@ -67,13 +67,17 @@ test("comparison aligns immutable expected text and original mismatch versus all
   page.on("request", (request) => { if (!request.url().startsWith(base)) external.push(request.url()); });
   await open(page); await compare(page);
   await expect(page.locator(".verification-comparison").getByRole("status")).toHaveText("Verified assertions");
+  const attribution = page.locator(".verification-comparison .queue-context");
+  await expect(attribution).toContainText("Participant 1");
+  await expect(attribution).toContainText("Participant 2");
+  await expect(attribution).not.toContainText(/user_/);
   const table = page.getByRole("table");
   await expect(table.getByRole("row")).toHaveCount(3);
   await expect(table.getByRole("row").nth(1)).toContainText("Action 2");
   await expect(table.getByRole("row").nth(1).locator("pre")).toHaveText("$78");
   await expect(table.getByRole("row").nth(1).getByRole("cell").nth(0)).toHaveText("Mismatch");
   await expect(table.getByRole("row").nth(1).getByRole("cell").nth(1)).toHaveText("Passed");
-  await expect(page.locator(".verification-footnote")).toContainText("not an applied patch");
+  await expect(page.locator(".verification-footnote")).toContainText("do not prove a fix was applied or deployed");
   await noWrites(page); expect(external).toEqual([]);
 });
 

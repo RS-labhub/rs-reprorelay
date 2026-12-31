@@ -46,7 +46,8 @@ test("independent admins inspect the exact immutable snapshot, attest, then expl
   const external: string[] = [];
   page.on("request", (request) => { if (!request.url().startsWith(base)) external.push(request.url()); });
   await review(page, "queue-admin");
-  await expect(page.locator(".queue-context")).toContainText("user_requester");
+  await expect(page.locator(".queue-context")).toContainText("Participant 1");
+  await expect(page.locator(".queue-review")).not.toContainText("user_requester");
   await expect(page.getByRole("list", { name: "Reviewed plan actions", exact: true }).getByRole("listitem").first()).toContainText("Click");
   await expect(page.getByRole("list", { name: "Reviewed plan actions", exact: true })).toContainText('[data-testid="total"]');
   await expect(page.locator(".expected-text pre")).toHaveText("$78");
@@ -96,7 +97,8 @@ test("queued runs cannot be reapproved and cancellation does not claim to stop r
   await openQueue(page);
   await queued(page);
   await page.getByRole("button", { name: `Review run ${queuedId}`, exact: true }).click();
-  await expect(page.locator(".queue-context")).toContainText("user_independentAdmin");
+  await expect(page.locator(".queue-context")).toContainText("Participant 2");
+  await expect(page.locator(".queue-review")).not.toContainText(/user_requester|user_independentAdmin/);
   await expect(page.getByText("This run is already queued.", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve and queue", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Cancel run", exact: true }).click();

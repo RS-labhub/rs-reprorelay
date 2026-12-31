@@ -37,6 +37,9 @@ test("review displays full supplied revision, literal diff and exact recorded as
   await open(page); await inspect(page);
   await expect(page.locator(".proposal-context")).toContainText("a".repeat(40));
   await expect(page.locator(".proposal-context")).toContainText("repository unverified");
+  await expect(page.locator(".proposal-context")).toContainText("Participant 1");
+  await expect(page.locator(".proposal-context")).toContainText("Not recorded");
+  await expect(page.locator(".proposal-context")).not.toContainText(/user_/);
   const diff = page.getByRole("region", { name: "Stored proposal diff", exact: true });
   await expect(diff).toContainText("+const discount = 20;");
   await expect(diff).toContainText("<b>literal markup</b>");
@@ -88,7 +91,9 @@ test("accepted/rejected records retain historical attribution without offering a
   for (const [id, label] of [["synthetic_accepted_proposal", "Accepted, not applied"], ["synthetic_rejected_proposal", "Rejected, not applied"]]) {
     await open(page); await inspect(page, id);
     await expect(page.locator(".proposal-review")).toContainText(label);
-    await expect(page.locator(".proposal-context")).toContainText("user_admin_synthetic");
+    await expect(page.locator(".proposal-context")).toContainText("Participant 1");
+    await expect(page.locator(".proposal-context")).toContainText("Participant 2");
+    await expect(page.locator(".proposal-context")).not.toContainText(/user_/);
     await expect(page.getByRole("button", { name: /Accept proposal|Reject proposal/ })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Stored proposal diff", exact: true })).toBeVisible();
     await noWrites(page);
@@ -129,6 +134,8 @@ test("missing, loading, foreign and empty proposal list states fail closed witho
   await expect(page.getByRole("status").filter({ hasText: "metadata, not applying files" })).toBeVisible();
   await open(page, "proposals-empty");
   await expect(page.getByRole("heading", { name: "No stored proposals for this run", exact: true })).toBeVisible();
+  await expect(page.locator(".proposal-section")).toContainText("Only saved suggestions appear here");
+  await expect(page.locator(".proposal-section")).not.toContainText("this slice");
   await noWrites(page);
 });
 

@@ -7,6 +7,7 @@ import { buildPlan, safePath, type ReproductionPlan } from "@/lib/domain/plan";
 import { can } from "@/lib/domain/permissions";
 import { verificationLabels } from "@/lib/domain/verification";
 import { runStateLabels } from "@/lib/domain/run-inspection";
+import { participantLabels } from "@/lib/ui/participant-labels";
 import { PlanPreview } from "./plan-preview";
 import { ConfirmSettingsChange } from "./settings-feedback";
 import { RecordedTime } from "./runs-section";
@@ -52,7 +53,7 @@ export function VerificationSection({ membership, runId, selected, onSelect, sta
         </>}
       </>}
     </>}
-    <p className="supporting verification-footnote">Verified assertions describe recorded observations only, not an applied patch, current repository state, deployment, trusted-runner attestation or a generally verified fix. Screenshots are not fetched and no model is called.</p>
+    <p className="supporting verification-footnote">Verified assertions describe recorded results only. They do not prove a fix was applied or deployed, or independently confirm the runner’s report. Opening this comparison does not load screenshots.</p>
   </section>;
 }
 
@@ -83,9 +84,11 @@ function VerificationForm({ membership, data, action, request }: { membership: V
 
 function VerificationComparison({ data }: { data: VerificationData }) {
   const comparison = data.comparison!;
+  const participant = participantLabels([comparison.requestedBy, comparison.approvedBy]);
   return <div className="verification-comparison">
     <p role="status" className={`run-outcome run-outcome-${comparison.kind === "verified" ? "success" : comparison.kind === "mismatch" ? "warning" : "neutral"}`}>{verificationLabels[comparison.kind]}</p>
-    <dl className="queue-context"><div><dt>Verification run ID</dt><dd><code>{comparison.runId}</code></dd></div><div><dt>Lifecycle</dt><dd>{runStateLabels[comparison.status]}</dd></div><div><dt>Fixed path</dt><dd><code>{comparison.path ?? "Unavailable"}</code></dd></div><div><dt>Independent approval recorded by</dt><dd><code>{comparison.approvedBy ?? "Not recorded"}</code></dd></div><div><dt>Requested by</dt><dd><code>{comparison.requestedBy}</code></dd></div><div><dt>Terminal transition at</dt><dd><RecordedTime value={comparison.completedAt} /></dd></div></dl>
+    <dl className="queue-context"><div><dt>Verification run ID</dt><dd><code>{comparison.runId}</code></dd></div><div><dt>Lifecycle</dt><dd>{runStateLabels[comparison.status]}</dd></div><div><dt>Fixed path</dt><dd><code>{comparison.path ?? "Unavailable"}</code></dd></div><div><dt>Independent approval recorded by</dt><dd>{participant(comparison.approvedBy)}</dd></div><div><dt>Requested by</dt><dd>{participant(comparison.requestedBy)}</dd></div><div><dt>Finished at</dt><dd><RecordedTime value={comparison.completedAt} /></dd></div></dl>
+    <p className="supporting">Participant numbers apply only to this verification run and do not indicate current team access.</p>
     {comparison.kind === "unavailable" ? <p className="supporting">Source snapshot, relationship, copied plan, approval or observations could not be validated. Assertion details are withheld rather than reconstructed.</p> : <><p className="supporting">Rows align by original action number and immutable expectation. All copied assertions must pass, including those that passed originally. Click outcomes are not individually recorded; pending/failure/cancellation never count as a passing result.</p><div className="verification-table-scroll" tabIndex={0} role="region" aria-label="Original versus verification assertions"><table className="verification-table"><thead><tr><th scope="col">Original action and expectation</th><th scope="col">Original</th><th scope="col">Verification</th></tr></thead><tbody>{comparison.rows.map((row) => <tr key={row.step}><th scope="row"><span>Action {row.step + 1}</span><code>{row.selector}</code><pre>{row.expected}</pre></th><td>{row.originalPassed ? "Passed" : "Mismatch"}</td><td>{row.verificationPassed === null ? "Not recorded" : row.verificationPassed ? "Passed" : "Mismatch"}</td></tr>)}</tbody></table></div></>}
   </div>;
 }

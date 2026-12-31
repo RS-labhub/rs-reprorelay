@@ -33,7 +33,7 @@ test("sole owner explicitly reviews retained history, types the exact name and d
   const dialog = await prepare(page);
   await expect(dialog).toContainText("synthetic_empty_deletion_team");
   await expect(dialog).toContainText("audit-only membership");
-  await expect(dialog).toContainText("No content is cascaded");
+  await expect(dialog).toContainText("does not delete other records or stored files");
   await dialog.getByRole("button", { name: "Confirm team deletion", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Choose an available team" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Kept workspace workspace" })).toBeVisible();
@@ -60,7 +60,7 @@ test("non-empty and unavailable contexts block deletion without losing existing 
       await expect(blockers.getByRole("listitem")).toHaveCount(7);
       await expect(blockers).toContainText("disabled targets");
       await expect(blockers).toContainText("expired, consumed or revoked");
-    } else await expect(page.getByText(scenario === "delete-loading" ? "Checking empty-team eligibility…" : "Deletion eligibility is unavailable.", { exact: false })).toBeVisible();
+    } else await expect(page.getByText(scenario === "delete-loading" ? "Checking empty-team eligibility…" : "We couldn’t confirm whether this team can be deleted.", { exact: false })).toBeVisible();
     await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("0");
   }
 });

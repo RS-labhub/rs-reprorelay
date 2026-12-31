@@ -17,15 +17,15 @@ export type EvidenceActions = {
   remove: (evidenceId: EvidenceEntry["evidenceId"]) => Promise<unknown>;
 };
 export const evidenceMessages: Readonly<Record<string, string>> = {
-  INVALID_STATE: "This evidence record changed. Reload and inspect its current state before another decision.",
-  EVIDENCE_EXPIRED: "This evidence reached its deadline. Its bytes are hidden; reload to inspect current metadata or ask an admin about deletion.",
-  EVIDENCE_UNAVAILABLE: "The stored file could not be confirmed. Its bytes are hidden; reload or ask an admin to inspect storage.",
-  INDEPENDENT_REVIEW_REQUIRED: "A different current admin or owner must review this upload. Reload and confirm your session.",
+  INVALID_STATE: "This evidence has changed. Reload and review its current status before another decision.",
+  EVIDENCE_EXPIRED: "This image's access deadline has passed. It is hidden. Ask an admin or owner to review its deletion status.",
+  EVIDENCE_UNAVAILABLE: "The saved image could not be confirmed. It is hidden. Reload, then ask an admin or owner for help if it remains unavailable.",
+  INDEPENDENT_REVIEW_REQUIRED: "A different admin or owner must review this upload. Ask a teammate who did not upload the image.",
   EXPLICIT_REVIEW_REQUIRED: "Inspect the flattened copy and explicitly confirm sensitive-data review and sharing with this team.",
   INVALID_EVIDENCE_PNG: "Use a supported RGB/RGBA PNG no larger than 512 KiB. This image was not accepted.",
-  EVIDENCE_LIMIT: "This run has used its 20 lifetime upload slots, including deleted records. Reload to inspect current evidence.",
-  INVALID_RUN_CONTEXT: "The run and its report, target or plan could not be validated. Previous evidence is hidden; reload and inspect the run.",
-  TERMINAL_RUN_REQUIRED: "Evidence is available only for completed or failed runs. Reload and inspect the recorded lifecycle.",
+  EVIDENCE_LIMIT: "This run has reached its limit of 20 uploads. Deleting an image does not free a slot. Return to the evidence list to review existing images.",
+  INVALID_RUN_CONTEXT: "The run, report, approved app or plan could not be confirmed. Previous images are hidden. Reload and reopen the run.",
+  TERMINAL_RUN_REQUIRED: "Evidence is available only for completed or failed runs. Reload and check the run's status.",
 };
 
 function useActive() {
@@ -45,7 +45,7 @@ export function EvidenceSection({ membership, runId, state, action, actions }: {
   return <section className="report-subsection evidence-section" aria-labelledby="private-evidence-heading">
     <h3 id="private-evidence-heading" tabIndex={-1}>Private evidence</h3>
     <p className="supporting evidence-intro">Manually supplied images are not proof of a worker capture or a verified fix. Loading is explicit and audited; no public file links are created.</p>
-    {action.problem?.blocked ? <p className="supporting">Evidence actions are paused and images are hidden until an explicit workspace reload reconciles the result. No request was replayed.</p> : state.kind === "error" || invalid ? <EvidenceUnavailable /> : state.kind !== "ready" ? <p role="status" aria-busy="true">Loading private evidence metadata, not image bytes…</p> : <EvidenceWorkspace key={JSON.stringify(state.data)} membership={membership} runId={runId} data={state.data} now={now} action={action} actions={actions} />}
+    {action.problem?.blocked ? <p className="supporting">Evidence actions are paused and images are hidden because the last request was not confirmed. Reload the workspace to check what was saved before another action. No request was repeated.</p> : state.kind === "error" || invalid ? <EvidenceUnavailable /> : state.kind !== "ready" ? <p role="status" aria-busy="true">Loading evidence details. Images stay private until you choose to open one…</p> : <EvidenceWorkspace key={JSON.stringify(state.data)} membership={membership} runId={runId} data={state.data} now={now} action={action} actions={actions} />}
   </section>;
 }
 
@@ -57,10 +57,10 @@ function EvidenceWorkspace({ membership, runId, data, now, action, actions }: { 
   function back() { if (action.disabled) return; setSelected(undefined); setAdding(false); requestAnimationFrame(() => document.getElementById("private-evidence-heading")?.focus()); }
   return <>
     <div className="settings-toolbar evidence-toolbar"><p className="supporting">Team-only access · Seven-day deadline from upload</p>{selected || adding ? <button type="button" className="button button-secondary" disabled={action.disabled} onClick={back}>Back to evidence</button> : canUpload && <button type="button" className="button button-primary" disabled={action.disabled} onClick={() => setAdding(true)}>Add evidence</button>}</div>
-    {adding && canUpload ? <EvidenceUpload key={runId} membership={membership} runId={runId} action={action} upload={actions.upload} /> : selected ? current ? <EvidenceRecord membership={membership} entry={current} now={now} action={action} actions={actions} /> : <p role="status">This evidence is no longer in the current authorized metadata window. Its previous image is hidden.</p> : <>
-      {data.hasMore && <p role="status" className="supporting queue-window">Only the newest 20 evidence records in this run are shown. Older metadata is outside this window; counts are not totals.</p>}
-      {!data.entries.length ? <div className="settings-empty"><h4>No evidence available to your access</h4><p className="supporting">Unreviewed uploads are visible only to their current developer-or-higher uploader and current admins/owners. Shared copies appear here after independent review.</p></div> : <ul className="settings-list" aria-label="Run evidence">{data.entries.map((entry) => <li className="settings-row" key={entry.evidenceId}><div className="settings-row-content"><h4>{entry.state === "quarantined" ? "Quarantined image" : entry.state === "shared" ? "Shared reviewed copy" : "Deleted evidence"}</h4><code>{entry.evidenceId}</code><p className="supporting">Manual source{entry.width && entry.height ? ` · ${entry.width} × ${entry.height} pixels` : ""}{entry.byteLength ? ` · ${Math.ceil(entry.byteLength / 1024)} KiB` : ""}</p><p className="supporting">{entry.state === "deleted" ? <>Deleted <RecordedTime value={entry.deletedAt} /></> : <>Access deadline <RecordedTime value={entry.expiresAt} />{entry.expiresAt !== null && now >= entry.expiresAt ? " · Expired" : ""}</>}</p>{entry.canReview && <p className="supporting">Independent review is available for your current role.</p>}</div><button type="button" className="button button-secondary" aria-label={`Inspect evidence ${entry.evidenceId}`} disabled={action.disabled} onClick={() => { setSelected(entry.evidenceId); requestAnimationFrame(() => document.getElementById("evidence-record-heading")?.focus()); }}>Inspect evidence</button></li>)}</ul>}
-      {!canUpload && <p className="supporting evidence-footnote">Uploads require current developer-or-higher access and an unused lifetime slot in this run. Viewing never queues or executes a browser.</p>}
+    {adding && canUpload ? <EvidenceUpload key={runId} membership={membership} runId={runId} action={action} upload={actions.upload} /> : selected ? current ? <EvidenceRecord membership={membership} entry={current} now={now} action={action} actions={actions} /> : <p role="status">This evidence is no longer available in your current list. Its previous image is hidden. Return to the evidence list to check available records.</p> : <>
+      {data.hasMore && <p role="status" className="supporting queue-window">Only the newest 20 evidence records in this run are shown. Older entries are not in this list; counts are not totals.</p>}
+      {!data.entries.length ? <div className="settings-empty"><h4>No evidence available to you</h4><p className="supporting">Only admins, owners and an uploader who is still a developer, admin or owner can view unreviewed uploads. Shared copies appear here after independent review.</p></div> : <ul className="settings-list" aria-label="Run evidence">{data.entries.map((entry) => <li className="settings-row" key={entry.evidenceId}><div className="settings-row-content"><h4>{entry.state === "quarantined" ? "Quarantined image" : entry.state === "shared" ? "Shared reviewed copy" : "Deleted evidence"}</h4><code>{entry.evidenceId}</code><p className="supporting">Manually uploaded{entry.width && entry.height ? ` · ${entry.width} × ${entry.height} pixels` : ""}{entry.byteLength ? ` · ${Math.ceil(entry.byteLength / 1024)} KiB` : ""}</p><p className="supporting">{entry.state === "deleted" ? <>Deleted <RecordedTime value={entry.deletedAt} /></> : <>Access deadline <RecordedTime value={entry.expiresAt} />{entry.expiresAt !== null && now >= entry.expiresAt ? " · Expired" : ""}</>}</p>{entry.canReview && <p className="supporting">You can independently review this image before team sharing.</p>}</div><button type="button" className="button button-secondary" aria-label={`Inspect evidence ${entry.evidenceId}`} disabled={action.disabled} onClick={() => { setSelected(entry.evidenceId); requestAnimationFrame(() => document.getElementById("evidence-record-heading")?.focus()); }}>Inspect evidence</button></li>)}</ul>}
+      {!canUpload && <p className="supporting evidence-footnote">Developers, admins and owners can upload up to 20 images per run, including images later deleted. Viewing evidence does not queue or start a run.</p>}
     </>}
   </>;
 }
@@ -123,11 +123,11 @@ function EvidenceRecord({ membership, entry, now, action, actions }: { membershi
   const expired = entry.expiresAt === null || now >= entry.expiresAt;
   const deleteAllowed = entry.canDelete && can(membership.role, "evidence:write");
   return <div className="evidence-record">
-    <h4 id="evidence-record-heading" tabIndex={-1}>{entry.state === "shared" ? "Reviewed team copy" : entry.state === "deleted" ? "Deleted evidence metadata" : "Quarantined review"}</h4><code className="wrap-identifier">{entry.evidenceId}</code>
-    <p className="supporting">{entry.state === "deleted" ? "Stored bytes were deleted. This lifecycle record does not contain image content." : <>Access deadline <RecordedTime value={entry.expiresAt} />. The browser clock is advisory; the backend checks the deadline on every read.</>}</p>
-    {entry.state === "deleted" ? null : expired ? <p role="status" className="supporting evidence-expired">This image&apos;s deadline has passed locally or could not be confirmed. Previous pixels and review buffers are discarded. No cleanup or retry was triggered.</p> : entry.canRead ? <EvidenceReadSession membership={membership} entry={entry} action={action} actions={actions} /> : <p className="supporting">Image loading is unavailable for this record.</p>}
+    <h4 id="evidence-record-heading" tabIndex={-1}>{entry.state === "shared" ? "Reviewed team copy" : entry.state === "deleted" ? "Deleted evidence record" : "Quarantined review"}</h4><code className="wrap-identifier">{entry.evidenceId}</code>
+    <p className="supporting">{entry.state === "deleted" ? "The saved image was deleted. This record retains its history without the image." : <>Access deadline <RecordedTime value={entry.expiresAt} />. Your device&apos;s clock is a guide. Access is checked again whenever you load the image.</>}</p>
+    {entry.state === "deleted" ? null : expired ? <p role="status" className="supporting evidence-expired">This image&apos;s access deadline has passed on this device or could not be confirmed. Previous images and review drafts are cleared. No deletion or retry was started.</p> : entry.canRead ? <EvidenceReadSession membership={membership} entry={entry} action={action} actions={actions} /> : <p className="supporting">You cannot open this image with your current access. Ask an admin or owner for help.</p>}
     {deleteAllowed && <div className="form-actions"><button type="button" className="button button-danger-outline" disabled={action.disabled} onClick={() => setConfirmDelete(true)}>Delete stored evidence</button></div>}
-    {confirmDelete && <ConfirmSettingsChange title="Delete this stored evidence?" confirmLabel="Confirm evidence deletion" pendingLabel="Deleting evidence…" pending={action.pending} onCancel={() => setConfirmDelete(false)} onConfirm={() => { if (!action.disabled && deleteAllowed) void action.perform(() => actions.remove(entry.evidenceId), "Stored evidence deleted. Lifecycle audit metadata remains; separate local originals and downloaded copies are not deleted."); }}><p>Team: <strong>{membership.team.name}</strong></p><code>{entry.runId}</code><code>{entry.evidenceId}</code><p>This deletes this stored copy for the team and cannot restore it through the app. It does not delete separate local originals, erase backups, recover downloaded copies, stop a browser or change the run outcome.</p></ConfirmSettingsChange>}
+    {confirmDelete && <ConfirmSettingsChange title="Delete this stored evidence?" confirmLabel="Confirm evidence deletion" pendingLabel="Deleting evidence…" pending={action.pending} onCancel={() => setConfirmDelete(false)} onConfirm={() => { if (!action.disabled && deleteAllowed) void action.perform(() => actions.remove(entry.evidenceId), "Stored evidence deleted. Its history remains; separate local originals and downloaded copies are not deleted."); }}><p>Team: <strong>{membership.team.name}</strong></p><code>{entry.runId}</code><code>{entry.evidenceId}</code><p>This deletes this stored copy for the team and cannot restore it through the app. It does not delete separate local originals, erase backups, recover downloaded copies, stop a browser or change the run outcome.</p></ConfirmSettingsChange>}
   </div>;
 }
 
@@ -143,7 +143,7 @@ function EvidenceReadSession({ membership, entry, action, actions }: { membershi
     if (action.disabled || busy || loaded) return;
     const revision = ++generation.current;
     let bytes: EvidenceBytes | undefined;
-    const ok = await action.perform(async () => { bytes = await actions.read(entry.evidenceId); }, "Private image bytes received under current access checks. This read was audited; no public link was created.");
+    const ok = await action.perform(async () => { bytes = await actions.read(entry.evidenceId); }, "Private image received. Your access was checked and this read was recorded; no public link was created.");
     if (!active.current || !ok || !bytes) return;
     setBusy(true); setError("");
     try {
@@ -153,7 +153,7 @@ function EvidenceReadSession({ membership, entry, action, actions }: { membershi
       if (image.width !== entry.width || image.height !== entry.height || bytes.expiresAt <= Date.now()) { image.close(); throw new Error(); }
       bitmap.current = image;
       setLoaded({ image, revision });
-    } catch { if (active.current && revision === generation.current) setError("This response could not be matched to the current evidence or decoded safely. No pixels are shown; close it and reload the current metadata before another read."); }
+    } catch { if (active.current && revision === generation.current) setError("The image could not be confirmed as the current evidence or opened safely. It is hidden. Return to the evidence list, then reload the workspace before opening it again."); }
     finally { if (active.current && revision === generation.current) setBusy(false); }
   }
   function close() { generation.current++; bitmap.current?.close(); bitmap.current = undefined; setLoaded(undefined); setError(""); }
@@ -161,7 +161,7 @@ function EvidenceReadSession({ membership, entry, action, actions }: { membershi
   return <>
     {error && <p role="alert" className="field-error">{error}</p>}
     {loaded ? <><div className="settings-toolbar"><p className="supporting">{entry.state === "quarantined" ? "Restricted quarantine: not shared with ordinary peers." : "Shared only with current members of this team."}</p><button type="button" className="button button-secondary" disabled={action.disabled} onClick={close}>Close image</button></div>{reviewAllowed ? <EvidenceMaskEditor key={loaded.revision} image={loaded.image} membership={membership} entry={entry} action={action} share={actions.share} /> : <><ImageCanvas image={loaded.image} label="Private evidence image" />{entry.state === "quarantined" && <p className="supporting evidence-footnote">A different current admin or owner must review and explicitly share this upload. No self-review shortcut is available.</p>}</>}</> : <button type="button" className="button button-secondary" disabled={action.disabled || busy || Boolean(error)} onClick={() => { void load(); }}>{action.pending ? "Loading private image…" : busy ? "Decoding private image…" : "Load private image"}</button>}
-    {busy && <p role="status" aria-busy="true">Decoding the authorized raster in memory…</p>}
+    {busy && <p role="status" aria-busy="true">Preparing the private image for display…</p>}
   </>;
 }
 
@@ -208,7 +208,7 @@ function EvidenceMaskEditor({ image, membership, entry, action, share }: { image
     finally { if (active.current) setBusy(false); }
   }
   return <div className="evidence-editor">
-    <div className="evidence-preview"><h4>{prepared ? "Flattened copy for final review" : "Local redaction preview"}</h4><ImageCanvas image={prepared?.image ?? image} masks={prepared ? [] : parsed.ok ? parsed.masks : []} label={prepared ? "Flattened redacted review copy" : "Unshared redaction preview"} /><p className="supporting">Only solid black pixel masks are supported. The final copy is flattened onto an opaque white background; original transparency, underlying pixels inside masks and ancillary metadata are not carried into the exported copy.</p></div>
+    <div className="evidence-preview"><h4>{prepared ? "Flattened copy for final review" : "Local redaction preview"}</h4><ImageCanvas image={prepared?.image ?? image} masks={prepared ? [] : parsed.ok ? parsed.masks : []} label={prepared ? "Flattened redacted review copy" : "Unshared redaction preview"} /><p className="supporting">Only solid black masks are supported. The final copy combines the image and masks on an opaque white background. It removes original transparency, the pixels covered by masks and extra file information.</p></div>
     <div className="evidence-mask-controls"><h4>Opaque masks</h4><p className="supporting" id="evidence-mask-help">Coordinates use original image pixels, measured from the top-left. A new mask initially covers the entire image; adjust its position and size with the keyboard. Overlap is allowed.</p>
       <button type="button" className="button button-secondary" disabled={disabled || drafts.length >= MAX_EVIDENCE_MASKS} onClick={() => { invalidate(); const id = ++sequence.current; setDrafts((items) => [...items, { id, x: "0", y: "0", width: String(image.width), height: String(image.height) }]); requestAnimationFrame(() => document.getElementById(`mask-${id}-x`)?.focus()); }}>Add opaque mask</button>
       {!drafts.length && <p className="supporting">No masks added. Sharing without masks is allowed only after you inspect and explicitly review the flattened copy as safe for this team.</p>}

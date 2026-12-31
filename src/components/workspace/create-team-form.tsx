@@ -51,7 +51,7 @@ export function CreateTeamForm({ createTeam, onCreated, onCancel, onNavigationLo
           <p id="team-name-hint" className="supporting">Use 1 to 80 characters. You can belong to up to 20 teams.</p>
           {invalid && <p id="team-name-error" className="field-error" role="alert">Enter a team name between 1 and 80 characters.</p>}
         </div>
-        <p className="supporting consequence"><Icon name="shield" />Creating a team does not grant worker access or start a browser run.</p>
+        <p className="supporting consequence"><Icon name="shield" />Creating a team does not approve or start a browser run, or give a worker access to your team.</p>
         {uncertain && <div className="notice notice-danger" role="alert"><div><strong>Team creation was not confirmed.</strong><p>Check your team list before trying again, in case the team was created. No automatic retry was made.</p><a href="/app">Reload workspace</a></div></div>}
         <div className="form-actions">
           <button type="submit" className="button button-primary" disabled={pending || uncertain}>{pending ? "Creating team…" : uncertain ? "Check team list before retrying" : "Create team"}</button>

@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2026-12-31T17:36:03Z
+- **Last updated:** 2026-12-31T18:32:18Z
 
 ## Partner evidence
 
@@ -518,3 +518,11 @@ Both-theme checks at 1440/1024/390/320px passed overflow, keyboard and existing 
 The final check used process-scoped workspace temporary directories, and disposable diagnostic launchers/configuration were removed; `TODO.md` records local implementation completion and leaves cloud installation/live authorization verification unchecked.
 No backend sync, real run/account/storage mutation, worker or paid-browser execution, deployment or commit occurred; the existing cloud development backend needs a separately approved sync before it accepts the new filter.
 The isolated commit candidate separately passed `bun run check` (692 tests across 47 files), `bun run build` and all 94 selected synthetic Chrome regressions, without including concurrent profile, invitation, team-renaming or layout work.
+
+### 2026-12-31 - working tree: user-facing copy and participant attribution
+
+Removed remaining implementation-phase wording from proposal and deletion screens, clarified worker connection recovery and replaced account IDs in Runs, approval reviews, proposals and verification with numbered participants scoped to each record (`src/components/workspace/{runs-section,approval-queue,proposals-section,verification-section,delete-team,worker-pairing}.tsx`, `src/lib/ui/participant-labels.ts`).
+Repeated actors keep the same label within the record, missing attribution remains “Not recorded” and the copy explains that participant numbers do not establish current team access; provider IDs remain inside advanced owner access controls, while approval, privacy, uncertain-write and destructive-action warnings are preserved.
+Final `bun run check` passed lint, both TypeScript projects and all 712 tests, and `bun run build` passed; the earlier worker-artifact failures did not reproduce outside the sandbox, with all 12 filesystem cases passing.
+All 141 selected synthetic Chrome checks have passing evidence: 136 passed initially, then all 49 Runs/deletion/profile checks passed after correcting stale assertions and improving timeline text spacing; both-theme captures at 1440/1024/390/320px passed overflow, contrast and keyboard checks, with desktop/mobile captures reviewed inline.
+Marked the user-facing copy task complete in `TODO.md` and documented participant labels in `DESIGN.md`; the Impeccable detector reported existing stylesheet advisories outside this copy change, and no backend sync, real account mutation, worker execution or deployment occurred.

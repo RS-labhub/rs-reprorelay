@@ -418,7 +418,7 @@ test("decoded bitmaps and canvas backing stores are disposed when an image is cl
 
 test("empty, expired and bounded metadata windows stay honest without unsolicited reads", async ({ page }) => {
   await open(page, "evidence-empty");
-  await expect(page.getByRole("heading", { name: "No evidence available to your access", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No evidence available to you", exact: true })).toBeVisible();
   await open(page, "evidence-truncated");
   await expect(page.getByRole("status").filter({ hasText: "counts are not totals" })).toBeVisible();
   await open(page, "evidence-expired"); await inspect(page);
@@ -433,7 +433,7 @@ test("missing/foreign/loading metadata and denied or mismatched bytes fail close
     await expect(page.getByRole("list", { name: "Run evidence" })).toHaveCount(0);
   }
   await open(page, "evidence-list-loading");
-  await expect(page.getByRole("status").filter({ hasText: "not image bytes" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Images stay private until you choose to open one" })).toBeVisible();
   for (const scenario of ["evidence-read-denied", "evidence-foreign-bytes", "evidence-malformed-bytes"]) {
     await open(page, scenario); await load(page, "synthetic_shared_evidence");
     await expect(page.getByRole("alert").first()).toBeVisible();
@@ -451,7 +451,7 @@ test("expiry discards loaded image buffers without issuing cleanup or another re
   await rememberImageCanvases(page);
   await page.clock.fastForward(9000);
   await expect(page.locator("canvas")).toHaveCount(0);
-  await expect(page.getByRole("status").filter({ hasText: "Previous pixels and review buffers are discarded" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Previous images and review drafts are cleared" })).toBeVisible();
   await expect(page.getByLabel("Evidence reads", { exact: true })).toHaveText("1");
   await expect(page.getByLabel("Evidence deletions", { exact: true })).toHaveText("0");
   await expectDisposedImages(page, 2);
