@@ -7,6 +7,7 @@ import { TextPanel } from "@/components/ui/text-panel";
 import { can, type Permission } from "@/lib/domain/permissions";
 import { CopyTeamId } from "./copy-id";
 import { CreateTeamForm } from "./create-team-form";
+import { RenameTeam } from "./rename-team";
 import { WorkspaceNavigation } from "./navigation";
 import { OpenTargetsContext } from "./target-navigation";
 import { parseWorkspaceLocation } from "@/lib/domain/workspace-location";
@@ -37,6 +38,7 @@ const permissions: { label: string; permission: Permission; detail: string }[] =
   { label: "Approve runs", permission: "run:approve", detail: "You can’t approve your own request." },
   { label: "Manage targets", permission: "target:manage", detail: "Register or disable apps your team is authorized to test." },
   { label: "Manage team access", permission: "member:manage", detail: "Only owners can invite people, change roles or remove members." },
+  { label: "Rename team", permission: "team:rename", detail: "Only owners can change the team name." },
 ];
 
 function readLocation() {
@@ -54,7 +56,7 @@ function rememberLocation(id: string, section: WorkspaceSection, record?: { repo
   window.history.replaceState(window.history.state, "", url);
 }
 
-export function WorkspaceScreen({ state, currentSubject, createTeam, renderSettings, renderOverview, renderWorker, initialLocation, initialWorkerRequestId, accountName = "Your account" }: WorkspaceScreenProps) {
+export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam, renderSettings, renderOverview, renderWorker, initialLocation, initialWorkerRequestId, accountName = "Your account" }: WorkspaceScreenProps) {
   const [initial] = useState(() => initialLocation ?? readLocation());
   const [selectedId, setSelectedId] = useState(initial.team);
   const [creating, setCreating] = useState(false);
@@ -165,7 +167,7 @@ export function WorkspaceScreen({ state, currentSubject, createTeam, renderSetti
           </TextPanel> : section !== "overview" && section !== "worker" && renderSettings ? <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}:${section}`} className="settings-region"><OpenTargetsContext.Provider value={() => {
             if (creationLock.current || settingsLock.current || !can(selected.role, "target:manage")) return;
             openSection("targets");
-          }}><SettingsSlot render={renderSettings} membership={selected} section={section} onNavigationLockChange={setSettingsNavigationLock} /></OpenTargetsContext.Provider></div> : <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}`} className="settings-region workspace-overview">{renderOverview && <OverviewSlot render={renderOverview} membership={selected} navigation={navigation} openTargets={() => openSection("targets")} />}<TeamOverview membership={selected} settingsAvailable={Boolean(renderSettings)} /></div>}
+          }}><SettingsSlot render={renderSettings} membership={selected} section={section} onNavigationLockChange={setSettingsNavigationLock} /></OpenTargetsContext.Provider></div> : <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}`} className="settings-region workspace-overview">{renderOverview && <OverviewSlot render={renderOverview} membership={selected} navigation={navigation} openTargets={() => openSection("targets")} />}<TeamOverview membership={selected} settingsAvailable={Boolean(renderSettings)} renameTeam={renameTeam} locked={creationLocked || settingsLocked} onNavigationLockChange={setSettingsNavigationLock} /></div>}
         </RecordNavigationContext.Provider>}
         <footer className="workspace-footer"><Icon name="shield" /><p>Approvals stay explicit. Browser execution requires a separate, approved run.</p></footer>
       </main>
@@ -185,11 +187,11 @@ function WorkerSlot({ render, memberships, onNavigationLockChange }: { render: N
   return render(memberships, onNavigationLockChange);
 }
 
-function TeamOverview({ membership, settingsAvailable }: { membership: VisibleMembership; settingsAvailable: boolean }) {
+function TeamOverview({ membership, settingsAvailable, renameTeam, locked, onNavigationLockChange }: { membership: VisibleMembership; settingsAvailable: boolean; renameTeam?: WorkspaceScreenProps["renameTeam"]; locked: boolean; onNavigationLockChange: (locked: boolean) => void }) {
   const { team, role } = membership;
   const context = <div className="team-context-content">
     <TextPanel id="team-context-heading" title="Team context" description="The team ID identifies this workspace. Sharing it won’t give anyone access.">
-      <dl className="team-details"><div><dt>Team name</dt><dd>{team.name}</dd></div><div><dt>Your role</dt><dd><span className="role-badge">{role}</span></dd></div><div className="team-id-row"><dt>Team ID</dt><dd><CopyTeamId key={team._id} value={team._id} /></dd></div></dl>
+      <dl className="team-details"><div><dt>Team name</dt><dd>{renameTeam && can(role, "team:rename") ? <RenameTeam membership={membership} rename={renameTeam} locked={locked} onNavigationLockChange={onNavigationLockChange} /> : team.name}</dd></div><div><dt>Your role</dt><dd><span className="role-badge">{role}</span></dd></div><div className="team-id-row"><dt>Team ID</dt><dd><CopyTeamId key={team._id} value={team._id} /></dd></div></dl>
     </TextPanel>
     <section className="permission-section" aria-labelledby="permissions-heading">
       <div className="section-heading"><h2 id="permissions-heading">Your team permissions</h2><p>{can(role, "member:manage") ? "As an owner, you decide who can join this team." : "Ask a team owner if you need a different role."}</p></div>

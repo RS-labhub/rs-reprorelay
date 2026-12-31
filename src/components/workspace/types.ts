@@ -1,4 +1,4 @@
-import type { FunctionReturnType } from "convex/server";
+import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { ReactNode } from "react";
 import type { api } from "../../../convex/_generated/api";
 import type { WorkspaceLocation } from "@/lib/domain/workspace-location";
@@ -38,6 +38,7 @@ export type WorkspaceScreenProps = {
   currentSubject?: string;
   initialLocation?: WorkspaceLocation;
   createTeam?: (name: string) => Promise<string>;
+  renameTeam?: (args: FunctionArgs<typeof api.teams.rename>) => Promise<unknown>;
   renderSettings?: (membership: VisibleMembership, section: TeamSection, onNavigationLockChange: (locked: boolean) => void) => ReactNode;
   renderOverview?: (membership: VisibleMembership, navigation: RecordNavigation, openTargets: () => void) => ReactNode;
   initialWorkerRequestId?: string;

@@ -540,3 +540,21 @@ Verified exact report/request/run links, approval receipts and authorized URL re
 The isolated three-task candidate passed its 692-test check, production build and all 11 synthetic Chrome first-visit checks, covering old records outside list windows, denied or foreign records, access loss, pending writes and uncertain results without automatic replay.
 Corrected a stale browser assertion to verify that the main action precedes the expanded permissions table, and excluded generated `artifacts/` from TypeScript in line with existing Git and ESLint exclusions.
 Marked the local navigation criterion complete in `TODO.md`; real account collaboration, worker execution and deployment remain separate acceptance work.
+
+### 2026-12-31 - working tree: overview layout repair and inline team naming
+
+Repaired the overview composition introduced by the actionable-workspace and Needs attention tasks: the next action now leads, activity uses spaced desktop columns that stack on narrow screens, and team details and permissions remain fully expanded (`src/components/workspace/{team-overview,workspace-screen,run-history}.tsx`, `src/app/workspace.css`).
+Owners open an inline name editor from a pencil icon, with Save name and Cancel and no dialog; the new membership-authorized `teams.rename` mutation checks the current name, preserves team identity/access and commits its audit atomically (`convex/teams.ts`, `src/lib/domain/permissions.ts`, `src/components/workspace/rename-team.tsx`).
+The issue preview remains limited to five rows and now scrolls within 28rem, with keyboard access, explicit history limits and separate run metadata disclosures, so even the fifty-issue fixture does not lengthen the preview.
+Final `bun run check` passed lint, both TypeScript projects and all 721 tests across 49 files, including eight rename authorization/transaction contracts added after an initial negative run; `bun run build` and all 124 focused synthetic Chrome checks passed.
+Both themes were checked at 1440/1024/390/320px, fresh desktop/mobile captures received inline visual review, and scoped Impeccable layout scans returned no findings; the broader detector reported advisories in existing stylesheet rules outside the repair.
+`TODO.md` records the local implementation and leaves backend installation/live renaming unchecked; no backend sync, real team/account mutation, browser worker execution, deployment, commit or external reporting occurred.
+
+### 2026-12-31 - working tree: approved full development sync and real rename confirmation
+
+The operator's real rename attempt exposed the missing deployment step: read-only metadata confirmed the app-matched development backend had 52 functions without `teams.rename` or the new Needs attention history argument.
+After explicit approval to sync the whole current backend, one `bunx convex dev --once --typecheck enable --tail-logs disable` run through cached Node 22.22.0 completed; fresh metadata confirmed 53 functions, only `teams.rename` added, no removals, the history filter and the pending invitation recovery result.
+Both environment files stayed unchanged, and the public anonymous membership query was denied without an identity override or admin application client; post-sync `bun run check` passed all 721 tests across 49 files and the production build passed.
+Added the opt-in `bun run test:live:rename` command for a real interactive sign-in, isolated team rename and reload check; its guard was verified, but the actual browser command was not run because the operator retried in the existing session and reported that renaming worked.
+Recorded that report as operator-observed live rename evidence in `TODO.md` and `docs/{RENAME-INSTALLATION-REVIEW,cloud-development}.md`, with automated reload and real nonowner denial still distinct and unverified.
+The sync performed no worker, paid-browser, model, production, commit or external-reporting operation; the operator performed the confirmed real rename in the normal UI.

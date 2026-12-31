@@ -415,3 +415,13 @@ No neon-on-black console, factory ornament, fake machine controls, marketing her
 Do not use tiny uppercase monospace labels as the product's personality.
 Do not claim connection, reproduction, success, or verification without evidence, expose credentials, or let polish imply that unfinished functionality exists.
 Test keyboard navigation, focus, narrow screens, long names, empty teams, denied permissions, expired requests, and reduced motion at the relevant implemented scope.
+
+## Workspace overview and renaming
+
+The selected-team Overview leads with the role-appropriate next action, followed by Needs attention and Recent reports in two columns on wide desktops and a single column below 1200px.
+Use 24px between the action, activity and team-context regions, preserving the primary action in the first viewport on narrow screens.
+Team details and the complete permissions table remain fully expanded, with no collapse control, as requested on 2026-12-31.
+Keep full team IDs copyable and place Team actions after the permissions table; issue history bounds and additional run metadata may use their own native disclosures.
+Owners rename the team through a pencil icon beside its name, opening an inline field with Save name and Cancel, without a dialog.
+The pencil retains the accessible name Rename team and a visible keyboard focus indicator; other roles read the name without editing controls.
+Overview shows at most five issues in a keyboard-focusable list capped at 28rem, with native vertical scrolling and visible guidance for the larger bounded history in Runs.

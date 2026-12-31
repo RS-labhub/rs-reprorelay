@@ -1,9 +1,9 @@
 export const roles = ["owner", "admin", "developer", "viewer"] as const;
 export type Role = (typeof roles)[number];
-export type Permission = "read" | "report:write" | "run:execute" | "run:approve" | "target:manage" | "member:manage" | "proposal:review" | "evidence:write" | "evidence:review";
+export type Permission = "read" | "report:write" | "run:execute" | "run:approve" | "target:manage" | "member:manage" | "team:rename" | "proposal:review" | "evidence:write" | "evidence:review";
 
 const grants: Record<Role, readonly Permission[]> = {
-  owner: ["read", "report:write", "run:execute", "run:approve", "target:manage", "member:manage", "proposal:review", "evidence:write", "evidence:review"],
+  owner: ["read", "report:write", "run:execute", "run:approve", "target:manage", "member:manage", "team:rename", "proposal:review", "evidence:write", "evidence:review"],
   admin: ["read", "report:write", "run:execute", "run:approve", "target:manage", "proposal:review", "evidence:write", "evidence:review"],
   developer: ["read", "report:write", "run:execute", "evidence:write"],
   viewer: ["read"],

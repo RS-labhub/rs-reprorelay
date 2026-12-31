@@ -893,3 +893,13 @@ body:has(.settings-dialog[open]) { overflow: hidden; }
 @media (max-width: 767px) {
   .section-team { max-width: 100%; justify-items: start; text-align: left; }
 }
+
+.team-name-control { width: 100%; min-width: 0; }
+.team-name-display { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.team-name-display > span { min-width: 0; overflow-wrap: anywhere; }
+.team-name-display > button { flex: none; }
+.team-rename-trigger { width: 40px; padding: 8px; color: var(--ink-secondary); background: transparent; border-color: transparent; }
+.team-rename-trigger:hover:not(:disabled) { color: var(--ink); background: var(--surface-subtle); }
+.team-rename-form { display: grid; gap: 16px; min-width: 0; }
+.team-rename-form .form-actions { margin: 0; }
+.team-name-control > .settings-status:not(:empty) { margin-top: 12px; margin-bottom: 0; }

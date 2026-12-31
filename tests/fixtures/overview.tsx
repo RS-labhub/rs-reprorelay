@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ConvexProvider, type ConvexReactClient } from "convex/react";
 import { getFunctionName } from "convex/server";
+import { ConvexError } from "convex/values";
 import type { Id } from "../../convex/_generated/dataModel";
 import { ConnectedTeamOverview } from "../../src/components/workspace/connected-overview";
 import { WorkspaceScreen } from "../../src/components/workspace/workspace-screen";
@@ -17,6 +18,9 @@ export function OverviewFixture({ scenario }: { scenario: string }) {
   const [locked, setLocked] = useState(false);
   const [access, setAccess] = useState("ready");
   const [destination, setDestination] = useState("");
+  const [renameWrites, setRenameWrites] = useState(0);
+  const [renameInput, setRenameInput] = useState("");
+  const [releaseRename, setReleaseRename] = useState<() => void>();
   const [transport] = useState(() => {
     let mode = scenario === "overview-loading" ? "loading" : scenario === "overview-error" ? "error" : "ready";
     let mutations = 0;
@@ -60,12 +64,24 @@ export function OverviewFixture({ scenario }: { scenario: string }) {
     <ConvexProvider client={transport.client}>{scenario.includes("shell") ? <WorkspaceScreen
       state={access === "ready" ? { kind: "ready", memberships: [membership] } : { kind: access === "signed_out" ? "signed_out" : "unavailable" }}
       initialLocation={{ team: teamId, section: "overview" }}
+      renameTeam={async args => {
+        setRenameWrites(count => count + 1);
+        setRenameInput(JSON.stringify(args));
+        if (scenario.includes("rename-pending")) await new Promise<void>(resolve => setReleaseRename(() => resolve));
+        if (scenario.includes("rename-uncertain")) throw new Error("Synthetic raw provider payload must remain hidden");
+        if (scenario.includes("rename-denied")) throw new ConvexError("FORBIDDEN");
+        if (scenario.includes("rename-stale")) throw new ConvexError("TEAM_CHANGED");
+        setMembership(current => ({ ...current, team: { ...current.team, name: args.name } }));
+      }}
       renderOverview={(selected, navigation, openTargets) => <ConnectedTeamOverview membership={selected} locked={locked || navigation.locked} onOpenReports={(id, create) => create ? navigation.openNewReport() : navigation.openReport(id)} onOpenTargets={openTargets} onOpenRuns={navigation.openRun} />}
       renderSettings={(_selected, section) => <p>Synthetic {section} destination</p>}
     /> : <main className="workspace-main"><h1>Team overview</h1>{access !== "ready" ? <p role="alert">{access === "signed_out" ? "Sign in again to confirm your access." : "Team data is hidden while the connection is unavailable."}</p> : <ConnectedTeamOverview key={`${membership.team._id}:${membership.role}`} membership={membership} locked={locked} onOpenReports={(id, create) => setDestination(create ? "new-report" : id ?? "reports")} onOpenTargets={() => setDestination("targets")} onOpenRuns={id => setDestination(id ?? "runs")} />}</main>}</ConvexProvider>
     <aside aria-label="Synthetic overview controls">
       <output aria-label="Overview destination">{destination}</output>
       <output aria-label="Overview mutations">{transport.mutationCount()}</output>
+      <output aria-label="Rename mutations">{renameWrites}</output>
+      <output aria-label="Rename input">{renameInput}</output>
+      <button type="button" onClick={() => releaseRename?.()}>Resolve team rename</button>
       <button type="button" onClick={() => setMembership(current => ({ ...current, team: { ...current.team, name: "Team renamed elsewhere" } }))}>Rename team elsewhere</button>
       <button type="button" onClick={() => transport.change("error")}>Simulate activity error</button>
       <button type="button" onClick={() => transport.change("loading")}>Simulate activity loading</button>

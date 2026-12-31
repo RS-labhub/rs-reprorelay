@@ -17,6 +17,22 @@ export const create = mutation({
   },
 });
 
+export const rename = mutation({
+  args: { teamId: v.id("teams"), expectedTeamName: v.string(), name: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { teamId, expectedTeamName, name }): Promise<null> => {
+    const { identity } = await requirePermission(ctx, teamId, "team:rename");
+    const team = await ctx.db.get("teams", teamId);
+    if (!team) throw new ConvexError("NOT_FOUND");
+    if (team.name !== expectedTeamName) throw new ConvexError("TEAM_CHANGED");
+    const clean = bounded(name, 80, "NAME");
+    if (team.name === clean) return null;
+    await ctx.db.patch("teams", teamId, { name: clean });
+    await audit(ctx, teamId, identity.subject, "team.renamed", teamId);
+    return null;
+  },
+});
+
 export const mine = query({
   args: {},
   handler: async (ctx) => {
