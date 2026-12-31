@@ -6,6 +6,7 @@ import { AppMark } from "@/components/ui/app-mark";
 import { Dropdown } from "@/components/ui/dropdown";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { AccountForm } from "@/app/auth/form";
+import { AccountPicture } from "@/components/account-avatar";
 import type { VisibleMembership, WorkspaceSection } from "./types";
 
 function NavigationContent({ memberships, selectedId, onSelect, accountName, onShowWorkspaces, navigationLocked, onNavigate, section, onSection, settingsAvailable, workerAvailable }: {
@@ -50,6 +51,7 @@ function NavigationContent({ memberships, selectedId, onSelect, accountName, onS
     <div className="account-area">
       <div className="account-identity">
         <a className="account-link" href={navigationLocked ? undefined : selected ? `/account?team=${encodeURIComponent(selected.team._id)}` : "/account"} aria-current={section === "account" ? "page" : undefined} aria-disabled={navigationLocked || undefined} aria-label={`Account settings for ${accountName}`}>
+          <AccountPicture name={accountName} />
           <span className="account-name">{accountName}</span>
           <span className="account-settings-label" role="tooltip">Settings</span>
           <Icon name="arrow" width={15} height={15} />

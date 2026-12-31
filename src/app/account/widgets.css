@@ -1,0 +1,51 @@
+.personal-widget { container-type: inline-size; }
+.profile-avatar-editor { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 24px; padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+.profile-avatar-preview { position: relative; width: 112px; height: 112px; }
+.profile-avatar-rotate { position: absolute; right: -4px; bottom: -4px; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
+.profile-avatar-controls { min-width: 0; }
+.profile-avatar-controls h3 { margin: 0 0 4px; font-size: 16px; }
+.profile-avatar-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.profile-avatar-actions .button { min-height: 44px; }
+.profile-avatar-controls [role="alert"] { display: grid; justify-items: start; gap: 12px; font-size: 14px; }
+.personal-widget:has(.profile-avatar-editor) [data-woswidgets-widget-id="user-profile"] .rt-DataListItem:has(.rt-AvatarRoot),
+.personal-widget:has(.profile-avatar-editor) [data-woswidgets-widget-id="user-profile"] .rt-DataListItem:has(.rt-AvatarRoot) + .rt-Box { display: none; }
+
+@container (max-width: 480px) {
+  .profile-avatar-editor { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .personal-widget [data-woswidgets-widget-id="user-profile"] .rt-DataListRoot,
+  .personal-widget [data-woswidgets-widget-id="user-profile"] .rt-DataListItem {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .personal-widget [data-woswidgets-widget-id="user-profile"] .rt-DataListItem { gap: 8px; }
+  .personal-widget [data-woswidgets-widget-id="user-profile"] .rt-DataListLabel { min-width: 0; }
+  .personal-widget [data-woswidgets-widget-id="user-profile"] .rt-DataListValue > .rt-Flex {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .personal-widget [data-woswidgets-widget-id="user-profile"] .rt-DataListValue > .rt-Flex > .rt-Text {
+    flex: 1 0 150px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .personal-widget [data-woswidgets-widget-id="user-security"] .rt-Grid {
+    grid-template-columns: 32px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+  }
+  .personal-widget [data-woswidgets-widget-id="user-security"] .rt-Grid > button {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .personal-widget [data-woswidgets-widget-id="user-sessions"] .woswidgets-card-list-item > .rt-Box > .rt-Flex { flex-wrap: wrap; }
+  .personal-widget [data-woswidgets-widget-id="user-sessions"] .woswidgets-card-list-item > .rt-Box > .rt-Flex > .rt-Flex:nth-child(2) { flex: 1; min-width: 0; }
+  .personal-widget [data-woswidgets-widget-id="user-sessions"] .woswidgets-card-list-item > .rt-Box > .rt-Flex > .rt-Flex:nth-child(2) > .rt-Flex { flex-wrap: wrap; }
+  .personal-widget [data-woswidgets-widget-id="user-sessions"] .woswidgets-card-list-item > .rt-Box > .rt-Flex > .rt-Flex:last-child:has(> button) {
+    flex-basis: calc(100% - 48px);
+    margin-inline-start: 48px;
+  }
+  .personal-widget [data-woswidgets-widget-id="user-sessions"] > .rt-Card > .rt-Flex { flex-wrap: wrap; gap: 12px; }
+  .personal-widget [data-woswidgets-widget-id="user-sessions"] > .rt-Card > .rt-Flex > .rt-Box { flex-basis: 100%; }
+  .personal-widget [data-woswidgets-widget] button { min-height: 40px; max-width: 100%; height: auto; white-space: normal; flex-shrink: 0; }
+}

@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest, type NextFetchEvent } from "next/server
 import { authConfigured } from "./lib/config";
 
 // Page handlers enforce identity and send visitors to our own sign-in form.
-const workosProxy = authkitProxy({ middlewareAuth: { enabled: true, unauthenticatedPaths: ["/", "/sign-in", "/sign-up", "/sign-out", "/auth/start", "/auth/reset", "/callback", "/join", "/app", "/account"] } });
+const workosProxy = authkitProxy({ middlewareAuth: { enabled: true, unauthenticatedPaths: ["/", "/sign-in", "/sign-up", "/sign-out", "/auth/start", "/auth/reset", "/callback", "/join", "/app", "/account", "/account/session", "/account/avatar"] } });
 
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   // Missing credentials never grant access: data lives behind Convex auth/RBAC.

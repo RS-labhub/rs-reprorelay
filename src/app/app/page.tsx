@@ -6,11 +6,11 @@ import { WorkspaceScreen } from "@/components/workspace/workspace-screen";
 import { workerIdSchema } from "@/lib/domain/worker";
 
 export default async function WorkspacePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { user } = await withAuth();
+  const { user, sessionId } = await withAuth();
   if (!user) redirect("/sign-in");
   if (!process.env.NEXT_PUBLIC_CONVEX_URL) return <WorkspaceScreen state={{ kind: "error" }} />;
   const query = await searchParams;
   const parsed = workerIdSchema.safeParse(query.workerRequestId);
   const initialWorkerRequestId = query.workerRequestId === undefined ? undefined : parsed.success ? parsed.data : "";
-  return <TeamDataProvider initialAuth={{ user }}><WorkspaceClient key={initialWorkerRequestId ?? "workspace"} initialWorkerRequestId={initialWorkerRequestId} /></TeamDataProvider>;
+  return <TeamDataProvider initialAuth={{ user, sessionId }}><WorkspaceClient key={initialWorkerRequestId ?? "workspace"} initialWorkerRequestId={initialWorkerRequestId} /></TeamDataProvider>;
 }

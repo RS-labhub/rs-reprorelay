@@ -99,6 +99,15 @@ components:
 
 # Design System: R's ReproRelay
 
+## Doodle profile pictures
+
+Use locally rendered Ink Folk Doodle faces for account pictures, with the full name as the initial seed and no inferred gender.
+Place an icon-only rotate button at the picture's bottom-right corner, with an accessible label, visible keyboard focus and a minimum 44px touch target.
+Rotation previews first-name, last-name, word and random variations; Use full name restores the name-based preview, and Save picture explicitly persists the choice.
+Keep the sidebar on the saved face until saving succeeds, and require reload after an unconfirmed change.
+At compact widths, place the picture above the controls and wrap the actions without horizontal overflow.
+Retain the existing neutral surfaces, typography and grain texture throughout the account experience.
+
 ## Authority and implementation status
 
 The user supplied the Evidence Workspace direction on 2026-12-29, then explicitly rejected forest-green navigation/buttons and the subsequent saffron experiment.

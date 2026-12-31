@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2026-12-31T11:35:26Z
+- **Last updated:** 2026-12-31T16:36:49Z
 
 ## Partner evidence
 
@@ -473,3 +473,13 @@ Added independent password eye controls for sign-in, sign-up and reset/confirmat
 Validation passed lint, both TypeScript projects, 681 tests across 43 files, the production build and all 16 targeted Chrome checks, including ten viewport sizes in both themes and independent form scrolling (`tests/browser/{auth-ui,foundation}.spec.ts`).
 For the requested local auth commit, isolated the account routes, shared auth presentation, dependencies, tests and requested documents from unrelated staged membership and capture-tool changes; the selected snapshot passed lint, both TypeScript projects, 660 tests across 42 files, the production build and all 61 targeted Chrome checks using synthetic auth configuration without private environment files.
 The first browser pass caught one stale navigation selector during partial test selection; selecting the existing brand-navigation correction resolved it, and the full 61-check rerun passed before committing.
+
+### 2026-12-31 - working tree: account Doodle pictures
+
+Added locally rendered Ink Folk Doodle pictures with a full-name default, name/word/random previews and a keyboard-accessible rotation icon at the picture's bottom-right corner.
+Save picture explicitly stores the application preference in the authenticated WorkOS account's metadata, and the sidebar updates only after confirmation; failed or ambiguous operations require reload without automatic write retries.
+The MIT notice is retained, picture generation sends no names to Ink Folk, and same-origin, same-session, bounded payload and server-derived identity checks protect the private endpoint (`src/components/account-avatar.tsx`, `src/lib/domain/avatar.ts`, `src/app/account/avatar/route.ts`, `licenses/inkfolk-LICENSE.txt`, `docs/ACCOUNT-PICTURES.md`).
+Final local validation passed `bun run check` with all 710 tests across 48 files and `bun run build`.
+All 47 selected Chrome checks have passing evidence: 43 passed initially, then two missing-server cases, the interrupted visual check and the new anonymous avatar-route case passed with both servers available.
+The successful check used an existing worker test's required temporary parent directory, and desktop/320px synthetic renders were reviewed in both themes, including icon placement, keyboard operation, saving, reload persistence, session recovery and sidebar consistency.
+WorkOS persistence is covered with mocks and intercepted synthetic responses; no real avatar write, hosted account change or deployment was performed.

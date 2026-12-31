@@ -4,6 +4,9 @@ import { useCallback, useState, type ComponentProps, type ReactNode } from "reac
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { AuthKitProvider, useAccessToken, useAuth } from "@workos-inc/authkit-nextjs/components";
 import { SessionBoundary } from "./session-boundary";
+import { AccountSessionGuard } from "./account-session-guard";
+import { AccountAvatarProvider } from "./account-avatar";
+import { storedAvatar } from "@/lib/domain/avatar";
 
 // Mounted only on authenticated application pages, never on JSON status routes.
 export function TeamDataProvider({ children, initialAuth }: { children: ReactNode; initialAuth?: ComponentProps<typeof AuthKitProvider>["initialAuth"] }) {
@@ -12,7 +15,14 @@ export function TeamDataProvider({ children, initialAuth }: { children: ReactNod
     if (!url) throw new Error("Configure NEXT_PUBLIC_CONVEX_URL before opening the team application");
     return new ConvexReactClient(url);
   });
-  return <AuthKitProvider initialAuth={initialAuth}><SessionBoundary /><ConvexProviderWithAuth client={client} useAuth={useWorkOSAuth}>{children}</ConvexProviderWithAuth></AuthKitProvider>;
+  return <AuthKitProvider initialAuth={initialAuth}><SessionBoundary /><AuthenticatedContent><ConvexProviderWithAuth client={client} useAuth={useWorkOSAuth}>{children}</ConvexProviderWithAuth></AuthenticatedContent></AuthKitProvider>;
+}
+
+function AuthenticatedContent({ children }: { children: ReactNode }) {
+  const { user, sessionId, loading } = useAuth();
+  if (loading) return <main role="status">Checking your session…</main>;
+  if (!user || !sessionId) return <main role="alert">Your session ended. <a href="/sign-in?error=expired">Sign in again</a></main>;
+  return <AccountSessionGuard key={`${user.id}:${sessionId}`} sessionId={sessionId}><AccountAvatarProvider names={user} initialChoice={storedAvatar(user.metadata, user)} sessionId={sessionId}>{children}</AccountAvatarProvider></AccountSessionGuard>;
 }
 
 function useWorkOSAuth() {

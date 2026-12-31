@@ -256,7 +256,10 @@ test("account identity uses a left name column and a right-aligned role column",
         const roleBox = (await role.boundingBox())!;
         const nameBox = (await account.locator(".account-name").boundingBox())!;
         expect(Math.abs(roleBox.x + roleBox.width - accountBox.x - accountBox.width)).toBeLessThanOrEqual(1);
-        expect(nameBox.x).toBe(accountBox.x);
+        const pictureBox = (await account.locator(".doodle-picture").boundingBox())!;
+        expect(pictureBox.x).toBe(accountBox.x);
+        expect(pictureBox.width).toBe(32);
+        expect(nameBox.x).toBeGreaterThanOrEqual(pictureBox.x + pictureBox.width + 4);
         expect(nameBox.x + nameBox.width).toBeLessThan(roleBox.x);
         expect(Math.abs(roleBox.y - nameBox.y)).toBeLessThanOrEqual(2);
         await navigation.getByRole("button", { name: /Switch to (light|dark) theme/ }).click();

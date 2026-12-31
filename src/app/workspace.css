@@ -201,6 +201,9 @@ html:has(.workspace-shell), .workspace-shell * { scrollbar-width: thin; }
 .account-name { display: block; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-link { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; color: inherit; text-decoration: none; }
 .account-link .account-name { width: auto; }
+.doodle-picture { display: block; flex: none; border-radius: 50%; background: var(--surface-subtle); }
+.account-link > .doodle-picture { margin-inline-end: 4px; }
+.account-area .account-identity { align-items: center; }
 .account-link svg { flex: none; transform: rotate(-45deg); }
 .account-settings-label { visibility: hidden; position: absolute; left: 0; bottom: calc(100% + 5px); background: var(--action); color: var(--action-ink); padding: 4px 10px; border-radius: 6px; font-size: 13px; pointer-events: none; z-index: 2; }
 .account-link[href]:is(:hover, :focus-visible) .account-name { text-decoration: underline; text-underline-offset: 3px; }

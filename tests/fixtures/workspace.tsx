@@ -22,6 +22,8 @@ import { TeamLeaveFixture } from "./team-leave";
 import { TeamDeleteFixture } from "./team-delete";
 import { SessionBoundary } from "../../src/components/session-boundary";
 import { AccountForm } from "../../src/app/auth/form";
+import { AccountSessionGuard } from "../../src/components/account-session-guard";
+import { AccountWidgetsFixture } from "./account-widgets";
 
 const themeScript = document.createElement("script");
 themeScript.textContent = themeBootstrap;
@@ -55,6 +57,8 @@ function Fixture() {
   const [queueRunPresent, setQueueRunPresent] = useState(true);
   const [queueRevision, setQueueRevision] = useState(0);
   const state: WorkspaceState = override ?? (scenario === "loading" ? { kind: "loading" } : scenario === "error" ? { kind: "error" } : scenario === "offline" ? { kind: "unavailable" } : scenario === "signed-out" ? { kind: "signed_out" } : { kind: "ready", memberships });
+  if (scenario === "account-widgets") return <AccountWidgetsFixture />;
+  if (scenario === "account-session-guard") return <AccountSessionGuard sessionId="synthetic_session_001"><main><h1>Synthetic private account details</h1><p>Private fixture content</p></main></AccountSessionGuard>;
   if (scenario === "account-session") return <><SessionBoundary /><main><h1>Synthetic session-protected account</h1><AccountForm action="/sign-out" label="Sign out" /></main></>;
   if (scenario === "personal-settings") return <AccountShell accountName="Alex Morgan Rivera" memberships={memberships} team="synthetic_team_checkout_001">{name => <p>Synthetic {name} panel</p>}</AccountShell>;
   if (scenario.startsWith("queue-connected-")) return <ConnectedQueueFixture scenario={scenario} />;

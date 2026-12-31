@@ -49,6 +49,27 @@ test("account settings require authentication and GET sign-out is harmless", asy
   expect(response.headers().location).toBe("/sign-in");
 });
 
+test("the private session probe returns a non-redirecting anonymous denial", async ({ request }) => {
+  const response = await request.get("/account/session", { maxRedirects: 0 });
+  expect([401, 503]).toContain(response.status());
+  expect(response.headers().location).toBeUndefined();
+  if (response.status() === 401) {
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect(await response.text()).toBe("");
+  }
+});
+
+test("private doodle endpoints deny anonymous requests without redirects or caching", async ({ request }) => {
+  for (const method of ["GET", "POST"] as const) {
+    const response = await request.fetch("/account/avatar", { method, maxRedirects: 0 });
+    expect([401, 403, 503]).toContain(response.status());
+    expect(response.headers().location).toBeUndefined();
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect(response.headers().vary).toContain("Cookie");
+    expect(await response.json()).toEqual({ error: "Your picture could not be confirmed. Reload to check your account." });
+  }
+});
+
 test("account pages wait for a choice and keep join navigation local", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Sign up" }).first().click();
