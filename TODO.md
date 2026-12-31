@@ -38,6 +38,7 @@ These results do not verify hosted services or production readiness.
 
 ## 3. Designed team workspace
 
+- [x] Clarify workspace overview and permissions in `src/components/workspace/workspace-screen.tsx`. Show role-specific guidance and separate reporting, execution, approval and target permissions. Local validation on 2026-12-31: `bun run check` (616 tests), `bun run build` and 26 Chrome tests in `tests/browser/workspace.spec.ts` passed, including all four roles and reactive demotion.
 - [x] Clarify approval queue access, review restrictions, the 50-run limit and reload guidance in `src/components/workspace/approval-queue.tsx`. Replaced the operator reminder assertion in `tests/browser/approval-queue.spec.ts` with recovery and safe reload checks. Local validation on 2026-12-31: `bun run check` (614 tests), `bun run build` and 18 Chrome browser tests across approval-queue and connected-queue passed.
 
 - [ ] Have the user select an Impeccable visual direction and record the approved system in `DESIGN.md` before implementing designed screens.

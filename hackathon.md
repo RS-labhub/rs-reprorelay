@@ -28,6 +28,10 @@
 
 ## Log
 
+### 2026-12-31: Workspace overview and permissions
+
+The overview suggests a next step for each role and explains who can invite people and approve runs. Reporting, execution, approval and target management now display their own permission checks. The production build, project check (616 tests) and 26 local Chrome workspace tests passed. Synthetic role changes verified that owner guidance and invitation controls disappear after demotion to viewer.
+
 ### 2026-12-31: Approval queue guidance
 
 Clarified who can approve a run, where to find newer requests and how to recover when the queue is unavailable. Local check and production build passed, including 614 automated tests in the check. All 18 synthetic queue browser tests passed in Chrome, covering access loss, confirmation, keyboard focus and responsive layouts in both themes. Live approvals remain unverified.

@@ -11,11 +11,19 @@ import { WorkspaceNavigation } from "./navigation";
 import { OpenTargetsContext } from "./target-navigation";
 import type { TeamSection, VisibleMembership, WorkspaceScreenProps, WorkspaceSection } from "./types";
 
+const overviewGuidance: Record<VisibleMembership["role"], string> = {
+  owner: "Invite people to your team or review run requests in Approval queue.",
+  admin: "Set up an app in Approved targets or review run requests in Approval queue.",
+  developer: "Open Reports to describe a bug and request a run for review.",
+  viewer: "Browse bugs in Reports and check results in Runs.",
+};
 const permissions: { label: string; permission: Permission; detail: string }[] = [
-  { label: "Read team records", permission: "read", detail: "Reports, plans, outcomes, and audit events" },
-  { label: "Submit and execute", permission: "report:write", detail: "Reports and independently approved runs" },
-  { label: "Approve runs and targets", permission: "run:approve", detail: "Independent review and authorized test origins" },
-  { label: "Manage team access", permission: "member:manage", detail: "Membership and role changes" },
+  { label: "Read team records", permission: "read", detail: "View reports, plans and run results." },
+  { label: "Report bugs", permission: "report:write", detail: "Save reports and request runs for review." },
+  { label: "Execute runs", permission: "run:execute", detail: "Only independently approved plans can run." },
+  { label: "Approve runs", permission: "run:approve", detail: "You can’t approve your own request." },
+  { label: "Manage targets", permission: "target:manage", detail: "Register or disable apps your team is authorized to test." },
+  { label: "Manage team access", permission: "member:manage", detail: "Only owners can invite people, change roles or remove members." },
 ];
 
 export function WorkspaceScreen({ state, createTeam, renderSettings, renderWorker, initialWorkerRequestId, accountName = "Your account" }: WorkspaceScreenProps) {
@@ -72,7 +80,7 @@ export function WorkspaceScreen({ state, createTeam, renderSettings, renderWorke
         <div className="workspace-heading">
           {(selected || showCreateForm) && <button type="button" className="workspace-back" disabled={creationLocked || settingsLocked} onClick={showWorkspaces}><Icon name="arrowLeft" />All workspaces</button>}
           <div className="page-header">
-          <div><h1 ref={heading} tabIndex={-1}>{selected ? selected.team.name : "Team workspace"}</h1><p>{selected ? "Your team context, access, and shared starting point." : "Keep controlled reproductions in the right team."}</p></div>
+          <div><h1 ref={heading} tabIndex={-1}>{selected ? selected.team.name : "Team workspace"}</h1><p>{selected && section === "overview" && renderSettings ? overviewGuidance[selected.role] : selected ? "Check your role and what you can do in this team." : "Choose a team to open its workspace."}</p></div>
           {selected?.role === "owner" && renderSettings && section === "overview" && !showCreateForm ? <button type="button" className="button button-primary" disabled={creationLocked || settingsLocked} onClick={() => openSection("access")}><Icon name="plus" />Invite people</button> : canCreate && !showCreateForm && section !== "worker" && (section === "overview" || !selected) && <button ref={createButton} type="button" className="button button-primary" onClick={() => { setCreating(true); requestAnimationFrame(() => document.getElementById("team-name")?.focus()); }}><Icon name="plus" />Create team</button>}
           </div>
         </div>
@@ -107,13 +115,13 @@ function WorkerSlot({ render, memberships, onNavigationLockChange }: { render: N
 
 function TeamOverview({ membership: { team, role }, settingsAvailable }: { membership: VisibleMembership; settingsAvailable: boolean }) {
   return <>
-    <TextPanel id="team-context-heading" title="Team context" description="Use this exact team ID when identifying your workspace. It is not an access credential.">
-      <dl className="team-details"><div><dt>Team name</dt><dd>{team.name}</dd></div><div><dt>Your role</dt><dd><span className="role-badge">{role}</span><span className="supporting">From your Convex membership</span></dd></div><div className="team-id-row"><dt>Team ID</dt><dd><CopyTeamId key={team._id} value={team._id} /></dd></div></dl>
+    <TextPanel id="team-context-heading" title="Team context" description="The team ID identifies this workspace. Sharing it won’t give anyone access.">
+      <dl className="team-details"><div><dt>Team name</dt><dd>{team.name}</dd></div><div><dt>Your role</dt><dd><span className="role-badge">{role}</span></dd></div><div className="team-id-row"><dt>Team ID</dt><dd><CopyTeamId key={team._id} value={team._id} /></dd></div></dl>
     </TextPanel>
     <section className="permission-section" aria-labelledby="permissions-heading">
-      <div className="section-heading"><h2 id="permissions-heading">Your team permissions</h2><p>Role reference only. Convex authorizes every operation.</p></div>
+      <div className="section-heading"><h2 id="permissions-heading">Your team permissions</h2><p>{can(role, "member:manage") ? "As an owner, you decide who can join this team." : "Ask a team owner if you need a different role."}</p></div>
       <div className="table-scroll" role="region" aria-label="Your team permissions" tabIndex={0}><table><caption className="sr-only">Permissions for your {role} membership</caption><thead><tr><th scope="col">Capability</th><th scope="col">Access</th><th scope="col">Scope</th></tr></thead><tbody>{permissions.map(({ label, permission, detail }) => <tr key={permission}><th scope="row">{label}</th><td><span className={`permission-value ${can(role, permission) ? "" : "permission-restricted"}`}>{can(role, permission) ? <><Icon name="check" />Allowed</> : "Not granted"}</span></td><td>{detail}</td></tr>)}</tbody></table></div>
-      <p className="supporting implementation-note"><Icon name="info" />{settingsAvailable ? "Use Reports to request a plan, Approval queue for independent review, or Access settings and Approved targets to manage this team." : "Report, approval, target, and access-management screens are not available yet."} This workspace does not execute runs.</p>
+      <p className="supporting implementation-note"><Icon name="info" />{settingsAvailable ? "Approval queues a run. A paired worker must pick it up before a browser starts." : "Only the overview is available here. Reload the workspace to check for other sections."}</p>
     </section>
   </>;
 }

@@ -13,6 +13,33 @@ test("the real application route never serves member content to anonymous users"
   expect(await response.text()).not.toContain("Team context");
 });
 
+test("overview guidance and permissions follow the current team role", async ({ page }) => {
+  for (const [role, guidance] of [
+    ["owner", "Invite people to your team"],
+    ["admin", "Set up an app in Approved targets"],
+    ["developer", "Open Reports to describe a bug"],
+    ["viewer", "Browse bugs in Reports"],
+  ] as const) {
+    await page.goto(`${base}?scenario=settings-${role}`);
+    await choose(page, "synthetic_team_platform_002");
+    await expect(page.locator(".page-header")).toContainText(guidance);
+    await expect(page.locator(".team-details .role-badge")).toHaveText(role);
+    await expect(page.locator("main")).not.toContainText(/Convex|database membership|operator approval/i);
+    await expect(page.getByText(/Sharing it won’t give anyone access/)).toBeVisible();
+    const manager = role === "admin" || role === "owner";
+    for (const [label, allowed] of [["Report bugs", role !== "viewer"], ["Execute runs", role !== "viewer"], ["Approve runs", manager], ["Manage targets", manager], ["Manage team access", role === "owner"]] as const) {
+      await expect(page.getByRole("row", { name: new RegExp(label) }).getByRole("cell").first()).toHaveText(allowed ? "Allowed" : "Not granted");
+    }
+    await expect(page.getByText("You can’t approve your own request.")).toBeVisible();
+    await expect(page.getByText(/Only owners can invite people/)).toBeVisible();
+  }
+  await page.goto(`${base}?scenario=settings-owner`);
+  await choose(page, "synthetic_team_platform_002");
+  await page.getByRole("button", { name: "Simulate role demotion" }).click();
+  await expect(page.locator(".page-header")).toContainText("Browse bugs in Reports");
+  await expect(page.getByRole("button", { name: "Invite people" })).toHaveCount(0);
+});
+
 test("the shipped shell switches membership context, shows full IDs, and resets clipboard feedback", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const external: string[] = [];
@@ -192,7 +219,8 @@ test("account identity uses a left name column and a right-aligned role column",
 test("viewer permissions and loading, failure, and disconnected states are honest", async ({ page }) => {
   await page.goto(`${base}?scenario=viewer`);
   await choose(page);
-  await expect(page.getByRole("row", { name: /Submit and execute/ })).toContainText("Not granted");
+  await expect(page.getByRole("row", { name: /Report bugs/ })).toContainText("Not granted");
+  await expect(page.getByRole("row", { name: /Execute runs/ })).toContainText("Not granted");
   await expect(page.getByRole("row", { name: /Read team records/ })).toContainText("Allowed");
   for (const [scenario, title] of [["loading", "Loading your workspace"], ["error", "Team data could not be loaded"], ["offline", "Workspace connection unavailable"]]) {
     await page.goto(`${base}?scenario=${scenario}`);
