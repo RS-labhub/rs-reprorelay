@@ -13,7 +13,8 @@ async function openQueue(page: Page, scenario = "queue") {
 async function review(page: Page, scenario = "queue", id = pendingId) {
   await openQueue(page, scenario);
   await page.getByRole("button", { name: `Review run ${id}`, exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Review immutable run plan", exact: true })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Review run plan", exact: true })).toBeFocused();
+  await expect(page.getByText(/This plan can’t be edited/)).toBeVisible();
 }
 async function queued(page: Page) {
   await page.getByRole("combobox", { name: "Queue status", exact: true }).click();
@@ -33,8 +34,8 @@ test("members browse only the selected team's bounded pending/queued window with
   await openQueue(page, "queue-truncated");
   await expect(page.getByRole("heading", { name: "Approval queue", exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "Pending queue runs", exact: true })).toContainText(pendingId);
-  await expect(page.getByText("This is a bounded window, not a total count.", { exact: false })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "More records exist" })).toBeVisible();
+  await expect(page.getByText(/Showing \d+ runs?, oldest first/)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Only the oldest 50 runs" })).toContainText("open its report in Reports");
   await queued(page);
   await expect(page.getByRole("list", { name: "Pending queue runs", exact: true })).toContainText(queuedId);
   await expect(page.getByRole("list", { name: "Pending queue runs", exact: true })).not.toContainText(pendingId);
@@ -83,7 +84,7 @@ test("self-approval remains unavailable even to an owner while allowed cancellat
 test("viewers and developers inspect plans but cannot approve or cancel", async ({ page }) => {
   for (const scenario of ["queue-viewer", "queue-developer"]) {
     await review(page, scenario);
-    await expect(page.getByText("Read-only queue access.", { exact: false })).toBeVisible();
+    await expect(page.getByText("You can view plans here.", { exact: false })).toContainText("Only admins and owners can approve or cancel runs");
     await expect(page.getByRole("list", { name: "Reviewed plan actions", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /Approve and queue|Cancel run/ })).toHaveCount(0);
     await expect(page.getByRole("checkbox")).toHaveCount(0);
@@ -214,7 +215,11 @@ test("queue loading, missing-backend, empty and foreign-team contexts stay hones
     await expect(page.getByRole("heading", { name: "Approval queue unavailable", exact: true })).toBeVisible();
     await expect(page.getByRole("list", { name: "Pending queue runs", exact: true })).toHaveCount(0);
     await expect(page.getByText("Synthetic discount approval", { exact: true })).toHaveCount(0);
-    await expect(page.getByRole("alert")).toContainText("requires explicit operator approval");
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("Check your connection and reload the workspace");
+    await expect(alert).toContainText("Reloading won’t approve, cancel or start a run");
+    await expect(alert).not.toContainText(/operator|Convex|backend/i);
+    await expect(alert.getByRole("link", { name: "Reload workspace" })).toHaveAttribute("href", "/app");
   }
 });
 
@@ -282,7 +287,7 @@ test("queue list, immutable review and confirmation work at desktop/tablet/mobil
       await expect(page.getByRole("option", { name: "Awaiting approval", exact: true })).toBeFocused();
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: `Review run ${pendingId}`, exact: true }).click();
-      await expect(page.getByRole("heading", { name: "Review immutable run plan", exact: true })).toBeFocused();
+      await expect(page.getByRole("heading", { name: "Review run plan", exact: true })).toBeFocused();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: `.impeccable/review/queue/review-${theme}-${width}.png`, fullPage: true });

@@ -38,6 +38,8 @@ These results do not verify hosted services or production readiness.
 
 ## 3. Designed team workspace
 
+- [x] Clarify approval queue access, review restrictions, the 50-run limit and reload guidance in `src/components/workspace/approval-queue.tsx`. Replaced the operator reminder assertion in `tests/browser/approval-queue.spec.ts` with recovery and safe reload checks. Local validation on 2026-12-31: `bun run check` (614 tests), `bun run build` and 18 Chrome browser tests across approval-queue and connected-queue passed.
+
 - [ ] Have the user select an Impeccable visual direction and record the approved system in `DESIGN.md` before implementing designed screens.
 - [ ] Mount the authenticated Convex provider and build the signed-in shell with real team creation/switching, loading states, and honest empty/error states.
 - [ ] Build owner-only access settings and role-aware controls, while keeping authorization enforced by Convex.

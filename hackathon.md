@@ -28,6 +28,10 @@
 
 ## Log
 
+### 2026-12-31: Approval queue guidance
+
+Clarified who can approve a run, where to find newer requests and how to recover when the queue is unavailable. Local check and production build passed, including 614 automated tests in the check. All 18 synthetic queue browser tests passed in Chrome, covering access loss, confirmation, keyboard focus and responsive layouts in both themes. Live approvals remain unverified.
+
 ### 2026-12-30 - Overview team actions and invitation preview
 
 Moved departure and owner-only empty-team deletion into Overview and separated the private invitation preview from the member roster in `src/components/workspace/{team-actions,team-invitations}.tsx`.
