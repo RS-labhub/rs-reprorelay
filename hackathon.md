@@ -533,3 +533,10 @@ Verified the existing role-sensitive next action, owner invitations and five rec
 Writers reach report creation or approved-target setup as their role permits, viewers inspect stored work, and loading, denied, foreign-team, role-change, disconnected and navigation-lock cases hide obsolete actions.
 The isolated three-task candidate passed `bun run check` with all 692 tests across 47 files, `bun run build` and all ten synthetic Chrome Overview checks, including both-theme desktop and narrow layouts; the shared working tree separately passed 721 tests and its production build.
 Marked the local workspace criterion complete in `TODO.md`; no live collaboration, backend sync or execution is established by these synthetic checks.
+
+### 2026-12-31 - working tree: connected report and run acceptance
+
+Verified exact report/request/run links, approval receipts and authorized URL refresh, with next-actor guidance for independent review, queued worker pickup, running and finished states (`src/lib/domain/workspace-location.ts`, `src/components/workspace/{record-navigation,plan-editor,report-detail,approval-queue,connected-runs,runs-section}.tsx`).
+The isolated three-task candidate passed its 692-test check, production build and all 11 synthetic Chrome first-visit checks, covering old records outside list windows, denied or foreign records, access loss, pending writes and uncertain results without automatic replay.
+Corrected a stale browser assertion to verify that the main action precedes the expanded permissions table, and excluded generated `artifacts/` from TypeScript in line with existing Git and ESLint exclusions.
+Marked the local navigation criterion complete in `TODO.md`; real account collaboration, worker execution and deployment remain separate acceptance work.
