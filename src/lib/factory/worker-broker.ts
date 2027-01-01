@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Role } from "../domain/permissions";
 import type { PairingContext } from "../domain/worker-pairing";
+import { sessionUpdateSchema, type SessionUpdate } from "../domain/session-recovery";
 import { buildPlan, validateResult, type RunResult } from "../domain/plan";
 import { bounded, CAPABILITY_TTL_MS, MIN_WORKER_LIFETIME_MS, PAIRING_TTL_MS, REPORT_BUDGET_MS, teamIdSchema, TOKEN_SAFETY_MS, WorkerError, workerFailureSchema, workerRunSchema, workerSecretSchema, type WorkerFailure, type WorkerRun } from "../domain/worker";
 
@@ -11,6 +12,7 @@ export interface WorkerBackend {
   claim(token: string, teamId: string, runId?: string): Promise<WorkerRun | null>;
   complete(token: string, runId: string, result: RunResult): Promise<void>;
   fail(token: string, runId: string, code: WorkerFailure): Promise<void>;
+  session?(token: string, runId: string, update: SessionUpdate): Promise<void>;
 }
 type PairState = "pending" | "approving" | "approved" | "redeemed";
 interface Pair {
@@ -20,6 +22,7 @@ interface Pair {
 }
 interface Grant {
   session: WorkerSession; teamId: string; expiresAt: number; runId?: string;
+  sessionPhase?: "creating" | "active" | "closed" | "uncertain"; sessionBusy?: boolean;
   state: "ready" | "claiming" | "claimed" | "uncertain"; run?: WorkerRun;
 }
 export type Redemption = { status: "pending" } | { status: "approved"; capability: string; teamId: string; expiresAt: number; runId?: string };
@@ -185,6 +188,7 @@ export class WorkerBroker {
       run.plan = buildPlan(run.plan);
       if (Math.min(run.leaseUntil, grant.expiresAt) - this.now() < MIN_WORKER_LIFETIME_MS - REPORT_BUDGET_MS) throw new WorkerError("RECONCILE_REQUIRED");
       grant.run = run;
+      grant.sessionPhase = undefined;
       grant.state = "claimed";
       return run;
     } catch {
@@ -197,6 +201,7 @@ export class WorkerBroker {
   async complete(secret: string, input: RunResult): Promise<void> {
     const { key, grant } = this.#grant(secret);
     if (grant.state !== "claimed" || !grant.run) throw new WorkerError("INVALID_STATE");
+    if (grant.sessionBusy || (grant.sessionPhase && grant.sessionPhase !== "closed")) throw new WorkerError("RECONCILE_REQUIRED");
     let result: RunResult;
     try { result = validateResult(grant.run.plan, input); } catch { throw new WorkerError("INVALID_REQUEST"); }
     if (grant.run.leaseUntil <= this.now()) throw new WorkerError("RECONCILE_REQUIRED");
@@ -213,5 +218,23 @@ export class WorkerBroker {
     this.#close(key);
     try { await bounded(this.backend.fail(grant.session.accessToken, grant.run.id, code), REPORT_BUDGET_MS, "RECONCILE_REQUIRED"); }
     catch { throw new WorkerError("RECONCILE_REQUIRED"); }
+  }
+  async session(secret: string, input: SessionUpdate): Promise<void> {
+    const { grant } = this.#grant(secret);
+    const parsed = sessionUpdateSchema.safeParse(input);
+    if (!parsed.success) throw new WorkerError("INVALID_REQUEST");
+    const update = parsed.data;
+    if (grant.state !== "claimed" || !grant.run || !this.backend.session || grant.sessionBusy) throw new WorkerError("INVALID_STATE");
+    if (update.phase === "creating" && (grant.sessionPhase || grant.run.leaseUntil <= this.now())) throw new WorkerError("INVALID_STATE");
+    if (update.phase === "created" && grant.sessionPhase !== "creating") throw new WorkerError("INVALID_STATE");
+    if (update.phase === "closed" && (!grant.sessionPhase || grant.sessionPhase === "closed")) throw new WorkerError("INVALID_STATE");
+    grant.sessionBusy = true;
+    grant.sessionPhase = "uncertain";
+    try {
+      await bounded(this.backend.session(grant.session.accessToken, grant.run.id, update), REPORT_BUDGET_MS, "RECONCILE_REQUIRED");
+      this.#grant(secret);
+      grant.sessionPhase = update.phase === "created" ? "active" : update.phase;
+    } catch { throw new WorkerError("RECONCILE_REQUIRED"); }
+    finally { grant.sessionBusy = false; }
   }
 }

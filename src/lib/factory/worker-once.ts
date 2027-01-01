@@ -2,11 +2,13 @@ import { buildPlan, validateResult, type ReproductionPlan, type RunResult } from
 import { bounded, BROWSER_BUDGET_MS, CLEANUP_BUDGET_MS, localWorkerOrigin, REPORT_BUDGET_MS, teamIdSchema, WorkerError, type WorkerFailure, type WorkerRun } from "../domain/worker";
 import { AnchorError } from "../integrations/anchor";
 import { workerArtifactDirectory } from "./worker-artifact";
+import type { SessionLifecycle, SessionUpdate } from "../domain/session-recovery";
 
 export interface WorkerOperations {
   claim(): Promise<WorkerRun | null>;
   complete(result: RunResult): Promise<void>;
   fail(code: WorkerFailure): Promise<void>;
+  session?(update: SessionUpdate): Promise<void>;
 }
 
 export function requireWorkerExecution(args: string[], env: Record<string, string | undefined>): { runId?: string } {
@@ -16,7 +18,7 @@ export function requireWorkerExecution(args: string[], env: Record<string, strin
   return scoped ? { runId: args[2] } : {};
 }
 
-export async function executeWorkerOnce(client: WorkerOperations, validate: (plan: ReproductionPlan) => Promise<ReproductionPlan>, execute: (plan: ReproductionPlan, outputDir: string, signal: AbortSignal) => Promise<RunResult>, externalSignal?: AbortSignal): Promise<"empty" | "completed"> {
+export async function executeWorkerOnce(client: WorkerOperations, validate: (plan: ReproductionPlan) => Promise<ReproductionPlan>, execute: (plan: ReproductionPlan, outputDir: string, signal: AbortSignal, cleanup: () => Promise<void>, lifecycle?: SessionLifecycle) => Promise<RunResult>, externalSignal?: AbortSignal): Promise<"empty" | "completed"> {
   if (externalSignal?.aborted) throw new WorkerError("INVALID_STATE");
   let run: WorkerRun | null;
   try { run = await client.claim(); } catch { throw new WorkerError("RECONCILE_REQUIRED"); }
@@ -29,7 +31,12 @@ export async function executeWorkerOnce(client: WorkerOperations, validate: (pla
     if (run.leaseUntil - Date.now() < BROWSER_BUDGET_MS + CLEANUP_BUDGET_MS + REPORT_BUDGET_MS + 5000) throw new WorkerError("INVALID_STATE");
     const signal = AbortSignal.any([AbortSignal.timeout(BROWSER_BUDGET_MS), ...(externalSignal ? [externalSignal] : [])]);
     if (signal.aborted) throw new WorkerError("INVALID_STATE");
-    result = validateResult(plan, await bounded(execute(planned, workerArtifactDirectory(run.id), signal), BROWSER_BUDGET_MS + CLEANUP_BUDGET_MS, "RECONCILE_REQUIRED"));
+    const lifecycle: SessionLifecycle | undefined = client.session ? {
+      creating: () => bounded(client.session!({ phase: "creating" }), REPORT_BUDGET_MS, "RECONCILE_REQUIRED"),
+      created: id => bounded(client.session!({ phase: "created", sessionId: id }), REPORT_BUDGET_MS, "RECONCILE_REQUIRED"),
+      closed: () => bounded(client.session!({ phase: "closed" }), REPORT_BUDGET_MS, "RECONCILE_REQUIRED"),
+    } : undefined;
+    result = validateResult(plan, await bounded(execute(planned, workerArtifactDirectory(run.id), signal, async () => {}, lifecycle), BROWSER_BUDGET_MS + CLEANUP_BUDGET_MS, "RECONCILE_REQUIRED"));
   } catch (error) {
     const code = error instanceof AnchorError ? error.code : "execution_failed";
     try { await client.fail(code); } catch { throw new WorkerError("RECONCILE_REQUIRED"); }

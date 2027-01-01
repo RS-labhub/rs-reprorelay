@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { resultSchema } from "../domain/plan";
+import { sessionUpdateSchema } from "../domain/session-recovery";
 import { bounded, localWorkerOrigin, teamIdSchema, WorkerError, workerFailureSchema, workerIdSchema, workerSecretSchema } from "../domain/worker";
 import type { WorkerBroker, WorkerSession } from "./worker-broker";
 
@@ -90,6 +91,7 @@ export async function handleWorkerCli(request: Request, action: string, broker: 
         if (env.REPRORELAY_ENABLE_ANCHOR !== "true") throw new WorkerError("DISABLED");
         return response({ run: await broker.claim(secret) });
       }
+      case "session": await broker.session(secret, z.object({ update: sessionUpdateSchema }).strict().parse(body).update); break;
       case "complete": await broker.complete(secret, z.object({ result: resultSchema }).strict().parse(body).result); break;
       case "fail": await broker.fail(secret, z.object({ failureCode: workerFailureSchema }).strict().parse(body).failureCode); break;
       case "revoke": emptySchema.parse(body); broker.revoke(secret); break;

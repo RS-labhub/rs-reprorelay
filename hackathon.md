@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T14:01:23Z
+- **Last updated:** 2027-01-01T16:29:31Z
 
 ## Partner evidence
 
@@ -897,3 +897,22 @@ Added the no-spend workflow-readiness command, shared bounded page inspector and
 Fresh pinned-source patch checking and two public HTML GETs confirmed a compatible proposal and still-missing hooks; this task's live Bun/Chrome launch failed before navigation or sign-in, leaving live identity and executor readiness unverified.
 All 13 synthetic Chrome readiness checks, three policy regressions and the prior production build passed; commit preparation repeated focused lint and the three policy tests successfully, while the earlier full check retained one existing Entire timeout that passed in isolation.
 TODO 196 remains unchecked pending authorized hook installation, rendered-target and team/executor readiness, independent stored-plan approval and fresh paid authorization; no paid session, target installation, application mutation, backend sync, credential export or push is included.
+
+### 2027-01-01 - working tree: interrupted-run and orphan-session recovery
+
+Persisted session-creation intent before the provider call and known IDs before browser work, with guarded scheduled lease expiry and explicit team-scoped reconciliation batches capped at twenty (`convex/{recovery,runs,schema}.ts`, `convex/lib/run-recovery.ts`, worker/Anchor lifecycle hooks).
+Added exact-session cleanup with current admin/owner authorization, durable sixty-second reservations and three recovery attempts; uncertain allocations keep the team blocked, manual provider review has a distinct audit source, and no recovery operation recreates a session or replays browser actions (`src/lib/factory/session-recovery.ts`, `/api/workspace/recovery`, `docs/RUN-RECOVERY.md`).
+All 42 focused synthetic contracts passed; the final shared check passed lint, both TypeScript projects and all 1,299 tests across 83 files, the production build passed, all eleven local Chrome pipeline scenarios passed and all seven selected worker/reproduction Chrome and production HTTP checks passed.
+The interrupted-browser pipeline recorded expiry and one explicit mocked cleanup with zero Node fetches, only loopback application requests and no repeated execution; backend installation, real process-crash/provider cleanup and hosted recovery remain separate unchecked gates in TODO.md.
+Initial checks exposed restricted external-temp filesystem failures and an existing artifact uncertainty error, corrected with process-local workspace TEMP/TMP and preserved RECONCILE_REQUIRED handling; concurrent source/build contention and two new pipeline fixture return types were resolved before passing validation, and the HTTP test now stops at AuthKit's authentication redirect.
+No backend sync, real account/storage operation, paid browser session, live provider cleanup, commit, push, deployment or external report was performed by this slice; its test servers exited and the four test ports were closed.
+
+
+### 2027-01-01 - working tree: recovery edge-case and commit review
+
+Expanded recovery coverage from 42 to 62 targeted cases, covering cleanup-actor role/membership loss, rollback when recovery audits fail, exact reservation deadlines, missing lease metadata, preserved terminal observations, bounded stalled bodies/final acknowledgements, malformed lifecycle acknowledgements and late provider allocation disposal.
+Prepared an isolated recovery-only candidate from committed baseline 5b05913, excluding unrelated pending dispatch, spending, retention, video, artifact-delivery and workflow changes; the session-intent client validates the exact success acknowledgement before allowing provider creation.
+That candidate passed lint, both TypeScript projects and all 1,103 tests across 70 files, the unchanged production build command, all ten local Chrome pipeline scenarios and all seven selected Chrome/production HTTP checks.
+Existing installed dependencies were reused without installation or environment-file copying; the dependency-copy helper encountered Bun's Windows path-length limit and completed with the Node filesystem runtime, while Next's parent-lockfile warning did not prevent the candidate build.
+The prior shared-tree 1,299-test result remains separate evidence; local tests establish these bounded contracts, not every possible interleaving, live provider termination, real scheduler delivery or hosted recovery.
+The recovery commit is authorized by the operator; no push, deployment, backend sync, paid session, real account/storage mutation or live provider cleanup is included, and test ports 3100/3101/3102/3148 were closed after validation.

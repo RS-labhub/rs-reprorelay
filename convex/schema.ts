@@ -37,8 +37,14 @@ export default defineSchema({
     approvedBy: v.optional(v.string()), approvedAt: v.optional(v.number()),
     claimedBy: v.optional(v.string()), leaseUntil: v.optional(v.number()),
     completedAt: v.optional(v.number()), result: v.optional(runResult), failureCode: v.optional(failureCode),
+    browserSession: v.optional(v.object({
+      state: v.union(v.literal("creating"), v.literal("active"), v.literal("closed")),
+      creationAt: v.number(), sessionId: v.optional(v.string()), closedAt: v.optional(v.number()),
+      closureSource: v.optional(v.union(v.literal("worker"), v.literal("cleanup"), v.literal("operator_review"))),
+      cleanupAttempts: v.number(), cleanupUntil: v.optional(v.number()), cleanupBy: v.optional(v.string()), cleanupUncertain: v.optional(v.boolean()),
+    })),
     verification: v.optional(v.object({ sourceRunId: v.id("runs"), source: verificationSource })),
-  }).index("by_team_status", ["teamId", "status"]).index("by_report", ["reportId"]).index("by_team_source", ["teamId", "verification.sourceRunId"]).index("by_team_capture", ["teamId", "captureId"]),
+  }).index("by_team_status", ["teamId", "status"]).index("by_team_status_lease", ["teamId", "status", "leaseUntil"]).index("by_team_session", ["teamId", "browserSession.state"]).index("by_report", ["reportId"]).index("by_team_source", ["teamId", "verification.sourceRunId"]).index("by_team_capture", ["teamId", "captureId"]),
   events: defineTable({ teamId: v.id("teams"), actor: v.string(), kind: v.string(), entityId: v.string(), at: v.number() })
     .index("by_team", ["teamId"])
     .index("by_team_kind_at", ["teamId", "kind", "at"])

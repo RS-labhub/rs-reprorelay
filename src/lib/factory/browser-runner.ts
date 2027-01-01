@@ -7,6 +7,7 @@ import { buildPlan, planSchema, safePath, validateResult, type ReproductionPlan,
 import { bounded, BROWSER_BUDGET_MS } from "../domain/worker";
 import type { Browser } from "playwright";
 import { createWorkerCapture, type ArtifactCapture } from "./worker-artifact";
+import type { SessionLifecycle } from "../domain/session-recovery";
 
 /** Local mode is fixture-only; it cannot be selected through a Convex report or target. */
 export async function executeInContext(context: BrowserContext, input: ReproductionPlan, outputDir: string, mode: "cloud" | "local-fixture" = "cloud", fixtureCapture?: ArtifactCapture): Promise<RunResult> {
@@ -72,13 +73,13 @@ async function abortable<T>(start: () => Promise<T>, signal: AbortSignal, dispos
   });
 }
 
-export async function runWithAnchor(input: ReproductionPlan, outputDir: string, externalSignal?: AbortSignal): Promise<RunResult> {
+export async function runWithAnchor(input: ReproductionPlan, outputDir: string, externalSignal?: AbortSignal, onCleanup?: () => Promise<void>, lifecycle?: SessionLifecycle): Promise<RunResult> {
   if (process.env.REPRORELAY_ENABLE_ANCHOR !== "true") throw new Error("Anchor execution is disabled; explicit operator opt-in is required");
   const signal = AbortSignal.any([AbortSignal.timeout(BROWSER_BUDGET_MS), ...(externalSignal ? [externalSignal] : [])]);
   const plan = buildPlan(input);
   await abortable(() => checkPublicDns(plan.origin), signal);
   const anchor = new AnchorBrowser(process.env.ANCHORBROWSER_API_KEY ?? "");
-  const session = await abortable(() => anchor.createSession(plan.origin, signal), signal, (late) => anchor.endSession(late.id));
+  const session = await abortable(() => anchor.createSession(plan.origin, signal, { lifecycle }), signal, async late => { await anchor.endSession(late.id); await lifecycle?.closed(); });
   let browser: Browser | undefined;
   let context: BrowserContext | undefined;
   try {
@@ -88,10 +89,12 @@ export async function runWithAnchor(input: ReproductionPlan, outputDir: string, 
     const active = context;
     return await abortable(() => executeInContext(active, plan, outputDir), signal);
   } finally {
+    try { await onCleanup?.(); } finally {
     // Browser transport teardown gets one shared five-second budget; vendor cleanup has an independent deadline.
     await bounded(Promise.allSettled([context?.close(), browser?.close()]), 5000, "RECONCILE_REQUIRED").catch(() => {});
     // A cleanup failure overrides the result: don't label an open paid session as success.
-    try { await bounded(anchor.endSession(session.id), 15_000, "RECONCILE_REQUIRED"); }
+    try { await bounded(anchor.endSession(session.id), 15_000, "RECONCILE_REQUIRED"); await lifecycle?.closed(); }
     catch { throw new AnchorError("cleanup_failed"); }
+    }
   }
 }

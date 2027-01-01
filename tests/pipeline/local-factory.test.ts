@@ -6,7 +6,8 @@ import { resolve } from "node:path";
 import { convexTest } from "convex-test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { chromium, type Browser } from "playwright";
-import { api } from "../../convex/_generated/api";
+import { api, internal } from "../../convex/_generated/api";
+import { handleSessionRecovery } from "../../src/lib/factory/session-recovery";
 import type { Id } from "../../convex/_generated/dataModel";
 import schema from "../../convex/schema";
 import type { ReproductionPlan } from "../../src/lib/domain/plan";
@@ -429,5 +430,50 @@ describe("no-spend local browser plus mocked Convex pipeline", () => {
     const after = await h.owner.query(api.runs.inspect, { teamId: h.teamId, runId: h.runId });
     expect(after.events.map(event => event.kind)).toEqual(["run.requested", "run.approved", "run.claimed", "run.expired"]);
     expect(attempt.calls).toEqual({ claim: 1, validate: 1, execute: 1, complete: 1, fail: 0, contextsClosed: 1 });
+  });
+  it("reconciles an interrupted local browser and its synthetic orphan without replaying the plan", async () => {
+    const h = await setup();
+    await h.reviewer.mutation(api.runs.approve, { runId: h.runId });
+    let executions = 0;
+    const fail = vi.fn(async () => { throw new Error("SYNTHETIC_WORKER_INTERRUPTED_BEFORE_FAILURE_COMMIT"); });
+    const complete = vi.fn();
+    const claim = vi.fn(async () => {
+      const run = await h.worker.mutation(api.runs.claimNext, { teamId: h.teamId, runId: h.runId });
+      return run ? { id: run._id, plan: run.plan, leaseUntil: run.leaseUntil } : null;
+    });
+    await expect(executeWorkerOnce({ claim, complete, fail, session: async update => { await h.worker.mutation(api.recovery.session, { runId: h.runId, update }); } }, async plan => plan, async (_plan, _output, _signal, _cleanup, lifecycle) => {
+      executions++;
+      if (!browser || !lifecycle) throw new Error("MISSING_SYNTHETIC_LIFECYCLE");
+      await lifecycle.creating(); await lifecycle.created("synthetic-orphan-session");
+      const context = await browser.newContext({ serviceWorkers: "block", acceptDownloads: false });
+      context.on("request", request => browserRequests.push(request.url()));
+      try {
+        const page = await context.newPage();
+        await page.goto(`${localOrigin}/buggy`);
+        await page.locator('[data-testid="add-ticket"]').click();
+      } finally { await context.close(); }
+      throw new Error("SYNTHETIC_BROWSER_INTERRUPTION");
+    })).rejects.toThrow("RECONCILE_REQUIRED");
+    expect(claim).toHaveBeenCalledTimes(1); expect(fail).toHaveBeenCalledTimes(1); expect(complete).not.toHaveBeenCalled();
+    expect((await h.owner.query(api.runs.get, { runId: h.runId })).status).toBe("running");
+    const next = await h.owner.mutation(api.runs.request, { reportId: h.reportId, path: "/fixed", actions });
+    await h.reviewer.mutation(api.runs.approve, { runId: next });
+    await h.t.run(ctx => ctx.db.patch("runs", h.runId, { leaseUntil: Date.now() - 1 }));
+    const elapsed = (await h.owner.query(api.runs.get, { runId: h.runId })).leaseUntil!;
+    await h.t.mutation(internal.recovery.expireLease, { runId: h.runId, leaseUntil: elapsed });
+    expect(await h.worker.mutation(api.runs.claimNext, { teamId: h.teamId, runId: next })).toBeNull();
+    const end = vi.fn(async () => {});
+    const scope = { teamId: h.teamId, runId: h.runId };
+    const request = new Request("http://localhost:3000/api/workspace/recovery", { method: "POST", headers: { host: "localhost:3000", origin: "http://localhost:3000", "content-type": "application/json" }, body: JSON.stringify({ ...scope, cleanupReviewed: true }) });
+    const response = await handleSessionRecovery(request, async () => ({ subject: "user_pipelineOwner", sessionId: "synthetic", accessToken: "synthetic", expiresAt: Date.now() + 600_000 }), {
+      reserve: () => h.owner.mutation(api.recovery.reserveCleanup, scope), end,
+      finish: async (_session, _scope, attempt, closed) => { await h.owner.mutation(api.recovery.finishCleanup, { ...scope, attempt, closed }); },
+    }, { NODE_ENV: "production", REPRORELAY_ENABLE_WORKER_BROKER: "true", REPRORELAY_WORKER_ORIGIN: "http://localhost:3000", REPRORELAY_ENABLE_SESSION_CLEANUP: "true" });
+    expect(response.status).toBe(200);
+    expect(end).toHaveBeenCalledExactlyOnceWith("synthetic-orphan-session");
+    expect(await h.viewer.query(api.recovery.context, scope)).toMatchObject({ state: "closed", closureSource: "cleanup", status: "failed", cleanupAttempts: 1 });
+    expect(await h.viewer.query(api.runs.get, { runId: h.runId })).toMatchObject({ failureCode: "lease_expired", status: "failed" });
+    expect((await h.viewer.query(api.runs.get, { runId: next })).status).toBe("queued");
+    expect(executions).toBe(1); expect(claim).toHaveBeenCalledTimes(1);
   });
 });

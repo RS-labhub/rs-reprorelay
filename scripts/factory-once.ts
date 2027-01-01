@@ -23,7 +23,7 @@ async function main() {
       const planned = await workflow.start({ inputData: plan });
       if (planned.status !== "success") throw new WorkerError("INVALID_STATE");
       return planned.result;
-    }, (plan, outputDir, signal) => runWithAnchor(plan, outputDir, signal), controller.signal);
+    }, (plan, outputDir, signal, cleanup, lifecycle) => runWithAnchor(plan, outputDir, signal, cleanup, lifecycle), controller.signal);
     console.log(status === "empty" ? execution.runId ? "The selected run is unavailable or ineligible. No browser was started and no other run was selected." : "No approved, enabled run is available. No browser was started." : "Run completed. Assertion outcomes stored in Convex; screenshots remain private on this machine.");
   } finally {
     process.removeListener("SIGINT", interrupt);

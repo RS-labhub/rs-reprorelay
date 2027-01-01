@@ -14,6 +14,7 @@ function client(token: string): ConvexHttpClient {
 }
 
 const backend: WorkerBackend = {
+  async session(token, runId, update) { await client(token).mutation(api.recovery.session, { runId: runId as Id<"runs">, update }); },
   async teams(token) {
     const memberships = await client(token).query(api.teams.mine, {});
     return memberships.flatMap(({ team, role }) => team ? [{ id: team._id, name: team.name, role }] : []);
@@ -29,7 +30,7 @@ const backend: WorkerBackend = {
 interface BrokerOwner { pid: number; revision: number; configuration: string; broker: WorkerBroker }
 // A process-wide owner shared across Next route bundles, not independent module-local capability maps.
 const globalBroker = globalThis as typeof globalThis & { __reprorelayLocalWorker?: BrokerOwner };
-const revision = 3;
+const revision = 4;
 
 export function localWorkerBroker(): WorkerBroker {
   const configuration = JSON.stringify([process.env.REPRORELAY_WORKER_ORIGIN, process.env.NEXT_PUBLIC_CONVEX_URL, process.env.WORKOS_CLIENT_ID]);

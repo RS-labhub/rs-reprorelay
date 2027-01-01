@@ -4,7 +4,7 @@ import { planSchema } from "./plan";
 export const PAIRING_TTL_MS = 120_000;
 export const CAPABILITY_TTL_MS = 600_000;
 export const BROWSER_BUDGET_MS = 150_000;
-export const CLEANUP_BUDGET_MS = 25_000;
+export const CLEANUP_BUDGET_MS = 60_000;
 export const REPORT_BUDGET_MS = 15_000;
 export const MIN_WORKER_LIFETIME_MS = BROWSER_BUDGET_MS + CLEANUP_BUDGET_MS + REPORT_BUDGET_MS + 20_000;
 export const TOKEN_SAFETY_MS = 30_000;

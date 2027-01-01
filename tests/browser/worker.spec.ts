@@ -1,5 +1,18 @@
 import { expect, test } from "@playwright/test";
 
+test("orphan cleanup remains unavailable to anonymous production HTTP clients", async ({ request }) => {
+  for (const port of [3101, 3102]) {
+    const base = `http://127.0.0.1:${port}`;
+    const response = await request.post(`${base}/api/workspace/recovery`, { data: { teamId: "syntheticteam", runId: "syntheticrun", cleanupReviewed: true }, headers: { Origin: base }, maxRedirects: 0 });
+    // AuthKit's outer proxy may deny access before the default-disabled handler is reached.
+    expect([302, 303, 307, 401, 404, 503]).toContain(response.status());
+    if (response.status() === 404) {
+      expect(await response.json()).toEqual({ error: "DISABLED" });
+      expect(response.headers()["cache-control"]).toContain("no-store");
+    } else expect(await response.text()).not.toContain('"state":"closed"');
+  }
+});
+
 test("production HTTP server keeps the broker disabled unless explicitly enabled", async ({ request }) => {
   const response = await request.post("http://127.0.0.1:3101/api/worker/pair", { data: {}, headers: { Authorization: `Bearer ${"t".repeat(43)}` } });
   expect(response.status()).toBe(404);

@@ -9,6 +9,8 @@ import { inspectObservation, lifecycleEvents, needsAttention, type RunEventKind,
 import { validateVerification } from "./lib/verification";
 import { notifyRunIssue } from "./lib/notifications";
 import { liveCapturePlan, sameCapturePlan } from "./lib/captures";
+import { expireRun } from "./lib/run-recovery";
+import { internal } from "./_generated/api";
 
 const LEASE_MS = 5 * 60 * 1000;
 const CLAIM_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -37,6 +39,10 @@ async function teamClaimBlock(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">, 
   // An elapsed lease keeps the slot until a separate authorized reconciliation records a transition.
   const running = await ctx.db.query("runs").withIndex("by_team_status", q => q.eq("teamId", teamId).eq("status", "running")).first();
   if (running) return "team_busy";
+  for (const state of ["creating", "active"] as const) {
+    const unresolved = await ctx.db.query("runs").withIndex("by_team_session", q => q.eq("teamId", teamId).eq("browserSession.state", state)).first();
+    if (unresolved) return "team_busy";
+  }
   const recentClaims = await ctx.db.query("events").withIndex("by_team_kind_at", q => q.eq("teamId", teamId).eq("kind", "run.claimed").gt("at", now - CLAIM_WINDOW_MS)).order("desc").take(MAX_TEAM_CLAIMS);
   return recentClaims[MAX_TEAM_CLAIMS - 1] ? "claim_limit" : null;
 }
@@ -110,6 +116,7 @@ export const claimNext = mutation({
     for (const run of candidates) {
       if (await runClaimBlock(ctx, run, now)) continue;
       const leaseUntil = now + LEASE_MS;
+      await ctx.scheduler.runAt(leaseUntil, internal.recovery.expireLease, { runId: run._id, leaseUntil });
       await ctx.db.patch("runs", run._id, { status: "running", claimedBy: identity.subject, leaseUntil });
       await audit(ctx, teamId, identity.subject, "run.claimed", run._id);
       return { ...run, status: "running" as const, claimedBy: identity.subject, leaseUntil };
@@ -125,6 +132,7 @@ export const complete = mutation({
     if (!run) throw new ConvexError("NOT_FOUND");
     const { identity } = await requirePermission(ctx, run.teamId, "run:execute");
     if (run.status !== "running" || run.claimedBy !== identity.subject || !run.leaseUntil || run.leaseUntil <= Date.now()) throw new ConvexError("INVALID_LEASE");
+    if (run.browserSession && run.browserSession.state !== "closed") throw new ConvexError("SESSION_UNRESOLVED");
     await enabledTarget(ctx, run.targetId, run.teamId);
     await validateVerification(ctx, run);
     const result = validateResult(run.plan, args.result);
@@ -167,11 +175,7 @@ export const expire = mutation({
     const run = await ctx.db.get("runs", runId);
     if (!run) throw new ConvexError("NOT_FOUND");
     const { identity } = await requirePermission(ctx, run.teamId, "run:approve");
-    if (run.status !== "running" || !run.leaseUntil || run.leaseUntil > Date.now()) throw new ConvexError("LEASE_NOT_EXPIRED");
-    const completedAt = Date.now();
-    await ctx.db.patch("runs", runId, { status: "failed", failureCode: "lease_expired", completedAt });
-    await audit(ctx, run.teamId, identity.subject, "run.expired", runId);
-    await notifyRunIssue(ctx, { ...run, status: "failed", failureCode: "lease_expired", completedAt });
+    await expireRun(ctx, run, identity.subject);
   },
 });
 
@@ -181,7 +185,9 @@ export const get = query({
     const run = await ctx.db.get("runs", runId);
     if (!run) throw new ConvexError("NOT_FOUND");
     await requirePermission(ctx, run.teamId, "read");
-    return run;
+    const { browserSession, ...visible } = run;
+    void browserSession;
+    return visible;
   },
 });
 

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { z } from "zod";
 import type { RunResult } from "../domain/plan";
+import { sessionUpdateSchema, type SessionUpdate } from "../domain/session-recovery";
 import { CAPABILITY_TTL_MS, localWorkerOrigin, MIN_WORKER_LIFETIME_MS, PAIRING_TTL_MS, REPORT_BUDGET_MS, teamIdSchema, WorkerError, workerErrorCodes, workerIdSchema, workerRunSchema, workerSecretSchema, type WorkerFailure, type WorkerRun } from "../domain/worker";
 
 const pairSchema = z.object({ requestId: workerIdSchema, comparison: z.string().regex(/^[A-F0-9]{4}-[A-F0-9]{4}$/), expiresAt: z.number().finite(), runId: teamIdSchema.optional() }).strict();
@@ -103,6 +104,10 @@ export class LocalWorkerClient {
   }
   async complete(result: RunResult): Promise<void> { await this.#post("complete", this.#credential(), { result }); }
   async fail(failureCode: WorkerFailure): Promise<void> { await this.#post("fail", this.#credential(), { failureCode }); }
+  async session(update: SessionUpdate): Promise<void> {
+    const { value } = await this.#post("session", this.#credential(), { update: sessionUpdateSchema.parse(update) });
+    if (!z.object({ ok: z.literal(true) }).strict().safeParse(value).success) throw new WorkerError("RECONCILE_REQUIRED");
+  }
   async revoke(): Promise<void> {
     const capability = this.#capability;
     this.#capability = undefined;
