@@ -15,7 +15,7 @@ export function AccountWidget({ section, authorize, appearance }: { section: key
   const [queryClient] = useState(createAccountWidgetClient);
   useEffect(() => () => { queryClient.clear(); }, [queryClient]);
   const Widget = sections[section];
-  return <>{section === "Profile" && <ProfilePictureEditor />}<QueryClientProvider client={queryClient}><WorkOsWidgets queryClient={queryClient} theme={{ appearance, accentColor: "gray", grayColor: "gray", fontFamily: "var(--font-body)" }}>
+  return <>{section === "Profile" && <ProfilePictureEditor />}<QueryClientProvider client={queryClient}><WorkOsWidgets queryClient={queryClient} theme={{ appearance, accentColor: "gray", grayColor: "gray", fontFamily: "var(--font-body)" }} elements={{ primaryButton: { highContrast: true } }}>
     <Widget authToken={authorize} />
   </WorkOsWidgets></QueryClientProvider></>;
 }

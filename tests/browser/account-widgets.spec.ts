@@ -14,7 +14,7 @@ const session = (id: string, isCurrent: boolean) => ({
   state: { tag: "active", expiresAt: "2099-01-01T00:00:00.000Z" }, currentLocation: null,
 });
 
-async function mockWidgets(page: Page, options: { deny?: boolean; rejectEdit?: boolean; rejectAvatar?: boolean } = {}) {
+async function mockWidgets(page: Page, options: { deny?: boolean; rejectEdit?: boolean; rejectAvatar?: boolean; holdVerification?: Promise<void>; mfaEnabled?: boolean } = {}) {
   let user = { ...initialUser };
   let sessions = [session("synthetic_session_001", true), session("synthetic_session_other", false)];
   const writes: { operation: string; input: Record<string, unknown> }[] = [];
@@ -51,12 +51,19 @@ async function mockWidgets(page: Page, options: { deny?: boolean; rejectEdit?: b
     if (options.deny) return route.fulfill({ json: { errors: [{ message: "synthetic-private-provider-detail", extensions: { code: "FORBIDDEN" } }] } });
     let data: unknown;
     if (operation === "Me") data = { me: user };
-    else if (operation === "AuthenticationSettings") data = { authenticationSettings: { mfaEnabled: true, mfaRequired: false, passkeyAuthEnabled: false, passwordAuthEnabled: true, passwordPolicy: { minimumLength: 12, minimumStrength: 0, rejectsBreachedPasswords: true, requiresLowercase: false, requiresUppercase: false, requiresNumber: false, requiresSymbol: false } } };
+    else if (operation === "AuthenticationSettings") data = { authenticationSettings: { mfaEnabled: options.mfaEnabled ?? true, mfaRequired: false, passkeyAuthEnabled: false, passwordAuthEnabled: true, passwordPolicy: { minimumLength: 12, minimumStrength: 0, rejectsBreachedPasswords: true, requiresLowercase: false, requiresUppercase: false, requiresNumber: false, requiresSymbol: false } } };
     else if (operation === "Sessions") data = { sessions };
     else if (operation === "UpdateProfile") {
       if (options.rejectEdit) return route.fulfill({ json: { errors: [{ message: "synthetic-private-provider-detail" }] } });
       user = { ...user, ...input };
       data = { updateProfile: { __typename: "ProfileUpdated", user } };
+    } else if (operation === "SendVerificationCode") {
+      await options.holdVerification;
+      data = { sendVerificationCode: { __typename: "VerificationCodeSent", authenticationChallengeId: "synthetic_challenge", expiresAt: "2099-01-01T00:00:00.000Z" } };
+    } else if (operation === "VerifyCurrentEmail") {
+      data = { verifyCurrentEmail: { __typename: "CurrentEmailVerified", elevatedAccessToken: "synthetic_elevated_token", expiresAt: "2099-01-01T00:00:00.000Z" } };
+    } else if (operation === "SendEmailChange") {
+      data = { sendEmailChange: { __typename: "EmailChangeSent", expiresAt: "2099-01-01T00:00:00.000Z" } };
     } else if (operation === "RevokeSession") {
       const revoked = sessions.find(item => item.id === input.sessionId);
       sessions = sessions.filter(item => item.id !== input.sessionId);
@@ -135,6 +142,51 @@ test("security exposes password and MFA controls without passkeys or deletion", 
   await expect(security).not.toContainText(/passkey|delete account/i);
   expect(mock.writes).toEqual([]);
   expect(mock.unexpected).toEqual([]);
+});
+
+for (const theme of ["light", "dark"] as const) for (const width of [320, 1280]) test(`email verification actions look enabled and preserve pending and empty states at ${width}px in ${theme}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.emulateMedia({ colorScheme: theme });
+  let release!: () => void;
+  const holdVerification = new Promise<void>(resolve => { release = resolve; });
+  const mock = await mockWidgets(page, { holdVerification });
+  await page.goto(`${base}?scenario=account-widgets`);
+  await page.getByRole("region", { name: "Profile", exact: true }).getByLabel("Email address", { exact: true }).getByRole("button", { name: "Edit", exact: true }).click();
+  const send = page.getByRole("button", { name: "Send verification code", exact: true });
+  const expectEnabledAppearance = async () => {
+    await expect(send).toBeEnabled();
+    const channels = await send.evaluate(element => getComputedStyle(element).backgroundColor.match(/\d+/g)!.slice(0, 3).map(Number));
+    expect(channels.every(value => theme === "light" ? value < 60 : value > 225)).toBe(true);
+  };
+  await expectEnabledAppearance();
+  await send.focus();
+  await expect(send).toBeFocused();
+  await page.screenshot({ path: `artifacts/phase1-review/verification-enabled-${theme}-${width}.png`, fullPage: true });
+  try {
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog").locator('button[type="submit"]')).toBeDisabled();
+    expect(mock.writes.map(write => write.operation)).toEqual(["SendVerificationCode"]);
+  } finally { release(); }
+  const dialog = page.getByRole("dialog");
+  for (let index = 0; index < 6; index++) await dialog.locator(`input[name="otp-${index}"]`).fill(String(index + 1));
+  await expect(page.getByRole("dialog", { name: "Change email address", exact: true })).toBeVisible();
+  await expect(send).toBeDisabled();
+  await dialog.getByLabel("New email address", { exact: true }).fill("changed@example.test");
+  await expectEnabledAppearance();
+  await send.click();
+  await expect(dialog.getByText("changed@example.test", { exact: true })).toBeVisible();
+  expect(mock.writes.map(write => write.operation)).toEqual(["SendVerificationCode", "VerifyCurrentEmail", "SendEmailChange"]);
+  expect(mock.unexpected).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+});
+
+test("disabled provider MFA and passkeys expose only password management", async ({ page }) => {
+  const mock = await mockWidgets(page, { mfaEnabled: false });
+  await page.goto(`${base}?scenario=account-widgets`);
+  const security = page.getByRole("region", { name: "Security", exact: true });
+  await expect(security.getByRole("button", { name: "Change", exact: true })).toBeVisible();
+  await expect(security).not.toContainText(/authenticator|passkey/i);
+  expect(mock.writes).toEqual([]);
 });
 
 test("provider denial displays sanitized errors in the actual widgets", async ({ page }) => {
