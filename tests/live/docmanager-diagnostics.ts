@@ -90,9 +90,10 @@ export function watchDiagnosticPageErrors(page: Page, diagnostics: SessionDiagno
 }
 
 /** Shared with local synthetic browser regressions; this module creates no browser or paid session. */
-export async function checkDocManagerPage(page: Page, origin: string, diagnostics: SessionDiagnostics): Promise<void> {
+export async function checkDocManagerPage(page: Page, origin: string, diagnostics: SessionDiagnostics, inspectHomepage?: () => Promise<void>): Promise<void> {
   await diagnostics.check("homepage_http", async () => (await page.goto(origin, { waitUntil: "domcontentloaded" }))?.status() === 200);
-  await diagnostics.check("homepage_main", async () => { await page.getByRole("main").waitFor({ state: "visible", timeout: 20_000 }); return true; });
+  if (inspectHomepage) await inspectHomepage();
+  else await diagnostics.check("homepage_main", async () => { await page.getByRole("main").waitFor({ state: "visible", timeout: 20_000 }); return true; });
   await diagnostics.check("homepage_origin", async () => new URL(page.url()).origin === origin);
   const links = page.getByRole("main").getByRole("link", { name: "Sign In", exact: true });
   await diagnostics.check("signin_links", async () => await links.count() === 2);

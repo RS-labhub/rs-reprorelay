@@ -1,5 +1,6 @@
 import { performance } from "node:perf_hooks";
 import { setTimeout as delay } from "node:timers/promises";
+import type { ObservationWindow } from "./diagnostic-reload";
 
 export type ObservationFailure = {
   stage: "checks" | "observation" | "cleanup";
@@ -7,7 +8,7 @@ export type ObservationFailure = {
 };
 
 type ObservationOptions = {
-  check: () => Promise<void>;
+  check: (window: ObservationWindow) => Promise<void>;
   heartbeat: () => Promise<void>;
   close: () => Promise<void>;
   minimumMs?: number;
@@ -31,7 +32,7 @@ export async function observePaidSession(options: ObservationOptions) {
     catch { /* A diagnostic sink cannot skip observation or cleanup. */ }
   };
   try {
-    try { options.signal?.throwIfAborted(); await options.check(); result.checksPassed = true; }
+    try { options.signal?.throwIfAborted(); await options.check({ now, deadlineAt: startedAt + minimumMs, signal: options.signal }); result.checksPassed = true; }
     catch { report({ stage: "checks", reason: options.signal?.aborted ? "cancelled" : "check_failed" }); }
     try {
       while (now() - startedAt < minimumMs) {

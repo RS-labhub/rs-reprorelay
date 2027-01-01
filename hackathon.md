@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T14:01:23Z
+- **Last updated:** 2027-01-01T14:09:24Z
 
 ## Partner evidence
 
@@ -861,3 +861,12 @@ Updated TODO.md with the completed reporter-step subtask, keeping actual video s
 The initial browser fixture invocation stalled in the sandbox and was stopped; the same scoped loopback/Chrome checks passed with process access, an initial build waited on a concurrent build lock, and follow-up lint caught and corrected JSX apostrophe escaping before the final passing check/build.
 No real-account/application mutation, backend sync, target installation, worker, paid session, deployment, commit, push or external report occurred for this slice.
 For the separately requested local commit, an isolated baseline-plus-history commit candidate also passed lint, both TypeScript projects, all 936 unit/Convex tests across 60 files, its production build and all 32 history Chrome checks, excluding unrelated pending source changes.
+
+### 2027-01-01 - working tree: explicitly bounded diagnostic reload
+
+Added a separate homepage reload approval flag to the direct DocManager diagnostic, with reload disabled by default, one attempt before any click and a fixed 15-second allowance inside the original observation window (`tests/live/{diagnostic-reload.ts,docmanager-paid.mts,docmanager-diagnostics.ts,paid-session-lifecycle.ts}`).
+The initial named failure and exclusive sanitized evidence are preserved before reload; recovery remains a failed diagnostic, cannot resume later actions or create a session, and exact-target read-only requests disable redirects and transport retries for documents and subresources.
+All 16 selected synthetic Chrome regressions passed, covering recovery, persistent failure, HTTP errors, redirects, script-driven extra reloads and writes, cancellation and existing immediate diagnostics; the production build, explicit CLI harness typecheck and both zero-provider-call previews also passed (`tests/{unit,browser}/diagnostic-reload.*`, `docs/DOCMANAGER-ACCEPTANCE.md`).
+Final `bun run check` passed lint, both TypeScript projects and all 1,052 tests across 67 files after a concurrent results-directory removal interrupted ESLint enumeration; initial sandboxed reload tests exposed a denied loopback fetch, and the scoped local-network test run passed without changing policy guards.
+Both historical paid allowances and their markers remain consumed and unchanged; no paid or public-target request, account/application mutation, stored run, worker, backend sync, deployment, commit, push or external report was performed for this slice.
+The isolated commit candidate passed lint, both TypeScript projects and all 956 unit/Convex tests across 62 files, its production build, explicit CLI typecheck, both zero-provider-call previews and all 16 selected synthetic Chrome checks; `docs/DIAGNOSTIC-RELOAD.md` records the committed policy.

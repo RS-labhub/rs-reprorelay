@@ -6,12 +6,14 @@ import { checkPublicDns, requestAllowed } from "../../src/lib/integrations/netwo
 import { observePaidSession } from "./paid-session-lifecycle";
 import { downloadAnchorRecording } from "./anchor-recording-download";
 import { SessionDiagnostics, checkDocManagerPage, watchDiagnosticPageErrors } from "./docmanager-diagnostics";
+import { createHomepageDiagnostic, RELOAD_BUDGET_MS } from "./diagnostic-reload";
 
 const origin = "https://docmanager.rohansrma.me";
 const directory = "artifacts/paid-docmanager-60s";
 const args = process.argv.slice(2);
 const execute = args.includes("--execute-additional-attempt");
 const recording = args.includes("--record");
+const reloadApproved = args.includes("--allow-homepage-reload-once");
 const minimumMs = 65_000;
 let stage = "configuration";
 let browser: Browser | undefined;
@@ -20,6 +22,14 @@ let page: Page | undefined;
 const controller = new AbortController();
 const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(150_000)]);
 const cancel = () => controller.abort();
+const homepage = createHomepageDiagnostic({
+  origin, reloadApproved,
+  onInitialFailure: async failure => {
+    await diagnostics.check("homepage_main", async () => false).catch(() => {});
+    const evidence = { ...failure, pageErrors: summary.pageErrors, hydrationErrors: summary.hydrationErrors };
+    await writeFile(`${directory}/homepage-initial-failure.json`, JSON.stringify(evidence) + "\n", { flag: "wx" });
+  },
+});
 const summary = {
   scope: "paid public DocManager browser acceptance, not a stored ReproRelay workflow run",
   origin,
@@ -49,6 +59,7 @@ const summary = {
   recordingDownload: "not checked",
   recordingBytes: 0,
   automaticRetry: false,
+  homepageReload: homepage.receipt,
 };
 const diagnostics = new SessionDiagnostics(event => {
   Object.assign(summary, diagnostics.snapshot());
@@ -67,9 +78,9 @@ const providerHttp: typeof fetch = async (input, init) => {
 };
 
 async function run() {
-  if (args.some(arg => !["--execute-additional-attempt", "--record"].includes(arg)) || new Set(args).size !== args.length) throw new Error("INVALID_ARGUMENTS");
+  if (args.some(arg => !["--execute-additional-attempt", "--record", "--allow-homepage-reload-once"].includes(arg)) || new Set(args).size !== args.length) throw new Error("INVALID_ARGUMENTS");
   if (!execute) {
-    console.log(JSON.stringify({ scope: summary.scope, mode: "preflight only, no requests", configured: Boolean(process.env.ANCHORBROWSER_API_KEY), minimumMs, recordingRequested: recording, requiresNewPaidApproval: true, providerCalls: 0 }));
+    console.log(JSON.stringify({ scope: summary.scope, mode: "preflight only, no requests", configured: Boolean(process.env.ANCHORBROWSER_API_KEY), minimumMs, recordingRequested: recording, homepageReload: homepage.receipt, reloadBudgetMs: RELOAD_BUDGET_MS, requiresNewPaidApproval: true, providerCalls: 0 }));
     return;
   }
   if (!recording) throw new Error("EXPLICIT_RECORDING_REQUIRED_FOR_THIS_TEST");
@@ -79,7 +90,7 @@ async function run() {
   await mkdir(directory, { recursive: true });
   stage = "reserve separately approved second attempt";
   const marker = await open(`${directory}/additional-attempt.json`, "wx");
-  await marker.writeFile(JSON.stringify({ reservedAt: new Date().toISOString(), minimumMs, recordingRequested: recording, maximumCreates: 1, automaticRetry: false }) + "\n");
+  await marker.writeFile(JSON.stringify({ reservedAt: new Date().toISOString(), minimumMs, recordingRequested: recording, homepageReload: homepage.receipt, maximumCreates: 1, automaticRetry: false }) + "\n");
   await marker.sync(); await marker.close();
   const anchor = new AnchorBrowser(process.env.ANCHORBROWSER_API_KEY, providerHttp);
   process.once("SIGINT", cancel); process.once("SIGTERM", cancel);
@@ -90,7 +101,7 @@ async function run() {
   const outcome = await observePaidSession({
     minimumMs,
     signal,
-    check: async () => {
+    check: async window => {
       stage = "connect isolated cloud browser";
       await diagnostics.check("browser_setup", async () => {
         browser = await chromium.connectOverCDP(session.cdpUrl, { timeout: 15_000 });
@@ -115,7 +126,12 @@ async function run() {
         return true;
       });
       if (!page) throw new Error("BROWSER_UNAVAILABLE");
-      await checkDocManagerPage(page, origin, diagnostics);
+      const activePage = page;
+      await checkDocManagerPage(activePage, origin, diagnostics, async () => {
+        const passed = await homepage.inspect(activePage, window);
+        if (homepage.receipt.initialFailure) throw new Error("DIAGNOSTIC_CHECK_FAILED");
+        await diagnostics.check("homepage_main", async () => passed);
+      });
       stage = "public navigation completed";
     },
     heartbeat: async () => {
