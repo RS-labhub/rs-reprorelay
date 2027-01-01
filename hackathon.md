@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T14:09:24Z
+- **Last updated:** 2027-01-01T14:01:23Z
 
 ## Partner evidence
 
@@ -825,51 +825,14 @@ All 107 original focused capture contracts, all 30 synthetic Microsoft Edge reco
 Repository-wide check and build stopped on concurrent unfinished diagnostic, capture-history and worker TypeScript changes; those edits were preserved, and this evidence does not complete live recorder acceptance.
 Updated TODO 201 with the remaining approval and execution scope; no sign-in, application write, backend sync, target installation/publication, worker, paid browser, commit or push occurred.
 
-### 2027-01-01 - working tree: connected stored-run failure regression acceptance
+### 2027-01-01 - working tree: DocManager rendered-target readiness
 
-Confirmed the existing worker failure mutation records a terminal outcome, audit and participant notifications atomically, then connected a genuine local Playwright timeout to exact-run details, Needs attention history and three distinct participant inboxes (`tests/pipeline/local-factory.test.ts`).
-Added four Chrome regressions following the notification link into the actual connected Runs component, including denied or foreign details and cached-data removal after access loss, with no implicit read changes or replay (`tests/browser/stored-run-failure.spec.ts`, `tests/fixtures/notifications.tsx`).
-An isolated committed-baseline candidate containing these three test changes passed lint, both TypeScript projects and all 922 unit/Convex tests across 60 files with two workers and a 15-second test deadline, the production build, all 43 selected Chrome checks and all nine local pipeline scenarios with a 60-second cleanup hook deadline.
-The first shared-workspace check encountered incomplete concurrent changes; initial isolated runs hit existing test and cleanup deadlines before the bounded reruns passed, and a sandboxed loopback failure was rejected by the regression's explicit browser-timeout assertion.
-Updated TODO.md, `docs/STORED-RUN-FAILURES.md` and the notification/DocManager acceptance docs, keeping the real stored-run item unchecked until genuine independently approved execution and authorized delivery are observed.
-No production API change, real account write, paid/provider request, backend sync, target installation, worker session, commit, push or external report occurred for this slice; the unrelated DocManager diagnostics remain separate evidence.
-
-### 2027-01-01 - working tree: paid-workflow prerequisite review
-
-Prepared the inert two-attribute DocManager hook patch and candidate plan for source-only review, preserving them under docs/patches without applying or deploying target code (docs/DOCMANAGER-HOOK-REVIEW.md).
-Added the no-spend workflow-readiness command, shared bounded page inspector and denial tests; provider requests and application writes remain blocked while current memberships, target registration and broker availability can be inspected without pairing or claiming.
-Fresh pinned-source patch checking and two public HTML GETs confirmed a compatible proposal and still-missing hooks; this task's live Bun/Chrome launch failed before navigation or sign-in, leaving live identity and executor readiness unverified.
-All 13 synthetic Chrome readiness checks, three policy regressions and the prior production build passed; commit preparation repeated focused lint and the three policy tests successfully, while the earlier full check retained one existing Entire timeout that passed in isolation.
-TODO 196 remains unchecked pending authorized hook installation, rendered-target and team/executor readiness, independent stored-plan approval and fresh paid authorization; no paid session, target installation, application mutation, backend sync, credential export or push is included.
-
-### 2027-01-01 - working tree: immediate sanitized diagnostic failures
-
-Public-browser diagnostics now emit a fixed failed-check name and stage immediately, distinguish HTTP responses from client rendering, count JavaScript errors without raw payloads and retain the original failure through continued observation or interruption (`tests/live/{docmanager-diagnostics.ts,docmanager-paid.mts,paid-session-lifecycle.ts}`).
-The first JavaScript error emits immediately while repeated events remain aggregate counts; page errors prevent an overall pass, and reporting failures cannot skip the requested observation or cleanup.
-Local Chrome exercised an actual content timeout after HTTP 200, uncaught JavaScript errors, closed-page interruption, non-200 transport and successful navigation; all five targeted regressions passed, with only the recording-window clock simulated (`tests/browser/docmanager-diagnostics.spec.ts`).
-This task's full check passed lint, both TypeScript projects and 1,049 tests across 67 files; 54 focused tests, the separate `.mts` harness type check, zero-provider-call recording preflight and final production build also passed after concurrent fixture type errors and shared build locks were resolved.
-Marked the immediate-reporting TODO item complete and documented local scope; no paid session, live target request, stored run, notification, backend sync, deployment, external report or commit was performed.
-The isolated reporting-only commit candidate additionally passed lint, both TypeScript projects and 931 tests across 61 files, its production build, all five targeted Chrome regressions and the separate `.mts` harness type check.
-
-### 2027-01-01 - working tree: private reporter-step session history
-
-Added report-linked session history with explicit audited step loading, independent sharing of the exact reviewed plan, fixed seven-day retention, early deletion and resulting-run links (`convex/{captures,schema,runs}.ts`, `convex/lib/captures.ts`, `src/components/workspace/{capture-history,connected-capture-history,report-detail,connected-reports}.tsx`).
-Shared attachments can produce only an explicitly confirmed immutable run request that still needs normal independent approval; attachment expiry/deletion preserves existing run plans, and both actions disclose that consequence.
-Final `bun run check` passed lint, both TypeScript projects and 1,052 tests across 67 files, including 29 capture backend contracts; `bun run build` passed, and all 32 history, 30 recorder and 16 report Chrome checks passed across focused synthetic runs.
-Sixteen light/dark review/sharing captures at 1440/1024/390/320px passed overflow/page-error checks and inline Impeccable review after checkbox spacing and following-section separation fixes; the incumbent design system and existing unrelated advisories were preserved.
-Updated TODO.md with the completed reporter-step subtask, keeping actual video storage/playback and real installation/acceptance unchecked; the existing paid diagnostic MP4 remains unrelated evidence (`docs/SESSION-CAPTURE.md`).
-The initial browser fixture invocation stalled in the sandbox and was stopped; the same scoped loopback/Chrome checks passed with process access, an initial build waited on a concurrent build lock, and follow-up lint caught and corrected JSX apostrophe escaping before the final passing check/build.
-No real-account/application mutation, backend sync, target installation, worker, paid session, deployment, commit, push or external report occurred for this slice.
-For the separately requested local commit, an isolated baseline-plus-history commit candidate also passed lint, both TypeScript projects, all 936 unit/Convex tests across 60 files, its production build and all 32 history Chrome checks, excluding unrelated pending source changes.
-
-### 2027-01-01 - working tree: explicitly bounded diagnostic reload
-
-Added a separate homepage reload approval flag to the direct DocManager diagnostic, with reload disabled by default, one attempt before any click and a fixed 15-second allowance inside the original observation window (`tests/live/{diagnostic-reload.ts,docmanager-paid.mts,docmanager-diagnostics.ts,paid-session-lifecycle.ts}`).
-The initial named failure and exclusive sanitized evidence are preserved before reload; recovery remains a failed diagnostic, cannot resume later actions or create a session, and exact-target read-only requests disable redirects and transport retries for documents and subresources.
-All 16 selected synthetic Chrome regressions passed, covering recovery, persistent failure, HTTP errors, redirects, script-driven extra reloads and writes, cancellation and existing immediate diagnostics; the production build, explicit CLI harness typecheck and both zero-provider-call previews also passed (`tests/{unit,browser}/diagnostic-reload.*`, `docs/DOCMANAGER-ACCEPTANCE.md`).
-Final `bun run check` passed lint, both TypeScript projects and all 1,052 tests across 67 files after a concurrent results-directory removal interrupted ESLint enumeration; initial sandboxed reload tests exposed a denied loopback fetch, and the scoped local-network test run passed without changing policy guards.
-Both historical paid allowances and their markers remain consumed and unchanged; no paid or public-target request, account/application mutation, stored run, worker, backend sync, deployment, commit, push or external report was performed for this slice.
-The isolated commit candidate passed lint, both TypeScript projects and all 956 unit/Convex tests across 62 files, its production build, explicit CLI typecheck, both zero-provider-call previews and all 16 selected synthetic Chrome checks; `docs/DIAGNOSTIC-RELOAD.md` records the committed policy.
+Added a bounded local Chrome readiness command with an offline default, exact-origin read-only public checks and sanitized stages/counts (`tests/live/docmanager-readiness{.mts,-checks.ts}`, `tests/browser/docmanager-readiness.spec.ts`, `package.json`).
+The accepted public pass rendered the homepage and login heading after HTTP 200, but both required replay hooks remain absent; an earlier local homepage observation counted one intermittent React 418 error, leaving the cloud rendering failure undiagnosed (`docs/DOCMANAGER-ACCEPTANCE.md`).
+Fresh public source matches the proposal's pinned revision, and the inert two-attribute hook patch passed applicability checking without being applied or deployed.
+All 13 synthetic Chrome readiness checks and the zero-request offline command passed; final check passed lint, both TypeScript projects and all 1,050 unit/Convex tests across 67 files, and the production build passed after earlier concurrent lint/type changes and an active build were resolved.
+The shared readiness log now preserves both its outer inspection label and the helper's stage; the verified local readiness subtask is checked in TODO.md while stored paid acceptance remains open.
+The parent paid-workflow TODO remains open; no account sign-in, application mutation, target installation, backend sync, worker, paid/provider request, commit or push occurred in this slice.
 
 ### 2027-01-01 - working tree: guarded real notification acceptance
 
@@ -881,11 +844,56 @@ TODO line 180 remains unchecked because live delivery, recipient deduplication, 
 The operator subsequently selected DocManager preparation only; an inert one-assertion `/login` negative-control plan, report draft, digest receipt and bounded execution review are ready in `docs/NOTIFICATION-DOCMANAGER-RUN-REVIEW.md` and ignored local artifacts, with the missing hook, private authorization bindings, installed exact-run handoff and fresh approvals left as explicit blockers.
 No issue outcome, notification state, membership, worker, paid session, backend installation, target deployment, commit, external report or push was created or changed by this task.
 
-### 2027-01-01 - working tree: DocManager rendered-target readiness
+### 2027-01-01 - working tree: immediate sanitized diagnostic failures
 
-Added a bounded local Chrome readiness command with an offline default, exact-origin read-only public checks and sanitized stages/counts (`tests/live/docmanager-readiness{.mts,-checks.ts}`, `tests/browser/docmanager-readiness.spec.ts`, `package.json`).
-The accepted public pass rendered the homepage and login heading after HTTP 200, but both required replay hooks remain absent; an earlier local homepage observation counted one intermittent React 418 error, leaving the cloud rendering failure undiagnosed (`docs/DOCMANAGER-ACCEPTANCE.md`).
-Fresh public source matches the proposal's pinned revision, and the inert two-attribute hook patch passed applicability checking without being applied or deployed.
-All 13 synthetic Chrome readiness checks and the zero-request offline command passed; final check passed lint, both TypeScript projects and all 1,050 unit/Convex tests across 67 files, and the production build passed after earlier concurrent lint/type changes and an active build were resolved.
-The shared readiness log now preserves both its outer inspection label and the helper's stage; the verified local readiness subtask is checked in TODO.md while stored paid acceptance remains open.
-The parent paid-workflow TODO remains open; no account sign-in, application mutation, target installation, backend sync, worker, paid/provider request, commit or push occurred in this slice.
+Public-browser diagnostics now emit a fixed failed-check name and stage immediately, distinguish HTTP responses from client rendering, count JavaScript errors without raw payloads and retain the original failure through continued observation or interruption (`tests/live/{docmanager-diagnostics.ts,docmanager-paid.mts,paid-session-lifecycle.ts}`).
+The first JavaScript error emits immediately while repeated events remain aggregate counts; page errors prevent an overall pass, and reporting failures cannot skip the requested observation or cleanup.
+Local Chrome exercised an actual content timeout after HTTP 200, uncaught JavaScript errors, closed-page interruption, non-200 transport and successful navigation; all five targeted regressions passed, with only the recording-window clock simulated (`tests/browser/docmanager-diagnostics.spec.ts`).
+This task's full check passed lint, both TypeScript projects and 1,049 tests across 67 files; 54 focused tests, the separate `.mts` harness type check, zero-provider-call recording preflight and final production build also passed after concurrent fixture type errors and shared build locks were resolved.
+Marked the immediate-reporting TODO item complete and documented local scope; no paid session, live target request, stored run, notification, backend sync, deployment, external report or commit was performed.
+The isolated reporting-only commit candidate additionally passed lint, both TypeScript projects and 931 tests across 61 files, its production build, all five targeted Chrome regressions and the separate `.mts` harness type check.
+
+
+### 2027-01-01 - working tree: explicitly bounded diagnostic reload
+
+Added a separate homepage reload approval flag to the direct DocManager diagnostic, with reload disabled by default, one attempt before any click and a fixed 15-second allowance inside the original observation window (`tests/live/{diagnostic-reload.ts,docmanager-paid.mts,docmanager-diagnostics.ts,paid-session-lifecycle.ts}`).
+The initial named failure and exclusive sanitized evidence are preserved before reload; recovery remains a failed diagnostic, cannot resume later actions or create a session, and exact-target read-only requests disable redirects and transport retries for documents and subresources.
+All 16 selected synthetic Chrome regressions passed, covering recovery, persistent failure, HTTP errors, redirects, script-driven extra reloads and writes, cancellation and existing immediate diagnostics; the production build, explicit CLI harness typecheck and both zero-provider-call previews also passed (`tests/{unit,browser}/diagnostic-reload.*`, `docs/DOCMANAGER-ACCEPTANCE.md`).
+Final `bun run check` passed lint, both TypeScript projects and all 1,052 tests across 67 files after a concurrent results-directory removal interrupted ESLint enumeration; initial sandboxed reload tests exposed a denied loopback fetch, and the scoped local-network test run passed without changing policy guards.
+Both historical paid allowances and their markers remain consumed and unchanged; no paid or public-target request, account/application mutation, stored run, worker, backend sync, deployment, commit, push or external report was performed for this slice.
+
+### 2027-01-01 - working tree: connected stored-run failure regression acceptance
+
+Confirmed the existing worker failure mutation records a terminal outcome, audit and participant notifications atomically, then connected a genuine local Playwright timeout to exact-run details, Needs attention history and three distinct participant inboxes (`tests/pipeline/local-factory.test.ts`).
+Added four Chrome regressions following the notification link into the actual connected Runs component, including denied or foreign details and cached-data removal after access loss, with no implicit read changes or replay (`tests/browser/stored-run-failure.spec.ts`, `tests/fixtures/notifications.tsx`).
+An isolated committed-baseline candidate containing these three test changes passed lint, both TypeScript projects and all 922 unit/Convex tests across 60 files with two workers and a 15-second test deadline, the production build, all 43 selected Chrome checks and all nine local pipeline scenarios with a 60-second cleanup hook deadline.
+The first shared-workspace check encountered incomplete concurrent changes; initial isolated runs hit existing test and cleanup deadlines before the bounded reruns passed, and a sandboxed loopback failure was rejected by the regression's explicit browser-timeout assertion.
+Updated TODO.md, `docs/STORED-RUN-FAILURES.md` and the notification/DocManager acceptance docs, keeping the real stored-run item unchecked until genuine independently approved execution and authorized delivery are observed.
+No production API change, real account write, paid/provider request, backend sync, target installation, worker session, commit, push or external report occurred for this slice; the unrelated DocManager diagnostics remain separate evidence.
+### 2027-01-01 - working tree: private reporter-step session history
+
+Added report-linked session history with explicit audited step loading, independent sharing of the exact reviewed plan, fixed seven-day retention, early deletion and resulting-run links (`convex/{captures,schema,runs}.ts`, `convex/lib/captures.ts`, `src/components/workspace/{capture-history,connected-capture-history,report-detail,connected-reports}.tsx`).
+Shared attachments can produce only an explicitly confirmed immutable run request that still needs normal independent approval; attachment expiry/deletion preserves existing run plans, and both actions disclose that consequence.
+Final `bun run check` passed lint, both TypeScript projects and 1,052 tests across 67 files, including 29 capture backend contracts; `bun run build` passed, and all 32 history, 30 recorder and 16 report Chrome checks passed across focused synthetic runs.
+Sixteen light/dark review/sharing captures at 1440/1024/390/320px passed overflow/page-error checks and inline Impeccable review after checkbox spacing and following-section separation fixes; the incumbent design system and existing unrelated advisories were preserved.
+Updated TODO.md with the completed reporter-step subtask, keeping actual video storage/playback and real installation/acceptance unchecked; the existing paid diagnostic MP4 remains unrelated evidence (`docs/SESSION-CAPTURE.md`).
+The initial browser fixture invocation stalled in the sandbox and was stopped; the same scoped loopback/Chrome checks passed with process access, an initial build waited on a concurrent build lock, and follow-up lint caught and corrected JSX apostrophe escaping before the final passing check/build.
+No real-account/application mutation, backend sync, target installation, worker, paid session, deployment, commit, push or external report occurred for this slice.
+For the separately requested local commit, an isolated baseline-plus-history commit candidate also passed lint, both TypeScript projects, all 936 unit/Convex tests across 60 files, its production build and all 32 history Chrome checks, excluding unrelated pending source changes.
+
+
+### 2027-01-01 - working tree: exact approved-replay execution handoff
+
+Added an optional exact-run CLI scope that stays fixed through pairing, redemption, grant and the atomic Convex claim, with no fallback to another queued request and mismatched-response denial before execution (`scripts/factory-once.ts`, `src/lib/factory/worker-{broker,client,http,once}.ts`, `convex/runs.ts`).
+Queued Run details now explains execution blockers, shows waiting or unavailable states, and offers an explicit membership-authorized local gate read that leaves worker presence unconfirmed; pairing shows the exact run ID, and stored lifecycle/results remain separate from recording, saving and approval (`src/components/workspace/{run-execution,worker-pairing}.tsx`, `src/app/api/workspace/execution/route.ts`).
+Final `bun run check --maxWorkers=2` passed lint, both TypeScript projects and all 1,052 tests across 67 files; the production build, all 107 selected synthetic Chrome checks and four production HTTP regressions passed, including four broker-to-Convex mismatch/failure/uncertainty integration cases.
+Eight light/dark 1440/1024/390/320px captures passed keyboard, overflow and page-error checks and inline Impeccable review; the first browser run exposed pending-button focus loss, corrected before the full passing rerun, while initial shared-workspace lint/build contention and an unrelated subprocess timeout are recorded in `docs/REPLAY-EXECUTION.md`.
+Updated TODO.md with the completed local subtask and left backend installation and genuine exact-run execution unchecked; no backend sync, real account mutation, target installation, execution CLI, paid session, vendor recording, deployment, commit or external report occurred.
+
+### 2027-01-01 - working tree: paid-workflow prerequisite review
+
+Prepared the inert two-attribute DocManager hook patch and candidate plan for source-only review, preserving them under docs/patches without applying or deploying target code (docs/DOCMANAGER-HOOK-REVIEW.md).
+Added the no-spend workflow-readiness command, shared bounded page inspector and denial tests; provider requests and application writes remain blocked while current memberships, target registration and broker availability can be inspected without pairing or claiming.
+Fresh pinned-source patch checking and two public HTML GETs confirmed a compatible proposal and still-missing hooks; this task's live Bun/Chrome launch failed before navigation or sign-in, leaving live identity and executor readiness unverified.
+All 13 synthetic Chrome readiness checks, three policy regressions and the prior production build passed; commit preparation repeated focused lint and the three policy tests successfully, while the earlier full check retained one existing Entire timeout that passed in isolation.
+TODO 196 remains unchecked pending authorized hook installation, rendered-target and team/executor readiness, independent stored-plan approval and fresh paid authorization; no paid session, target installation, application mutation, backend sync, credential export or push is included.
