@@ -24,6 +24,19 @@ describe("Anchor lifecycle without paid calls", () => {
     const anchor = new AnchorBrowser("test-only-key", vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
     await expect(anchor.endSession("fixture")).resolves.toBeUndefined();
   });
+  it("enables provider recording only for the explicitly opted-in session", async () => {
+    const http = vi.fn().mockImplementation(async () => created());
+    const anchor = new AnchorBrowser("test-only-key", http);
+    await anchor.createSession(plan.origin, undefined, { recording: true });
+    await anchor.createSession(plan.origin);
+    const recorded = JSON.parse(http.mock.calls[0][1].body);
+    const ordinary = JSON.parse(http.mock.calls[1][1].body);
+    expect(recorded.session.recording.active).toBe(true);
+    expect(ordinary.session.recording.active).toBe(false);
+    expect(recorded.session.timeout).toEqual({ max_duration: 3, idle_timeout: 1 });
+    expect(recorded.session.domain_allowlist).toEqual(["checkout.reprorelay.dev"]);
+    expect(http).toHaveBeenCalledTimes(2);
+  });
   it("refuses spending without operator opt-in", async () => {
     vi.stubEnv("REPRORELAY_ENABLE_ANCHOR", "false");
     await expect(runWithAnchor(plan, "artifacts/test")).rejects.toThrow("disabled");
