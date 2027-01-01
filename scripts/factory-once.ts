@@ -3,7 +3,7 @@ import { executeWorkerOnce, requireWorkerExecution } from "../src/lib/factory/wo
 import { WorkerError } from "../src/lib/domain/worker";
 
 async function main() {
-  requireWorkerExecution(process.argv.slice(2), process.env);
+  const execution = requireWorkerExecution(process.argv.slice(2), process.env);
   const [{ mastra }, { runWithAnchor }] = await Promise.all([import("../src/mastra"), import("../src/lib/factory/browser-runner")]);
   const client = new LocalWorkerClient(process.env.REPRORELAY_WORKER_ORIGIN);
   const controller = new AbortController();
@@ -11,11 +11,12 @@ async function main() {
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", interrupt);
   try {
-    const paired = await client.pair(({ comparison, approvalUrl }) => {
+    const paired = await client.pair(({ comparison, approvalUrl, runId }) => {
       console.log(`Compare this non-secret pairing phrase in your signed-in local browser: ${comparison}`);
       console.log(`Open Worker pairing in your signed-in local workspace: ${approvalUrl}`);
       console.log("Compare the phrase and explicitly select a developer/admin/owner team. Approval lets this opted-in CLI continue toward one independently approved run.");
-    }, controller.signal);
+      if (runId) console.log(`Exact requested run ID: ${runId}. No other queued run can be selected by this handoff.`);
+    }, controller.signal, execution.runId);
     console.log(`Approved team ID (REPRORELAY_TEAM_ID): ${paired.teamId}`);
     const status = await executeWorkerOnce(client, async (plan) => {
       const workflow = await mastra.getWorkflow("reproductionWorkflow").createRun();
@@ -23,7 +24,7 @@ async function main() {
       if (planned.status !== "success") throw new WorkerError("INVALID_STATE");
       return planned.result;
     }, (plan, outputDir, signal) => runWithAnchor(plan, outputDir, signal), controller.signal);
-    console.log(status === "empty" ? "No approved, enabled run is available. No browser was started." : "Run completed. Assertion outcomes stored in Convex; screenshots remain private on this machine.");
+    console.log(status === "empty" ? execution.runId ? "The selected run is unavailable or ineligible. No browser was started and no other run was selected." : "No approved, enabled run is available. No browser was started." : "Run completed. Assertion outcomes stored in Convex; screenshots remain private on this machine.");
   } finally {
     process.removeListener("SIGINT", interrupt);
     process.removeListener("SIGTERM", interrupt);
