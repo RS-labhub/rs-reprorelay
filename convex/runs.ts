@@ -15,6 +15,45 @@ const CLAIM_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_TEAM_CLAIMS = 5;
 const APPROVAL_FRESHNESS_MS = 30 * 60 * 1000;
 type ClaimedRun = Doc<"runs"> & { status: "running"; claimedBy: string; leaseUntil: number };
+type ExecutionBlock = "role" | "approval_required" | "not_queued" | "invalid_context" | "target_disabled" | "approval_stale" | "approver_unavailable" | "team_busy" | "claim_limit";
+type ExecutionReadiness = { teamId: Id<"teams">; runId: Id<"runs">; status: Doc<"runs">["status"]; checkedAt: number; block: ExecutionBlock | null; canExecute: boolean };
+
+async function runClaimBlock(ctx: QueryCtx | MutationCtx, run: Doc<"runs">, now: number): Promise<ExecutionBlock | null> {
+  if (run.status === "awaiting_approval") return "approval_required";
+  if (run.status !== "queued") return "not_queued";
+  const [report, target] = await Promise.all([ctx.db.get("reports", run.reportId), ctx.db.get("targets", run.targetId)]);
+  if (!report || !target || report.teamId !== run.teamId || target.teamId !== run.teamId || report.targetId !== target._id || run.plan.origin !== target.origin) return "invalid_context";
+  try { buildPlan(run.plan); await validateVerification(ctx, run); } catch { return "invalid_context"; }
+  if (!target.enabled) return "target_disabled";
+  if (!run.approvedBy?.trim() || run.approvedBy === run.requestedBy) return "approver_unavailable";
+  const approvedAt = run.approvedAt;
+  if (typeof approvedAt !== "number" || !Number.isSafeInteger(approvedAt) || approvedAt < 0 || approvedAt > now || now - approvedAt > APPROVAL_FRESHNESS_MS) return "approval_stale";
+  const approver = await ctx.db.query("memberships").withIndex("by_team_subject", q => q.eq("teamId", run.teamId).eq("subject", run.approvedBy!)).unique();
+  if (!approver || approver.retainedForDeletion || !can(approver.role, "run:approve")) return "approver_unavailable";
+  return null;
+}
+
+async function teamClaimBlock(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">, now: number): Promise<"team_busy" | "claim_limit" | null> {
+  // An elapsed lease keeps the slot until a separate authorized reconciliation records a transition.
+  const running = await ctx.db.query("runs").withIndex("by_team_status", q => q.eq("teamId", teamId).eq("status", "running")).first();
+  if (running) return "team_busy";
+  const recentClaims = await ctx.db.query("events").withIndex("by_team_kind_at", q => q.eq("teamId", teamId).eq("kind", "run.claimed").gt("at", now - CLAIM_WINDOW_MS)).order("desc").take(MAX_TEAM_CLAIMS);
+  return recentClaims[MAX_TEAM_CLAIMS - 1] ? "claim_limit" : null;
+}
+
+export const execution = query({
+  args: { teamId: v.id("teams"), runId: v.id("runs"), checkedAt: v.number() },
+  handler: async (ctx, { teamId, runId, checkedAt }): Promise<ExecutionReadiness> => {
+    const { membership } = await requirePermission(ctx, teamId, "read");
+    const run = await ctx.db.get("runs", runId);
+    if (!run || run.teamId !== teamId) throw new ConvexError("NOT_FOUND");
+    if (!Number.isSafeInteger(checkedAt) || checkedAt < 0 || checkedAt > 8_640_000_000_000_000) throw new ConvexError("INVALID_REQUEST");
+    // Client time makes this a refreshable advisory snapshot, never claim authority or worker presence.
+    // claimNext independently rechecks every boundary with the mutation's authoritative clock.
+    const block = !can(membership.role, "run:execute") ? "role" : await runClaimBlock(ctx, run, checkedAt) ?? await teamClaimBlock(ctx, teamId, checkedAt);
+    return { teamId, runId, status: run.status, checkedAt, block, canExecute: block === null };
+  },
+});
 
 async function enabledTarget(ctx: MutationCtx, targetId: Id<"targets">, teamId: Id<"teams">) {
   const target = await ctx.db.get("targets", targetId);
@@ -59,26 +98,17 @@ export const approve = mutation({
 });
 
 export const claimNext = mutation({
-  args: { teamId: v.id("teams") },
-  handler: async (ctx, { teamId }): Promise<ClaimedRun | null> => {
+  args: { teamId: v.id("teams"), runId: v.optional(v.id("runs")) },
+  handler: async (ctx, { teamId, runId }): Promise<ClaimedRun | null> => {
     const { identity } = await requirePermission(ctx, teamId, "run:execute");
     const now = Date.now();
-    // Running state, not an elapsed lease, owns the slot until explicit reconciliation.
-    const running = await ctx.db.query("runs").withIndex("by_team_status", (q) => q.eq("teamId", teamId).eq("status", "running")).first();
-    if (running) return null;
-    const recentClaims = await ctx.db.query("events").withIndex("by_team_kind_at", (q) => q.eq("teamId", teamId).eq("kind", "run.claimed").gt("at", now - CLAIM_WINDOW_MS)).order("desc").take(MAX_TEAM_CLAIMS);
-    // Threshold detection only, not an exact total; no claim refund on failure or expiry.
-    if (recentClaims[MAX_TEAM_CLAIMS - 1]) return null;
-    const candidates = await ctx.db.query("runs").withIndex("by_team_status", (q) => q.eq("teamId", teamId).eq("status", "queued")).take(20);
+    const selected = runId ? await ctx.db.get("runs", runId) : null;
+    if (runId && (!selected || selected.teamId !== teamId)) throw new ConvexError("NOT_FOUND");
+    if (await teamClaimBlock(ctx, teamId, now)) return null;
+    // Exact selection never falls back to a different run, even outside the generic queue window.
+    const candidates = selected ? [selected] : await ctx.db.query("runs").withIndex("by_team_status", q => q.eq("teamId", teamId).eq("status", "queued")).take(20);
     for (const run of candidates) {
-      const approvedAt = run.approvedAt;
-      if (!run.approvedBy || run.approvedBy === run.requestedBy || typeof approvedAt !== "number" || !Number.isSafeInteger(approvedAt) || approvedAt < 0 || approvedAt > now || now - approvedAt > APPROVAL_FRESHNESS_MS) continue;
-      const target = await ctx.db.get("targets", run.targetId);
-      if (!target || target.teamId !== teamId || !target.enabled) continue;
-      try { await validateVerification(ctx, run); } catch { continue; }
-      // Re-check that the approver still has approval authority.
-      const approver = await ctx.db.query("memberships").withIndex("by_team_subject", (q) => q.eq("teamId", teamId).eq("subject", run.approvedBy!)).unique();
-      if (!approver || approver.retainedForDeletion || !["owner", "admin"].includes(approver.role)) continue;
+      if (await runClaimBlock(ctx, run, now)) continue;
       const leaseUntil = now + LEASE_MS;
       await ctx.db.patch("runs", run._id, { status: "running", claimedBy: identity.subject, leaseUntil });
       await audit(ctx, teamId, identity.subject, "run.claimed", run._id);
