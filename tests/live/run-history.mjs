@@ -8,7 +8,7 @@ import { api } from "../../convex/_generated/api.js";
 let browser;
 let activePage;
 let stage = "validate local test configuration";
-const summary = { signInSubmissions: 0, signedInAccounts: 0, distinctIdentities: false, authorizedReads: 0, nonownerReads: 0, nonmemberDenials: 0, anonymousDenial: false, inspectedIssues: 0, uiChecks: 0, writes: 0 };
+const summary = { signInSubmissions: 0, signedInAccounts: 0, distinctIdentities: false, workspaceHttpStatus: null, availableMemberships: [], authorizedReads: 0, nonownerReads: 0, nonmemberDenials: 0, anonymousDenial: false, inspectedIssues: 0, uiChecks: 0, writes: 0 };
 const requireCheck = condition => { if (!condition) throw new Error("Acceptance check did not pass"); };
 const clientFor = token => new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL, {
   logger: false, auth: token,
@@ -42,9 +42,9 @@ try {
     await context.route("**/*", route => {
       const request = route.request();
       const url = new URL(request.url());
-      const signIn = url.origin === origin && url.pathname === "/auth/start" && url.searchParams.get("mode") === "sign-in" && url.searchParams.get("method") === "email";
-      const query = url.origin === backend.origin && url.pathname === "/api/query";
-      if (["GET", "HEAD"].includes(request.method()) || request.method() === "POST" && (signIn || query)) return route.continue();
+      const applicationWrite = url.origin === origin && url.pathname.startsWith("/api/");
+      const backendWrite = url.origin === backend.origin && url.pathname !== "/api/query";
+      if (["GET", "HEAD"].includes(request.method()) || !applicationWrite && !backendWrite) return route.continue();
       summary.writes++;
       return route.abort();
     });
@@ -52,6 +52,7 @@ try {
     activePage = page;
     page.setDefaultTimeout(20_000);
     let matchedBackend = false;
+    let token;
     page.on("websocket", socket => { if (new URL(socket.url()).hostname === backend.hostname) matchedBackend = true; });
     // Prevent incidental profile confirmations or any other Convex mutation while browsing.
     await page.routeWebSocket(url => url.hostname === backend.hostname, socket => {
@@ -62,6 +63,7 @@ try {
         try { frame = JSON.parse(String(message)); }
         catch { socket.close(); return; }
         if (frame.type === "Mutation" || frame.type === "Action") { summary.writes++; socket.close(); return; }
+        if (frame.type === "Authenticate" && frame.tokenType === "User" && typeof frame.value === "string") token = frame.value;
         server.send(message);
       });
       server.onMessage(message => socket.send(message));
@@ -77,21 +79,27 @@ try {
     await page.waitForURL(url => url.origin === origin && (url.pathname === "/app" || url.pathname === "/sign-in" && (url.searchParams.has("error") || url.searchParams.has("step"))), { timeout: 30_000 });
     requireCheck(new URL(page.url()).pathname === "/app");
     stage = `confirm authenticated membership response for test account ${account}`;
-    const response = await context.request.get(`${origin}/api/workspace`);
+    const response = await context.request.get(`${origin}/api/workspace`, { timeout: 20_000, maxRetries: 0 });
+    summary.workspaceHttpStatus = response.status();
     requireCheck(response.ok());
     const payload = await response.json();
     requireCheck(Array.isArray(payload.teams));
     const teams = payload.teams.filter(membership => membership?.team && ["owner", "admin", "developer", "viewer"].includes(membership.role));
+    summary.availableMemberships.push(teams.length);
+    stage = `require existing memberships for test account ${account}`;
     requireCheck(teams.length > 0);
+    stage = `confirm connected workspace for test account ${account}`;
     await page.getByRole("button", { name: "Create team", exact: true }).waitFor();
+    stage = `confirm matching browser backend for test account ${account}`;
     requireCheck(matchedBackend);
-    // AuthKit's ordinary short-lived access cookie is used only by this in-process query client.
-    const token = (await context.cookies(origin)).find(cookie => cookie.name === "workos-access-token")?.value;
+    stage = `confirm ordinary browser authentication for test account ${account}`;
+    // Reuse only the browser's ordinary user authentication, never an admin token or identity override.
     requireCheck(token);
     // Decoding only compares identities; the real server and Convex validate authentication.
     const subject = decodeJwt(token).sub;
     requireCheck(typeof subject === "string" && subject.length > 0);
     const client = clientFor(token);
+    stage = `confirm token-scoped current memberships for test account ${account}`;
     const currentTeams = await client.query(api.teams.mine, {});
     requireCheck(currentTeams.filter(membership => membership?.team).length === teams.length);
     requireCheck(teams.every(membership => currentTeams.some(current => current.team?._id === membership.team._id && current.role === membership.role)));

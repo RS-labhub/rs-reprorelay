@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T05:50:07Z
+- **Last updated:** 2027-01-01T06:03:51Z
 
 ## Partner evidence
 
@@ -567,3 +567,21 @@ Final `bun run check` passed lint, both TypeScript projects and all 721 tests ac
 Both themes passed 1440/1024/390/320px overflow, keyboard and contrast checks, fresh desktop/mobile captures received inline visual review, and the scoped Runs preview alignment instrument returned no findings; existing broad stylesheet advisories remain outside this refinement.
 Added `bun run test:live:history` for bounded user-scoped queries through the normal test-account sign-in, isolated in-memory sessions and a browser write guard; the app rejected the first account sign-in, so real authorized/nonowner reads and nonmember denials remain unverified and unchecked in `TODO.md`.
 Stopped live authentication attempts after the diagnostic rejection; no real run outcome, membership, worker, backend installation, paid execution, deployment or commit changed.
+
+### 2027-01-01 - working tree: real history authorization acceptance
+
+Verified the installed Needs attention history filter through two distinct real WorkOS identities, using existing Convex memberships and normal sign-in in isolated Chrome contexts (`tests/live/run-history.mjs`, `docs/run-inspection.md`, `TODO.md`).
+The final `bun run test:live:history` passed three authorized reads, including a nonowner read, one foreign-team denial, anonymous denial and two signed-in filter UI checks with zero attempted application writes.
+Repaired the harness's dependency on an optional AuthKit token cookie by reusing the browser's ordinary user authentication only in memory, retained backend-matching and membership checks, and allowed AuthKit session reads while blocking application HTTP writes and browser Convex mutations/actions.
+All returned issue windows were empty, so this verifies installed-filter access and denials without establishing a real mismatch, execution failure or exact-run inspection; no outcomes or memberships were fabricated or changed.
+Final `bun run check` passed lint, both TypeScript projects and all 739 tests across 50 files, and `bun run build` passed; the successful check used workspace temporary directories with the artifact fixture's required subdirectory after an initial setup failure.
+No backend sync, worker, paid browser session, deployment or commit was performed for this acceptance.
+
+### 2027-01-01 - working tree: real owner rename and reload acceptance
+
+The automated owner acceptance passed normal test-account sign-in, one isolated development team creation, one inline pencil rename and a real page reload, confirming the persisted name, unchanged team ID and owner role with zero page or Convex console errors (`tests/live/team-rename.mjs`, `TODO.md`, `docs/RENAME-INSTALLATION-REVIEW.md`).
+The first follow-up invocation stopped before sign-in submission; the harness now opens `/sign-in` directly, bounds navigation and browser launch, and reports sanitized stages and operation counts without credentials, screenshots, session exports or real record IDs.
+The successful invocation submitted authentication once and did not retry either team mutation; the no-approval guard was separately verified to exit with code 2 before opening Chrome.
+Final `bun run check` passed lint, both TypeScript projects and all 739 tests across 50 files, and `bun run build` passed; the real browser result is separate from those local contracts.
+Marked the optional owner rename/reload item complete and updated the architecture and development notes; the isolated test team remains retained, and real nonowner rename denial is still a separate acceptance check.
+No access change, automatic cleanup, backend sync, worker, paid execution, deployment or commit was performed for this task.

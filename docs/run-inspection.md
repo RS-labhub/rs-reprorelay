@@ -87,7 +87,18 @@ It checks up to five existing memberships per account, the installed `needs_atte
 A nonowner is an authorized reader; the acceptance requires an existing nonowner membership rather than treating owner-only settings as a history-read restriction.
 It creates no records, changes no roles, starts no workers and blocks outgoing browser Convex mutations/actions, including incidental profile confirmation.
 Credentials and ordinary bearer tokens stay in memory; the command saves no screenshots, traces, sessions or record contents and emits only sanitized counts and pass/failure stages.
+The harness reuses the ordinary user token already sent by the signed-in browser to Convex instead of depending on AuthKit's optional eager-auth cookie, compares the two authenticated subjects and rechecks memberships through token-scoped `teams.mine` queries.
+HTTP application writes and browser Convex mutations/actions are blocked; AuthKit's session-read server actions remain available for normal browser authentication.
+The command uses `bun run` with the existing Node browser runtime because the installed Bun 1.1.12 Windows runtime cannot launch Playwright's Chrome transport.
 If the existing accounts do not provide a nonowner membership or a foreign-team boundary, or normal sign-in cannot finish, the live item remains pending without creating test memberships or retrying authentication.
+
+### Verified live history access on 2027-01-01
+
+After the operator corrected the stored test credentials, `bun run test:live:history` passed against the existing local app and its matching development backend.
+Two distinct signed-in identities had two and one existing memberships, respectively; three authorized `needs_attention` reads passed, including one nonowner read, alongside one real foreign-team `FORBIDDEN` denial and anonymous `UNAUTHENTICATED` denial.
+Both identities opened the signed-in Needs attention filter successfully, and the final acceptance recorded zero attempted application writes.
+The returned windows contained no issues, so this establishes installed-filter access, empty-window handling and denial behavior, not an observed mismatch, execution failure, exact-run inspection or a team-wide absence of issues.
+No run outcome or membership was created or changed, and no backend sync, worker or paid browser session was started.
 
 ## Understand the bounded windows
 
