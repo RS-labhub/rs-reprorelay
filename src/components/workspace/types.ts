@@ -6,8 +6,9 @@ import type { RecordNavigation } from "./record-navigation";
 
 export type Membership = FunctionReturnType<typeof api.teams.mine>[number];
 export type VisibleMembership = Membership & { team: NonNullable<Membership["team"]> };
-export type WorkspaceSection = "overview" | "access" | "targets" | "reports" | "queue" | "worker" | "runs";
-export type TeamSection = Exclude<WorkspaceSection, "overview" | "worker">;
+export type WorkspaceSection = WorkspaceLocation["section"];
+export type TeamSection = Exclude<WorkspaceSection, "overview" | "factory" | "worker">;
+export type FactoryDestination = "targets" | "reports" | "queue" | "worker" | "runs";
 export type SettingsSection = Extract<TeamSection, "access" | "targets">;
 export type TeamMembers = FunctionReturnType<typeof api.teams.members>;
 export type TeamTargets = FunctionReturnType<typeof api.targets.list>;
@@ -42,6 +43,7 @@ export type WorkspaceScreenProps = {
   renameTeam?: (args: FunctionArgs<typeof api.teams.rename>) => Promise<unknown>;
   renderSettings?: (membership: VisibleMembership, section: TeamSection, onNavigationLockChange: (locked: boolean) => void) => ReactNode;
   renderOverview?: (membership: VisibleMembership, navigation: RecordNavigation, openTargets: () => void) => ReactNode;
+  renderFactory?: (membership: VisibleMembership, navigation: RecordNavigation, openSection: (section: FactoryDestination) => void) => ReactNode;
   renderNotifications?: (membership: VisibleMembership, onNavigationLockChange: (locked: boolean) => void) => ReactNode;
   renderSearch?: (membership: VisibleMembership, query: string, onDone: () => void) => ReactNode;
   initialWorkerRequestId?: string;

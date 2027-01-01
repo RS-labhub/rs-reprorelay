@@ -19,8 +19,9 @@ import { RecordNavigationContext, type RecordNavigation } from "./record-navigat
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { TeamSection, VisibleMembership, WorkspaceScreenProps, WorkspaceSection } from "./types";
 
-const sectionTitles = { access: "Access settings", targets: "Approved targets", reports: "Reports", queue: "Approval queue", runs: "Runs", worker: "Worker pairing" };
+const sectionTitles = { factory: "Factory", access: "Access settings", targets: "Approved targets", reports: "Reports", queue: "Approval queue", runs: "Runs", worker: "Worker pairing" };
 const descriptions = {
+  factory: "Follow a bug from report to reviewed evidence and verification.",
   reports: "Report a bug and plan the steps to reproduce it.",
   queue: "Review run requests and see what’s ready to start.",
   runs: "Track runs, inspect evidence and compare results.",
@@ -60,7 +61,7 @@ function rememberLocation(id: string, section: WorkspaceSection, record?: { repo
   if (url.href !== window.location.href) window.history.replaceState(null, "", url);
 }
 
-export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam, renderSettings, renderOverview, renderNotifications, renderSearch, renderWorker, initialLocation, initialWorkerRequestId, accountName = "Your account" }: WorkspaceScreenProps) {
+export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam, renderSettings, renderOverview, renderFactory, renderNotifications, renderSearch, renderWorker, initialLocation, initialWorkerRequestId, accountName = "Your account" }: WorkspaceScreenProps) {
   const [topbarTools, setTopbarTools] = useState<HTMLDivElement | null>(null);
   const [initial] = useState(() => initialLocation ?? readLocation());
   const [selectedId, setSelectedId] = useState(initial.team);
@@ -70,7 +71,7 @@ export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam,
   const creationLock = useRef(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
-  const [section, setSection] = useState<WorkspaceSection>(initialWorkerRequestId !== undefined ? "worker" : initial.section === "worker" ? (renderWorker ? "worker" : "overview") : initial.team && renderSettings ? initial.section : "overview");
+  const [section, setSection] = useState<WorkspaceSection>(initialWorkerRequestId !== undefined ? "worker" : initial.section === "worker" ? (renderWorker ? "worker" : "overview") : initial.section === "factory" ? (initial.team && renderFactory ? "factory" : "overview") : initial.team && renderSettings ? initial.section : "overview");
   const [settingsLocked, setSettingsLocked] = useState(false);
   const settingsLock = useRef(false);
   const setSettingsNavigationLock = useCallback((locked: boolean) => { settingsLock.current = locked; setSettingsLocked(locked); }, []);
@@ -150,7 +151,8 @@ export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam,
   const searchPages: SearchPage[] = [
     { section: "workspaces", label: "All workspaces" },
     ...(selected ? [{ section: "overview" as const, label: "Overview" }] : []),
-    ...(selected && renderSettings ? Object.entries(sectionTitles).filter(([key]) => key !== "worker").map(([key, label]) => ({ section: key as TeamSection, label })) : []),
+    ...(selected && renderFactory ? [{ section: "factory" as const, label: "Factory" }] : []),
+    ...(selected && renderSettings ? Object.entries(sectionTitles).filter(([key]) => key !== "worker" && key !== "factory").map(([key, label]) => ({ section: key as TeamSection, label })) : []),
     ...(state.kind === "ready" && renderWorker ? [{ section: "worker" as const, label: "Worker pairing" }] : []),
   ];
   const searchProps = { pages: searchPages, disabled: state.kind !== "ready" || creationLocked || settingsLocked, onPage: (next: SearchPage["section"]) => next === "workspaces" ? showWorkspaces() : openSection(next) };
@@ -158,7 +160,7 @@ export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam,
   return (
     <div className="workspace-shell">
       <a className="skip-link" href="#workspace-main">Skip to workspace</a>
-      <WorkspaceNavigation memberships={memberships} selectedId={selected?.team._id ?? ""} onSelect={chooseTeam} accountName={accountName} onShowWorkspaces={showWorkspaces} navigationLocked={creationLocked || settingsLocked} open={drawerOpen} onClose={closeDrawer} section={section === "worker" ? "worker" : selected ? section : "overview"} settingsAvailable={Boolean(selected && renderSettings)} workerAvailable={state.kind === "ready" && Boolean(renderWorker)} onSection={openSection} />
+      <WorkspaceNavigation memberships={memberships} selectedId={selected?.team._id ?? ""} onSelect={chooseTeam} accountName={accountName} onShowWorkspaces={showWorkspaces} navigationLocked={creationLocked || settingsLocked} open={drawerOpen} onClose={closeDrawer} section={section === "worker" ? "worker" : selected ? section : "overview"} settingsAvailable={Boolean(selected && renderSettings)} factoryAvailable={Boolean(selected && renderFactory)} workerAvailable={state.kind === "ready" && Boolean(renderWorker)} onSection={openSection} />
       <div className="workspace-body">
       <WorkspaceTopbar title={pageTitle ?? (selected ? "Overview" : "Workspaces")} toolsRef={setTopbarTools} navigationOpen={drawerOpen} navigationLocked={creationLocked || settingsLocked} onChooseWorkspace={showWorkspaces} onOpenNavigation={() => setDrawerOpen(true)} />
       {topbarTools && (!selected || showCreateForm) && createPortal(<WorkspaceSearch key={`${currentSubject ?? ""}:${state.kind}`} {...searchProps} />, topbarTools)}
@@ -182,7 +184,7 @@ export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam,
           {section === "worker" && renderWorker ? <div key={`worker:${selected?.team._id ?? "none"}`} className="settings-region"><WorkerSlot render={renderWorker} memberships={memberships} onNavigationLockChange={setSettingsNavigationLock} /></div> : !memberships.length ? <section className="workspace-message"><span className="empty-symbol"><Icon name="team" width="28" height="28" /></span><h2>No teams yet</h2><p>Create a team to become its owner, or ask a team owner for a private join code or invitation link.</p><p className="supporting">Signing in does not automatically grant team access.</p></section> : !selected ? <TextPanel id="choose-team-heading" title={selectedId ? "Choose an available team" : "Choose your team"} description={selectedId ? "The selected team is no longer available to your session. Its details have been hidden." : "Only teams you belong to appear here."}>
             <p className="supporting" id="profile-disclosure">{profileDisclosure}</p>
             <div className="team-list">{memberships.map(({ team, role }) => <div className="team-row" key={team._id}><span className="row-symbol"><Icon name="team" /></span><div className="team-row-content"><h3>{team.name}</h3><span className="role-label">{role}</span><code>{team._id}</code></div><button type="button" className="button button-secondary" onClick={() => { chooseTeam(team._id); requestAnimationFrame(() => heading.current?.focus()); }} aria-label={`Open ${team.name} workspace`} aria-describedby="profile-disclosure">Open workspace<Icon name="arrow" /></button></div>)}</div>
-          </TextPanel> : section !== "overview" && section !== "worker" && renderSettings ? <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}:${section}`} className="settings-region"><OpenTargetsContext.Provider value={() => {
+          </TextPanel> : section === "factory" && renderFactory ? <div key={`factory:${scope}`} className="settings-region"><FactorySlot render={renderFactory} membership={selected} navigation={navigation} openSection={openSection} /></div> : section !== "overview" && section !== "worker" && section !== "factory" && renderSettings ? <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}:${section}`} className="settings-region"><OpenTargetsContext.Provider value={() => {
             if (creationLock.current || settingsLock.current || !can(selected.role, "target:manage")) return;
             openSection("targets");
           }}><SettingsSlot render={renderSettings} membership={selected} section={section} onNavigationLockChange={setSettingsNavigationLock} /></OpenTargetsContext.Provider></div> : <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}`} className="settings-region workspace-overview">{renderOverview && <OverviewSlot render={renderOverview} membership={selected} navigation={navigation} openTargets={() => openSection("targets")} />}<TeamOverview membership={selected} settingsAvailable={Boolean(renderSettings)} currentSubject={currentSubject} renameTeam={renameTeam} locked={creationLocked || settingsLocked} onNavigationLockChange={setSettingsNavigationLock} /></div>}
@@ -205,6 +207,10 @@ function SettingsSlot({ render, membership, section, onNavigationLockChange }: {
 
 function OverviewSlot({ render, membership, navigation, openTargets }: { render: NonNullable<WorkspaceScreenProps["renderOverview"]>; membership: VisibleMembership; navigation: RecordNavigation; openTargets: () => void }) {
   return render(membership, navigation, openTargets);
+}
+
+function FactorySlot({ render, membership, navigation, openSection }: { render: NonNullable<WorkspaceScreenProps["renderFactory"]>; membership: VisibleMembership; navigation: RecordNavigation; openSection: (section: WorkspaceSection) => void }) {
+  return render(membership, navigation, openSection);
 }
 
 function NotificationsSlot({ render, membership, onNavigationLockChange }: { render: NonNullable<WorkspaceScreenProps["renderNotifications"]>; membership: VisibleMembership; onNavigationLockChange: (locked: boolean) => void }) {

@@ -28,6 +28,7 @@ import { AccountWidgetsFixture } from "./account-widgets";
 import { OverviewFixture } from "./overview";
 import { FirstVisitFixture } from "./first-visit";
 import { NotificationsFixture } from "./notifications";
+import { FactoryFixture } from "./factory";
 
 const themeScript = document.createElement("script");
 themeScript.textContent = themeBootstrap;
@@ -66,6 +67,7 @@ function Fixture() {
   if (scenario === "account-session-guard") return <AccountSessionGuard sessionId="synthetic_session_001"><main><h1>Synthetic private account details</h1><p>Private fixture content</p></main></AccountSessionGuard>;
   if (scenario === "personal-settings") return <AccountShell accountName="Alex Morgan Rivera" memberships={memberships} team="synthetic_team_checkout_001">{name => <p>Synthetic {name} panel</p>}</AccountShell>;
   if (scenario.startsWith("capture")) return <CaptureFixture scenario={scenario} />;
+  if (scenario.startsWith("factory")) return <FactoryFixture scenario={scenario} />;
   if (scenario.startsWith("queue-connected-")) return <ConnectedQueueFixture scenario={scenario} />;
   if (scenario.startsWith("overview")) return <OverviewFixture scenario={scenario} />;
   if (scenario.startsWith("first-visit")) return <FirstVisitFixture scenario={scenario} />;

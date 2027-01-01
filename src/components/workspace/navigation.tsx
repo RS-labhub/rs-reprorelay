@@ -10,7 +10,7 @@ import { AccountPicture } from "@/components/account-avatar";
 import { profileDisclosure } from "./profile-visit";
 import type { VisibleMembership, WorkspaceSection } from "./types";
 
-function NavigationContent({ memberships, selectedId, onSelect, accountName, onShowWorkspaces, navigationLocked, onNavigate, section, onSection, settingsAvailable, workerAvailable }: {
+function NavigationContent({ memberships, selectedId, onSelect, accountName, onShowWorkspaces, navigationLocked, onNavigate, section, onSection, settingsAvailable, factoryAvailable, workerAvailable }: {
   memberships: VisibleMembership[];
   selectedId: string;
   onSelect: (id: string) => void;
@@ -21,6 +21,7 @@ function NavigationContent({ memberships, selectedId, onSelect, accountName, onS
   section: WorkspaceSection | "account";
   onSection: (section: WorkspaceSection) => void;
   settingsAvailable: boolean;
+  factoryAvailable?: boolean;
   workerAvailable?: boolean;
 }) {
   const selected = memberships.find(({ team }) => team._id === selectedId);
@@ -37,6 +38,7 @@ function NavigationContent({ memberships, selectedId, onSelect, accountName, onS
       {!selected && <a className="navigation-link" href="/app" aria-current={section === "overview" ? "page" : undefined} aria-disabled={navigationLocked || undefined} onClick={(event) => { event.preventDefault(); if (!navigationLocked) { onShowWorkspaces(); onNavigate?.(); } }}><Icon name="workspace" />Workspaces</a>}
       {selected && <div className="navigation-group" role="group" aria-label="Selected team">
         <a className="navigation-link" href="#workspace-main" aria-current={section === "overview" ? "page" : undefined} aria-disabled={navigationLocked || undefined} onClick={(event) => { event.preventDefault(); if (!navigationLocked) { onSection("overview"); onNavigate?.(); } }}><Icon name="workspace" />Overview</a>
+        {factoryAvailable && <a className="navigation-link" href="#factory-heading" aria-current={section === "factory" ? "page" : undefined} aria-disabled={navigationLocked || undefined} onClick={(event) => { event.preventDefault(); if (!navigationLocked) { onSection("factory"); onNavigate?.(); } }}><Icon name="workflow" />Factory</a>}
       {settingsAvailable && <>
         <a className="navigation-link" href="#team-reports" aria-current={section === "reports" ? "page" : undefined} aria-disabled={navigationLocked || undefined} onClick={(event) => { event.preventDefault(); if (!navigationLocked) { onSection("reports"); onNavigate?.(); } }}><Icon name="report" />Reports</a>
         <a className="navigation-link" href="#approval-queue" aria-current={section === "queue" ? "page" : undefined} aria-disabled={navigationLocked || undefined} onClick={(event) => { event.preventDefault(); if (!navigationLocked) { onSection("queue"); onNavigate?.(); } }}><Icon name="check" />Approval queue</a>

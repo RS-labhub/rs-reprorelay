@@ -2,6 +2,7 @@ import type { SVGProps } from "react";
 
 // One locally authored stroke family, decorative when paired with text labels.
 const paths = {
+  workflow: <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="15" y="15" width="6" height="6" rx="1" /><path d="M9 6h6a3 3 0 0 1 3 3v6M15 18H9a3 3 0 0 1-3-3V9" /></>,
   workspace: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 3v18M8 9h13" /></>,
   report: <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" /><path d="M14 3v6h6M8 13h8M8 17h5" /></>,
   history: <><path d="M3 11a9 9 0 1 1 2.3 7.1M3 4v7h7" /><path d="M12 7v5l3 2" /></>,
