@@ -78,7 +78,14 @@ export default defineSchema({
     width: v.optional(v.number()), height: v.optional(v.number()), byteLength: v.optional(v.number()),
     reviewedBy: v.optional(v.string()), reviewedAt: v.optional(v.number()),
     deletedAt: v.optional(v.number()), deletionReason: v.optional(v.union(v.literal("manual"), v.literal("expired"))),
-  }).index("by_team_run", ["teamId", "runId"]).index("by_team_expiry", ["teamId", "expiresAt"]),
+  }).index("by_team_run", ["teamId", "runId"]).index("by_team_expiry", ["teamId", "expiresAt"])
+    .index("by_expiry", ["expiresAt"]).index("by_storage", ["storageId"]),
+  evidenceFiles: defineTable({
+    teamId: v.id("teams"), evidenceId: v.id("evidence"), storageId: v.id("_storage"), expiresAt: v.number(),
+  }).index("by_expiry", ["expiresAt"]).index("by_storage", ["storageId"]),
+  evidenceRetentionCursors: defineTable({
+    kind: v.union(v.literal("evidence"), v.literal("files")), cutoff: v.number(), cursor: v.union(v.string(), v.null()),
+  }).index("by_kind", ["kind"]),
   replayVideos: defineTable({
     teamId: v.id("teams"), reportId: v.id("reports"), targetId: v.id("targets"), runId: v.id("runs"),
     uploadedBy: v.string(), uploaderMembershipId: v.id("memberships"), createdAt: v.number(), expiresAt: v.number(), ingestUntil: v.number(),

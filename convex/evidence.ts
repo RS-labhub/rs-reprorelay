@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit, requirePermission } from "./lib/auth";
+import { deleteEvidenceFile, eraseEvidence, trackEvidenceFile } from "./lib/evidence-storage";
 import { can, type Role } from "../src/lib/domain/permissions";
 import { buildPlan, validateResult } from "../src/lib/domain/plan";
 import { EVIDENCE_PURGE_BATCH, EVIDENCE_RETENTION_MS, MAX_EVIDENCE_BYTES, MAX_EVIDENCE_PER_RUN, prepareEvidencePng, type PreparedEvidencePng } from "../src/lib/domain/evidence";
@@ -61,7 +62,9 @@ async function storeQuarantine(ctx: MutationCtx, teamId: Id<"teams">, runId: Id<
   const existing = await ctx.db.query("evidence").withIndex("by_team_run", (q) => q.eq("teamId", teamId).eq("runId", runId)).take(MAX_EVIDENCE_PER_RUN);
   if (existing.length >= MAX_EVIDENCE_PER_RUN) throw new ConvexError("EVIDENCE_LIMIT");
   const storageId = await ctx.storage.store(new Blob([clean.png], { type: "image/png" }));
-  const evidenceId = await ctx.db.insert("evidence", { teamId, runId, uploadedBy: subject, source: "manual", state: "quarantined", storageId, expiresAt: Date.now() + EVIDENCE_RETENTION_MS, width: clean.width, height: clean.height, byteLength: clean.byteLength, ...artifact });
+  const expiresAt = Date.now() + EVIDENCE_RETENTION_MS;
+  const evidenceId = await ctx.db.insert("evidence", { teamId, runId, uploadedBy: subject, source: "manual", state: "quarantined", storageId, expiresAt, width: clean.width, height: clean.height, byteLength: clean.byteLength, ...artifact });
+  await trackEvidenceFile(ctx, { teamId, evidenceId, storageId, expiresAt });
   await audit(ctx, teamId, subject, "evidence.uploaded", evidenceId);
   return evidenceId;
 }
@@ -204,18 +207,13 @@ export const reviewAndShare = mutation({
     await requireStoredFile(ctx, record);
     const clean = prepare(redactedPng);
     const storageId = await ctx.storage.store(new Blob([clean.png], { type: "image/png" }));
-    await ctx.storage.delete(record.storageId);
+    await deleteEvidenceFile(ctx, record);
     await ctx.db.patch("evidence", evidenceId, { state: "shared", storageId, width: clean.width, height: clean.height, byteLength: clean.byteLength, reviewedBy: identity.subject, reviewedAt: Date.now() });
+    await trackEvidenceFile(ctx, { teamId, evidenceId, storageId, expiresAt: record.expiresAt });
     await audit(ctx, teamId, identity.subject, "evidence.shared", evidenceId);
     return null;
   },
 });
-
-async function erase(ctx: MutationCtx, record: Doc<"evidence">, actor: string, reason: "manual" | "expired"): Promise<void> {
-  if (record.storageId && await ctx.db.system.get("_storage", record.storageId)) await ctx.storage.delete(record.storageId);
-  await ctx.db.patch("evidence", record._id, { state: "deleted", storageId: undefined, expiresAt: undefined, width: undefined, height: undefined, byteLength: undefined, artifactDigest: undefined, deletedAt: Date.now(), deletionReason: reason });
-  await audit(ctx, record.teamId, actor, `evidence.${reason === "expired" ? "expired" : "deleted"}`, record._id);
-}
 
 export const remove = mutation({
   args: { teamId: v.id("teams"), evidenceId: v.id("evidence") },
@@ -225,19 +223,19 @@ export const remove = mutation({
     const record = await requireEvidence(ctx, teamId, evidenceId);
     if (!can(membership.role, "evidence:review") && record.uploadedBy !== identity.subject) throw new ConvexError("FORBIDDEN");
     if (record.state === "deleted") throw new ConvexError("INVALID_STATE");
-    await erase(ctx, record, identity.subject, "manual");
+    await eraseEvidence(ctx, record, identity.subject, "manual");
     return null;
   },
 });
 
-// Explicit, team-authorized bounded maintenance only. No cron, scheduler or execution retry.
+// Explicit team maintenance remains available alongside the internal retention cron.
 export const purgeExpired = mutation({
   args: { teamId: v.id("teams") },
   returns: v.object({ deleted: v.number(), hasMore: v.boolean() }),
   handler: async (ctx, { teamId }): Promise<{ deleted: number; hasMore: boolean }> => {
     const { identity } = await requirePermission(ctx, teamId, "evidence:review");
     const expired = await ctx.db.query("evidence").withIndex("by_team_expiry", (q) => q.eq("teamId", teamId).gt("expiresAt", 0).lte("expiresAt", Date.now())).take(EVIDENCE_PURGE_BATCH + 1);
-    for (const record of expired.slice(0, EVIDENCE_PURGE_BATCH)) await erase(ctx, record, identity.subject, "expired");
+    for (const record of expired.slice(0, EVIDENCE_PURGE_BATCH)) await eraseEvidence(ctx, record, identity.subject, "expired");
     return { deleted: Math.min(expired.length, EVIDENCE_PURGE_BATCH), hasMore: expired.length > EVIDENCE_PURGE_BATCH };
   },
 });
