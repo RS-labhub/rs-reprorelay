@@ -67,8 +67,19 @@ test("invalid, cross-origin and query-string links are rejected locally without 
   await expect(page.getByLabel("Invitation inspections", { exact: true })).toHaveText("0");
 });
 test("revoked and unavailable invitations hide old review and never grant access", async ({ page }) => {
+  await page.route(`${base}favicon.ico`, route => route.fulfill({ status: 204 }));
+  const errors: string[] = [];
+  const notices: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error") errors.push(message.text());
+    if (message.type() === "log") notices.push(message.text());
+  });
   await open(page, "invitation-invalid"); await page.getByRole("button", { name: "Review invitation", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("unavailable, expired, revoked or already used");
+  expect(notices).toContain("[CONVEX] Invitation unavailable. Ask a current owner for a new link.");
+  expect(errors).toEqual([]);
+  await expect(page.getByLabel("Invitation mutations", { exact: true })).toHaveText("0");
   await expect(page.getByRole("button", { name: "Join this team", exact: true })).toHaveCount(0);
   await open(page); await review(page); await confirmJoin(page);
   await page.getByRole("button", { name: "Revoke fixture invitation", exact: true }).evaluate((element: HTMLButtonElement) => element.click());

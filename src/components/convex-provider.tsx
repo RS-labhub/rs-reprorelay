@@ -7,13 +7,14 @@ import { SessionBoundary } from "./session-boundary";
 import { AccountSessionGuard } from "./account-session-guard";
 import { AccountAvatarProvider } from "./account-avatar";
 import { storedAvatar } from "@/lib/domain/avatar";
+import { createTeamLogger } from "@/lib/ui/convex-logger";
 
 // Mounted only on authenticated application pages, never on JSON status routes.
 export function TeamDataProvider({ children, initialAuth }: { children: ReactNode; initialAuth?: ComponentProps<typeof AuthKitProvider>["initialAuth"] }) {
   const [client] = useState(() => {
     const url = process.env.NEXT_PUBLIC_CONVEX_URL;
     if (!url) throw new Error("Configure NEXT_PUBLIC_CONVEX_URL before opening the team application");
-    return new ConvexReactClient(url);
+    return new ConvexReactClient(url, { logger: createTeamLogger() });
   });
   return <AuthKitProvider initialAuth={initialAuth}><SessionBoundary /><AuthenticatedContent><ConvexProviderWithAuth client={client} useAuth={useWorkOSAuth}>{children}</ConvexProviderWithAuth></AuthenticatedContent></AuthKitProvider>;
 }

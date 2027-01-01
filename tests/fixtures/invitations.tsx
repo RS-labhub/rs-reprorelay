@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ConvexError } from "convex/values";
+import { createTeamLogger } from "../../src/lib/ui/convex-logger";
 import type { Id } from "../../convex/_generated/dataModel";
 import { AccessSettings } from "../../src/components/workspace/access-settings";
 import { JoinInvitation, type InvitationPreview } from "../../src/components/workspace/join-invitation";
@@ -23,7 +24,7 @@ export function InvitationsFixture({ scenario }: { scenario: string }) {
       create: async input => { setWrites(count => count + 1); await wait(); if (scenario.endsWith("uncertain")) throw new Error("Synthetic raw provider detail"); const record = { invitationId: `synthetic_invitation_${entries.length + 1}` as Id<"invitations">, expiresAt: Date.now() + 86400000, role: input.role, state: "pending" as const, createdAt: Date.now() }; setEntries(current => [...current, record]); return record; },
       revoke: async invitationId => { setWrites(count => count + 1); await wait(); setEntries(current => current.map(entry => entry.invitationId === invitationId ? { ...entry, state: "revoked" } : entry)); },
     } }} /></main> : <JoinInvitation session={session} accountName="Synthetic recipient" actions={{
-      inspect: async () => { setReads(count => count + 1); if (scenario === "invitation-invalid") throw new ConvexError("INVITATION_UNAVAILABLE"); return scenario === "invitation-already-member" ? { ...expected, alreadyMember: true } : expected; },
+      inspect: async () => { setReads(count => count + 1); if (scenario === "invitation-invalid") { createTeamLogger().error("[CONVEX M(invitations:inspect)] [Request ID: synthetic] Server Error\nUncaught ConvexError: INVITATION_UNAVAILABLE\n    at unavailable (../convex/invitations.ts:10:20)\n"); throw new ConvexError("INVITATION_UNAVAILABLE"); } return scenario === "invitation-already-member" ? { ...expected, alreadyMember: true } : expected; },
       accept: async () => { setWrites(count => count + 1); await wait(); if (scenario === "invitation-uncertain") throw new Error("Synthetic raw provider detail"); if (revision) throw new ConvexError("INVITATION_UNAVAILABLE"); },
     }} />}
     <aside className="invitation-fixture-controls" aria-label="Synthetic invitation controls" style={{ padding: 16 }}>
