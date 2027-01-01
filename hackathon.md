@@ -880,3 +880,12 @@ An initial Windows Bun browser launch stopped before sign-in; the command now lo
 TODO line 180 remains unchecked because live delivery, recipient deduplication, exact-run issue inspection and persisted read/unread changes require a genuine issue-producing stored run and separate state-change approval; empty inboxes do not complete acceptance.
 The operator subsequently selected DocManager preparation only; an inert one-assertion `/login` negative-control plan, report draft, digest receipt and bounded execution review are ready in `docs/NOTIFICATION-DOCMANAGER-RUN-REVIEW.md` and ignored local artifacts, with the missing hook, private authorization bindings, installed exact-run handoff and fresh approvals left as explicit blockers.
 No issue outcome, notification state, membership, worker, paid session, backend installation, target deployment, commit, external report or push was created or changed by this task.
+
+### 2027-01-01 - working tree: DocManager rendered-target readiness
+
+Added a bounded local Chrome readiness command with an offline default, exact-origin read-only public checks and sanitized stages/counts (`tests/live/docmanager-readiness{.mts,-checks.ts}`, `tests/browser/docmanager-readiness.spec.ts`, `package.json`).
+The accepted public pass rendered the homepage and login heading after HTTP 200, but both required replay hooks remain absent; an earlier local homepage observation counted one intermittent React 418 error, leaving the cloud rendering failure undiagnosed (`docs/DOCMANAGER-ACCEPTANCE.md`).
+Fresh public source matches the proposal's pinned revision, and the inert two-attribute hook patch passed applicability checking without being applied or deployed.
+All 13 synthetic Chrome readiness checks and the zero-request offline command passed; final check passed lint, both TypeScript projects and all 1,050 unit/Convex tests across 67 files, and the production build passed after earlier concurrent lint/type changes and an active build were resolved.
+The shared readiness log now preserves both its outer inspection label and the helper's stage; the verified local readiness subtask is checked in TODO.md while stored paid acceptance remains open.
+The parent paid-workflow TODO remains open; no account sign-in, application mutation, target installation, backend sync, worker, paid/provider request, commit or push occurred in this slice.
