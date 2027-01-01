@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test.use({ baseURL: "http://127.0.0.1:3101" });
+test.use({ baseURL: "http://127.0.0.1:" + (process.env.REPRORELAY_APP_FIXTURE_PORT || 3101) });
 
 test("a native sign-out form sends its real origin and clears the local route guard", async ({ page }) => {
   await page.goto("/sign-in");
@@ -106,39 +106,36 @@ test("account pages wait for a choice and keep join navigation local", async ({ 
 test("public homepage explains the workflow without running it", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.getByRole("heading", {level: 1})).toContainText("Report the bug");
-  await expect(page.getByRole("link", {name: "Sign in"}).first()).toHaveAttribute("href", "/sign-in");
-  await expect(page.getByRole("link", {name: "Join a team"}).first()).toHaveAttribute("href", "/join");
-  await expect(page.getByRole("link", {name: "Open workspace"})).toHaveCount(0);
-  await expect(page.locator("header").getByRole("link", {name: "R's ReproRelay"})).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("repeatable browser test");
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute("href", "/sign-in");
+  await expect(page.getByRole("link", { name: "Join a team" }).first()).toHaveAttribute("href", "/join");
+  await expect(page.getByRole("link", { name: "Open workspace" })).toHaveCount(0);
+  await expect(page.locator("header").getByRole("link", { name: "R's ReproRelay" })).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(6);
-  await page.getByRole("button", {name: /▶ Play/}).click();
-  await page.getByRole("button", {name: /Pause/}).click();
-  await page.getByRole("button", {name: /Approve/}).click();
-  await expect(page.getByText(/waiting for a worker/)).toBeVisible();
-  await page.setViewportSize({width: 360, height: 800});
-  await page.getByRole("button", {name: /Replay/}).click();
-  await expect(page.locator("#flow").getByText(/· mismatch/)).toBeVisible();
-  await expect(page.locator("#flow").getByText("Closed issues", {exact:true})).toBeVisible();
-  await page.getByRole("button", {name: /Verify/}).click();
-  await expect(page.getByText(/· matched/)).toBeVisible();
+  const stages = page.getByRole("group", { name: "Example workflow stages" });
+  await stages.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(page.locator("#flow")).toContainText("who did not request the run");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await stages.getByRole("button", { name: "Replay", exact: true }).click();
+  await expect(page.locator("#flow")).toContainText("Saving or approving a plan does not start a browser");
+  await stages.getByRole("button", { name: "Verify", exact: true }).click();
+  await expect(page.locator("#flow").getByRole("figure")).toContainText("Matched");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
-test("feature animations follow the playback control and site theme", async ({ page }) => {
+test("background animation follows the pause control and site theme", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "light" });
   await page.goto("/");
   await page.getByRole("button", { name: "Switch to dark theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const evidence = page.locator("#evidence");
   await evidence.scrollIntoViewIfNeeded();
-  const active = () => evidence.evaluate(el => el.getAnimations({ subtree: true }).filter(a => a.playState === "running").length);
+  const active = () => evidence.evaluate(element => element.getAnimations({ subtree: true }).filter(animation => animation.playState === "running").length);
   await expect.poll(active).toBeGreaterThan(0);
-  await page.getByRole("button", { name: /Pause animations/ }).click();
+  await page.getByRole("button", { name: "Pause background animation", exact: true }).click();
   await evidence.scrollIntoViewIfNeeded();
   await expect.poll(active).toBe(0);
 });
-
 test("serves a real health endpoint", async ({ request }) => {
   const health = await request.get("/api/health");
   expect(health.status()).toBe(200);
