@@ -30,6 +30,7 @@
     "test:live:rename": "node --env-file-if-exists=.env --env-file-if-exists=.env.local tests/live/team-rename.mjs",
     "test:live:history": "node --env-file-if-exists=.env --env-file-if-exists=.env.local tests/live/run-history.mjs",
     "test:live:notifications": "node --env-file-if-exists=.env --env-file-if-exists=.env.local tests/live/notifications.mjs",
+    "test:live:workflow-readiness": "bun tests/live/workflow-readiness.ts",
     "test:pipeline": "vitest run --config vitest.pipeline.config.ts"
   },
   "dependencies": {

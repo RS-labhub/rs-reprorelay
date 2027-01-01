@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T13:57:05Z
+- **Last updated:** 2027-01-01T14:02:05Z
 
 ## Partner evidence
 
@@ -833,3 +833,11 @@ An isolated committed-baseline candidate containing these three test changes pas
 The first shared-workspace check encountered incomplete concurrent changes; initial isolated runs hit existing test and cleanup deadlines before the bounded reruns passed, and a sandboxed loopback failure was rejected by the regression's explicit browser-timeout assertion.
 Updated TODO.md, `docs/STORED-RUN-FAILURES.md` and the notification/DocManager acceptance docs, keeping the real stored-run item unchecked until genuine independently approved execution and authorized delivery are observed.
 No production API change, real account write, paid/provider request, backend sync, target installation, worker session, commit, push or external report occurred for this slice; the unrelated DocManager diagnostics remain separate evidence.
+
+### 2027-01-01 - working tree: paid-workflow prerequisite review
+
+Prepared the inert two-attribute DocManager hook patch and candidate plan for source-only review, preserving them under docs/patches without applying or deploying target code (docs/DOCMANAGER-HOOK-REVIEW.md).
+Added the no-spend workflow-readiness command, shared bounded page inspector and denial tests; provider requests and application writes remain blocked while current memberships, target registration and broker availability can be inspected without pairing or claiming.
+Fresh pinned-source patch checking and two public HTML GETs confirmed a compatible proposal and still-missing hooks; this task's live Bun/Chrome launch failed before navigation or sign-in, leaving live identity and executor readiness unverified.
+All 13 synthetic Chrome readiness checks, three policy regressions and the prior production build passed; commit preparation repeated focused lint and the three policy tests successfully, while the earlier full check retained one existing Entire timeout that passed in isolation.
+TODO 196 remains unchecked pending authorized hook installation, rendered-target and team/executor readiness, independent stored-plan approval and fresh paid authorization; no paid session, target installation, application mutation, backend sync, credential export or push is included.

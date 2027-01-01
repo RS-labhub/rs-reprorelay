@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "origin": "https://docmanager.rohansrma.me",
+  "path": "/",
+  "actions": [
+    { "kind": "click", "selector": "[data-testid=\"home-sign-in\"]" },
+    { "kind": "assert_text", "selector": "[data-testid=\"login-heading\"]", "expected": "Welcome back" }
+  ]
+}

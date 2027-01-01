@@ -1,0 +1,23 @@
+diff --git a/app/page.tsx b/app/page.tsx
+--- a/app/page.tsx
++++ b/app/page.tsx
+@@ -241,6 +241,6 @@
+                 size="lg"
+                 className="h-10 px-6 text-sm dark:bg-white/5 dark:border-white/20 dark:text-white dark:hover:bg-white/10 dark:hover:text-white"
+               >
+-                <Link href="/login">Sign In</Link>
++                <Link href="/login" data-testid="home-sign-in">Sign In</Link>
+               </Button>
+             </div>
+diff --git a/app/login/page.tsx b/app/login/page.tsx
+--- a/app/login/page.tsx
++++ b/app/login/page.tsx
+@@ -38,7 +38,7 @@
+     <AuthShell leftPanel={<LoginLeftPanel />}>
+       <div className="mb-7">
+-        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
++        <h1 data-testid="login-heading" className="text-2xl sm:text-3xl font-semibold tracking-tight">
+           Welcome back
+         </h1>
+         <p className="text-sm text-muted-foreground mt-1.5">
+           Sign in to continue to your workspace.
