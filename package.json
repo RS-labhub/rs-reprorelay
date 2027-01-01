@@ -29,7 +29,9 @@
     "test:browser": "playwright test",
     "test:live:rename": "node --env-file-if-exists=.env --env-file-if-exists=.env.local tests/live/team-rename.mjs",
     "test:live:history": "node --env-file-if-exists=.env --env-file-if-exists=.env.local tests/live/run-history.mjs",
-    "test:live:notifications": "node --env-file-if-exists=.env --env-file-if-exists=.env.local tests/live/notifications.mjs",
+    "test:live:notifications": "bun tests/live/notifications.mjs",
+    "test:live:notifications:preflight": "bun tests/live/notifications.mjs --delivery-preflight",
+    "test:live:notifications:delivery": "bun tests/live/notifications.mjs --delivery",
     "test:live:workflow-readiness": "bun tests/live/workflow-readiness.ts",
     "test:pipeline": "vitest run --config vitest.pipeline.config.ts"
   },
