@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { failureCode, plan, role, runResult, runStatus, verificationSource } from "./validators";
+import { failureCode, issueKind, plan, role, runResult, runStatus, verificationSource } from "./validators";
 
 export default defineSchema({
   teams: defineTable({ name: v.string(), createdBy: v.string(), deletion: v.optional(v.object({ by: v.string(), at: v.number() })) }),
@@ -31,6 +31,11 @@ export default defineSchema({
     .index("by_team", ["teamId"])
     .index("by_team_kind_at", ["teamId", "kind", "at"])
     .index("by_team_entity_at", ["teamId", "entityId", "at"]),
+  notifications: defineTable({
+    teamId: v.id("teams"), recipientMembershipId: v.id("memberships"), runId: v.id("runs"),
+    kind: issueKind, recordedAt: v.number(), readAt: v.optional(v.number()),
+  }).index("by_team_recipient", ["teamId", "recipientMembershipId"])
+    .index("by_recipient_run", ["recipientMembershipId", "runId"]),
   evidence: defineTable({
     teamId: v.id("teams"), runId: v.id("runs"), uploadedBy: v.string(), source: v.literal("manual"),
     artifactStep: v.optional(v.number()), artifactDigest: v.optional(v.string()),

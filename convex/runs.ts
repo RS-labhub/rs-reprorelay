@@ -7,6 +7,7 @@ import { buildPlan, validateResult } from "../src/lib/domain/plan";
 import { can } from "../src/lib/domain/permissions";
 import { inspectObservation, lifecycleEvents, needsAttention, type RunEventKind, type RunObservation, type RunHistoryFilter } from "../src/lib/domain/run-inspection";
 import { validateVerification } from "./lib/verification";
+import { notifyRunIssue } from "./lib/notifications";
 
 const LEASE_MS = 5 * 60 * 1000;
 const CLAIM_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -89,8 +90,10 @@ export const complete = mutation({
     await enabledTarget(ctx, run.targetId, run.teamId);
     await validateVerification(ctx, run);
     const result = validateResult(run.plan, args.result);
-    await ctx.db.patch("runs", run._id, { status: "completed", result, completedAt: Date.now() });
+    const completedAt = Date.now();
+    await ctx.db.patch("runs", run._id, { status: "completed", result, completedAt });
     await audit(ctx, run.teamId, identity.subject, "run.completed", run._id);
+    await notifyRunIssue(ctx, { ...run, status: "completed", result, completedAt });
   },
 });
 
@@ -101,8 +104,10 @@ export const fail = mutation({
     if (!run) throw new ConvexError("NOT_FOUND");
     const { identity } = await requirePermission(ctx, run.teamId, "run:execute");
     if (run.status !== "running" || run.claimedBy !== identity.subject) throw new ConvexError("INVALID_LEASE");
-    await ctx.db.patch("runs", run._id, { status: "failed", failureCode: args.failureCode, completedAt: Date.now() });
+    const completedAt = Date.now();
+    await ctx.db.patch("runs", run._id, { status: "failed", failureCode: args.failureCode, completedAt });
     await audit(ctx, run.teamId, identity.subject, "run.failed", run._id);
+    await notifyRunIssue(ctx, { ...run, status: "failed", failureCode: args.failureCode, completedAt });
   },
 });
 
@@ -125,8 +130,10 @@ export const expire = mutation({
     if (!run) throw new ConvexError("NOT_FOUND");
     const { identity } = await requirePermission(ctx, run.teamId, "run:approve");
     if (run.status !== "running" || !run.leaseUntil || run.leaseUntil > Date.now()) throw new ConvexError("LEASE_NOT_EXPIRED");
-    await ctx.db.patch("runs", runId, { status: "failed", failureCode: "lease_expired", completedAt: Date.now() });
+    const completedAt = Date.now();
+    await ctx.db.patch("runs", runId, { status: "failed", failureCode: "lease_expired", completedAt });
     await audit(ctx, run.teamId, identity.subject, "run.expired", runId);
+    await notifyRunIssue(ctx, { ...run, status: "failed", failureCode: "lease_expired", completedAt });
   },
 });
 

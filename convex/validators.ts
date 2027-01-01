@@ -15,3 +15,4 @@ export const verificationSource = v.object({
   plan, result: runResult,
 });
 export const failureCode = v.union(v.literal("execution_failed"), v.literal("cleanup_failed"), v.literal("lease_expired"));
+export const issueKind = v.union(v.literal("assertion_mismatch"), failureCode);

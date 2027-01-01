@@ -26,6 +26,7 @@ import { AccountSessionGuard } from "../../src/components/account-session-guard"
 import { AccountWidgetsFixture } from "./account-widgets";
 import { OverviewFixture } from "./overview";
 import { FirstVisitFixture } from "./first-visit";
+import { NotificationsFixture } from "./notifications";
 
 const themeScript = document.createElement("script");
 themeScript.textContent = themeBootstrap;
@@ -66,6 +67,7 @@ function Fixture() {
   if (scenario.startsWith("queue-connected-")) return <ConnectedQueueFixture scenario={scenario} />;
   if (scenario.startsWith("overview")) return <OverviewFixture scenario={scenario} />;
   if (scenario.startsWith("first-visit")) return <FirstVisitFixture scenario={scenario} />;
+  if (scenario.startsWith("notifications")) return <NotificationsFixture scenario={scenario} />;
   if (scenario.startsWith("worker")) return <WorkerPairingFixture scenario={scenario} />;
   if (scenario.startsWith("runs")) return <RunsFixture scenario={scenario} />;
   if (scenario.startsWith("evidence")) return <EvidenceFixture scenario={scenario} />;

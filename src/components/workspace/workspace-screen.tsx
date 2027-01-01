@@ -56,7 +56,7 @@ function rememberLocation(id: string, section: WorkspaceSection, record?: { repo
   window.history.replaceState(window.history.state, "", url);
 }
 
-export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam, renderSettings, renderOverview, renderWorker, initialLocation, initialWorkerRequestId, accountName = "Your account" }: WorkspaceScreenProps) {
+export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam, renderSettings, renderOverview, renderNotifications, renderWorker, initialLocation, initialWorkerRequestId, accountName = "Your account" }: WorkspaceScreenProps) {
   const [initial] = useState(() => initialLocation ?? readLocation());
   const [selectedId, setSelectedId] = useState(initial.team);
   const [creating, setCreating] = useState(false);
@@ -162,6 +162,7 @@ export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam,
         {(state.kind === "unavailable" || state.kind === "error") && <section className="workspace-message" role="alert"><Icon name="info" /><h2>{state.kind === "unavailable" ? "Workspace connection unavailable" : "Team data could not be loaded"}</h2><p>{state.kind === "unavailable" ? "Team data is hidden while the connection is unavailable. Check your internet connection, then reload." : "We couldn’t confirm your access. Reload to check your memberships or sign in again."} If the problem continues, ask a team owner for help.</p><a className="button button-secondary" href="/app">Reload workspace</a><p className="supporting">Reloading reads your memberships. It does not start a run.</p></section>}
         {showCreateForm && createTeam && <CreateTeamForm createTeam={createTeam} onNavigationLockChange={setNavigationLock} onCancel={() => { setCreating(false); requestAnimationFrame(() => createButton.current?.focus()); }} onCreated={(id) => { setSelectedId(id); setSection("overview"); rememberLocation(id, "overview"); setCreating(false); setAnnouncement("Team created. You are its owner."); requestAnimationFrame(() => heading.current?.focus()); }} />}
         {state.kind === "ready" && !showCreateForm && <RecordNavigationContext.Provider value={navigation}>
+          {selected && renderNotifications && <NotificationsSlot key={`notifications:${currentSubject ?? ""}:${selected.team._id}:${selected.role}`} render={renderNotifications} membership={selected} onNavigationLockChange={setSettingsNavigationLock} />}
           {section === "worker" && renderWorker ? <div key={`worker:${selected?.team._id ?? "none"}`} className="settings-region"><WorkerSlot render={renderWorker} memberships={memberships} onNavigationLockChange={setSettingsNavigationLock} /></div> : !memberships.length ? <section className="workspace-message"><span className="empty-symbol"><Icon name="team" width="28" height="28" /></span><h2>No teams yet</h2><p>Create a team to become its owner, or ask a team owner for a private join code or invitation link.</p><p className="supporting">Signing in does not automatically grant team access.</p></section> : !selected ? <TextPanel id="choose-team-heading" title={selectedId ? "Choose an available team" : "Choose your team"} description={selectedId ? "The selected team is no longer available to your session. Its details have been hidden." : "Only teams you belong to appear here."}>
             <div className="team-list">{memberships.map(({ team, role }) => <div className="team-row" key={team._id}><span className="row-symbol"><Icon name="team" /></span><div className="team-row-content"><h3>{team.name}</h3><span className="role-label">{role}</span><code>{team._id}</code></div><button type="button" className="button button-secondary" onClick={() => { chooseTeam(team._id); requestAnimationFrame(() => heading.current?.focus()); }} aria-label={`Open ${team.name} workspace`}>Open workspace<Icon name="arrow" /></button></div>)}</div>
           </TextPanel> : section !== "overview" && section !== "worker" && renderSettings ? <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}:${section}`} className="settings-region"><OpenTargetsContext.Provider value={() => {
@@ -181,6 +182,10 @@ function SettingsSlot({ render, membership, section, onNavigationLockChange }: {
 
 function OverviewSlot({ render, membership, navigation, openTargets }: { render: NonNullable<WorkspaceScreenProps["renderOverview"]>; membership: VisibleMembership; navigation: RecordNavigation; openTargets: () => void }) {
   return render(membership, navigation, openTargets);
+}
+
+function NotificationsSlot({ render, membership, onNavigationLockChange }: { render: NonNullable<WorkspaceScreenProps["renderNotifications"]>; membership: VisibleMembership; onNavigationLockChange: (locked: boolean) => void }) {
+  return render(membership, onNavigationLockChange);
 }
 
 function WorkerSlot({ render, memberships, onNavigationLockChange }: { render: NonNullable<WorkspaceScreenProps["renderWorker"]>; memberships: VisibleMembership[]; onNavigationLockChange: (locked: boolean) => void }) {

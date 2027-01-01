@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 
 const base = `http://127.0.0.1:${process.env.REPRORELAY_UI_FIXTURE_PORT || 3103}/`;
 
-test("Reports has a document icon distinct from Workspaces in desktop and mobile navigation", async ({ page }) => {
+test("Reports has a document icon distinct from Overview in desktop and mobile navigation", async ({ page }) => {
   await mkdir(".impeccable/review", { recursive: true });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -17,7 +17,7 @@ test("Reports has a document icon distinct from Workspaces in desktop and mobile
     await expect(reportIcon).toHaveAttribute("aria-hidden", "true");
     await expect(reportIcon).toHaveAttribute("width", "18");
     const reportShape = await reportIcon.innerHTML();
-    expect(reportShape).not.toBe(await navigation.getByRole("link", { name: "Workspaces", exact: true }).locator("svg").innerHTML());
+    expect(reportShape).not.toBe(await navigation.getByRole("link", { name: "Overview", exact: true }).locator("svg").innerHTML());
     await expect(reportIcon.locator("path")).toHaveCount(2);
     await expect(reportIcon.locator("rect")).toHaveCount(0);
     await page.screenshot({ path: `.impeccable/review/navigation-report-icon-${width}.png` });

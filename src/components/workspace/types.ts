@@ -17,6 +17,7 @@ export type ApprovalQueueData = FunctionReturnType<typeof api.runs.queue>;
 export type ApprovalQueueEntry = ApprovalQueueData["awaiting"][number];
 export type RunHistoryData = FunctionReturnType<typeof api.runs.history>;
 export type RunInspectionData = FunctionReturnType<typeof api.runs.inspect>;
+export type NotificationData = FunctionReturnType<typeof api.notifications.list>;
 export type EvidenceListData = FunctionReturnType<typeof api.evidence.list>;
 export type EvidenceEntry = EvidenceListData["entries"][number];
 export type EvidenceBytes = FunctionReturnType<typeof api.evidence.read>;
@@ -41,6 +42,7 @@ export type WorkspaceScreenProps = {
   renameTeam?: (args: FunctionArgs<typeof api.teams.rename>) => Promise<unknown>;
   renderSettings?: (membership: VisibleMembership, section: TeamSection, onNavigationLockChange: (locked: boolean) => void) => ReactNode;
   renderOverview?: (membership: VisibleMembership, navigation: RecordNavigation, openTargets: () => void) => ReactNode;
+  renderNotifications?: (membership: VisibleMembership, onNavigationLockChange: (locked: boolean) => void) => ReactNode;
   initialWorkerRequestId?: string;
   renderWorker?: (memberships: VisibleMembership[], onNavigationLockChange: (locked: boolean) => void) => ReactNode;
 };
