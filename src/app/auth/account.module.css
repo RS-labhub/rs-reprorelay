@@ -1,4 +1,4 @@
-.page { position: relative; isolation: isolate; height: 100svh; overflow: hidden; display: grid; grid-template-columns: 46% minmax(0, 1fr); background: var(--surface); padding: 16px; gap: 16px; }
+.page { position: relative; isolation: isolate; height: 100svh; overflow: hidden; display: grid; grid-template-columns: 46% minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); background: var(--surface); padding: 16px; gap: 16px; }
 .story, .actions { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 0; padding: 24px clamp(24px, 3.5vw, 64px) 40px; }
 .story { position: relative; isolation: isolate; height: 100%; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 16px; }
 .story::before { content: ''; }
@@ -19,7 +19,7 @@
 .actions > header a { gap: 8px; min-height: 44px; font-size: 14px; }
 .actions .mobileBrand { display: none; gap: 0; font-size: 17px; white-space: nowrap; text-decoration: none; }
 .actions > section { align-self: center; margin: 32px auto; width: min(100%, 400px); overflow-wrap: anywhere; }
-.actions h1 { font-size: 32px; letter-spacing: -.025em; }
+.actions h1 { font-size: 32px; font-weight: 600; line-height: 1.2; letter-spacing: -.025em; }
 .actions p, .actions small, .actions footer { color: var(--ink-secondary); margin-top: 10px; }
 .actions p[role] { padding: 10px 14px; background: var(--surface-subtle); border-radius: var(--radius-control); }
 .actions p[role=alert] { color: var(--danger); background: var(--danger-soft); }
@@ -60,6 +60,17 @@
   .intro { padding-block: 0; }
   .intro > p { font-size: clamp(28px, 4.8svh, 38px); }
   .storyDescription { max-width: none; margin-top: 12px; font-size: 14px; line-height: 1.5; }
+  .actions { padding-block: 16px 24px; }
+  .actions > section { margin-block: 4px; }
+  .actions p { margin-top: 8px; }
+  .actions p[role] { padding: 6px 12px; font-size: 14px; line-height: 1.5; }
+  .social { gap: 8px; margin-top: 12px; }
+  .actions .providerButton { min-height: 44px; padding-block: 10px; }
+  .divider { margin-block: 8px; }
+  .actions form div + div { margin-top: 12px; }
+  .actions form div + button { margin-top: 16px; }
+  .actions .alternate { margin-top: 12px; }
+  .actions footer { margin-top: 12px; padding-top: 12px; }
 }
 @media (max-width: 760px), (max-height: 480px) {
   .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 0; gap: 0; background: var(--surface-subtle); }
@@ -70,7 +81,6 @@
   .actions .mobileBrand { display: flex; }
   .actions { padding: 10px 22px 28px; }
   .actions > section { margin-block: 24px 0; }
-  .actions h1 { font-size: 30px; }
   .social { margin-top: 24px; }
 }
 @media (max-height: 720px) and (min-width: 761px) {

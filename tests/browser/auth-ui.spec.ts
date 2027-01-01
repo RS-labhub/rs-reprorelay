@@ -196,6 +196,114 @@ test("recovery forms offer resend and a new password without exposing reset toke
   await expect(page.getByRole("status")).toContainText("Sign in with your new password");
 });
 
+test("a rejected sign-in keeps the complete form and story in a normal desktop viewport", async ({ page }) => {
+  await mkdir("artifacts/auth-error-review", { recursive: true });
+  await page.route("**/auth/start?**", route => route.fulfill({ status: 303, headers: { location: "/sign-in?error=credentials" } }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1536, height: 721 });
+  await page.goto("/sign-in");
+  await page.getByLabel("Email address", { exact: true }).fill("synthetic@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("local-only-example");
+  await page.getByRole("button", { name: "Sign in with email", exact: true }).click();
+  await expect(page).toHaveURL(/\/sign-in\?error=credentials$/);
+  const access = page.getByRole("region", { name: "Account access", exact: true });
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+    for (const element of [
+      access.getByRole("heading", { name: "Sign in", exact: true }),
+      access.getByRole("alert"),
+      access.getByLabel("Email address", { exact: true }),
+      access.getByLabel("Password", { exact: true }),
+      access.getByRole("button", { name: "Sign in with email", exact: true }),
+      access.getByRole("link", { name: "Forgot password?", exact: true }),
+      access.getByRole("link", { name: "Create account", exact: true }),
+      page.getByRole("complementary").getByRole("link", { name: "Rohan Sharma", exact: true }),
+    ]) await expect(element, theme).toBeInViewport({ ratio: 1 });
+    expect(await access.evaluate(element => element.scrollHeight - element.clientHeight), theme).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight), theme).toBe(721);
+    expect(await page.evaluate(() => window.scrollY), theme).toBe(0);
+    await page.screenshot({ path: `artifacts/auth-error-review/sign-in-error-${theme}-1536.png`, fullPage: true });
+  }
+});
+
+test("sign-in and create-account titles and controls share the same type scale", async ({ page }) => {
+  for (const viewport of [{ width: 1536, height: 721 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    await page.setViewportSize(viewport);
+    let signInTypography;
+    for (const mode of ["sign-in", "sign-up"]) {
+      await page.goto(`/${mode}?error=credentials`);
+      await page.evaluate(() => document.fonts.ready);
+      const typography = [];
+      for (const element of [
+        page.getByRole("heading", { level: 1 }),
+        page.locator('label[for="account-email"]'),
+        page.getByLabel("Email address", { exact: true }),
+        page.getByRole("button", { name: mode === "sign-in" ? "Sign in with email" : "Sign up with email", exact: true }),
+      ]) typography.push(await element.evaluate(item => {
+        const style = getComputedStyle(item);
+        return { size: style.fontSize, weight: style.fontWeight, lineHeight: style.lineHeight, family: style.fontFamily, spacing: style.letterSpacing };
+      }));
+      expect(typography[0]).toMatchObject({ size: "32px", weight: "600", lineHeight: "38.4px", spacing: "-0.8px" });
+      if (mode === "sign-in") signInTypography = typography;
+      else expect(typography).toEqual(signInTypography);
+    }
+  }
+});
+
+test("auth errors keep recovery controls reachable and the illustration contained at small sizes", async ({ page }) => {
+  test.setTimeout(90_000);
+  await mkdir("artifacts/auth-error-review", { recursive: true });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const cases = [
+    { path: "/sign-in?error=credentials", action: "Sign in with email", alternate: "Create account" },
+    { path: "/sign-up?error=credentials", action: "Sign up with email", alternate: "Sign in" },
+    { path: "/sign-in?step=verify&error=code", action: "Verify code", alternate: "Create account" },
+    { path: "/sign-in?step=password&error=confirmation", action: "Reset password", alternate: "Create account" },
+  ];
+  for (const entry of cases) {
+    await page.goto(entry.path);
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+      for (const viewport of [
+        { width: 1920, height: 900 }, { width: 1440, height: 721 },
+        { width: 1280, height: 600 }, { width: 1024, height: 500 },
+        { width: 761, height: 481 }, { width: 390, height: 844 },
+        { width: 320, height: 568 }, { width: 960, height: 450 },
+      ]) {
+        await page.setViewportSize(viewport);
+        const label = `${entry.path}, ${theme}, ${viewport.width} by ${viewport.height}`;
+        const access = page.getByRole("region", { name: "Account access", exact: true });
+        const story = page.locator("aside");
+        const originalStory = await story.boundingBox();
+        for (const control of [
+          access.getByRole("alert"),
+          ...await access.locator('input:not([type="hidden"])').all(),
+          ...await access.getByRole("button", { name: /^(Show password|Show password confirmation|Resend code)$/ }).all(),
+          access.getByRole("button", { name: entry.action, exact: true }),
+          access.getByRole("link", { name: entry.alternate, exact: true }),
+        ]) {
+          await control.scrollIntoViewIfNeeded();
+          await expect(control, label).toBeInViewport({ ratio: 1 });
+        }
+        if (viewport.width > 760 && viewport.height > 480) {
+          const bounds = originalStory!;
+          for (const content of [story.getByRole("figure"), story.getByRole("link", { name: "Rohan Sharma", exact: true })]) {
+            const item = (await content.boundingBox())!;
+            expect(item.y, label).toBeGreaterThanOrEqual(bounds.y);
+            expect(item.y + item.height, label).toBeLessThanOrEqual(bounds.y + bounds.height);
+          }
+          expect(await story.boundingBox(), label).toEqual(originalStory);
+          expect(await story.evaluate(element => element.scrollTop), label).toBe(0);
+        } else await expect(story, label).toBeHidden();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), label).toBeLessThanOrEqual(viewport.width);
+        expect(await page.evaluate(() => document.documentElement.scrollHeight), label).toBeLessThanOrEqual(viewport.height);
+        expect(await page.evaluate(() => window.scrollY), label).toBe(0);
+        if (entry.path === "/sign-in?error=credentials" && viewport.width === 390) await page.screenshot({ path: `artifacts/auth-error-review/sign-in-error-${theme}-390.png`, fullPage: true });
+      }
+    }
+  }
+});
+
 test("auth layouts fit desktop and narrow screens in both themes", async ({ page }) => {
   await mkdir("artifacts/auth-review", { recursive: true });
   const errors: string[] = [];
