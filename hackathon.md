@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T17:39:38Z
+- **Last updated:** 2027-01-01T17:50:15Z
 
 ## Partner evidence
 
@@ -936,3 +936,10 @@ The combined receipt/client/Convex HTTP test loses a committed response and reco
 Earlier shared-tree checks exposed concurrent video/retention regressions, resolved before the final pass; guarded filesystem tests used workspace-local TEMP/TMP, and the command follows the existing tsx/Node operator runtime without weakening containment (`docs/ARTIFACT-DELIVERY.md`).
 Updated TODO.md with local transport completion while leaving backend installation and real authenticated safe-file acceptance unchecked; no backend sync, real account/storage operation, paid browser/model call, deployment, push or external report occurred during implementation.
 The user subsequently authorized a local commit; the initial isolated candidate passed 1,069 tests, then the candidate was rebased onto committed recovery and recorded-observation work without conflicts. After preserving the independently committed recovery and recorded-observation work, the exact isolated screenshot-delivery candidate passed clean lint, both TypeScript projects, all 1,203 tests across 76 files, the production build and all five synthetic Chrome artifact-approval checks; unrelated pending dispatcher, spending, retention and replay-video edits remain outside the commit. Live authenticated storage acceptance remains unchecked, and no push or deployment is authorized.
+
+### 2027-01-01 - working tree: bounded automatic approved-run dispatch
+
+Added an explicitly started local dispatcher with exact one-to-five claim allowances, fixed expiry, original-membership binding, atomic consumption and shared spending/concurrency/independent-approval admission (`scripts/factory-dispatch.ts`, `convex/{dispatch,runs,lib/dispatch}.ts` and the broker/client/HTTP boundary).
+Factory and Run details show recorded worker state, heartbeat age, consumed allowance, last reported stage and durable outcomes; uncertainty stops execution without replay, and the original single-run CLI remains available.
+Pre-commit evidence on 2027-01-01: two regressions first reproduced a late claim resetting uncertainty after heartbeat failure, then passed after the broker fix. The isolated dispatch/spending/recovery snapshot passed clean lint, both TypeScript projects, all 1,186 tests across 74 files, the production build, all 11 local Chrome pipeline cases and all 110 Factory/pairing/Run details/handoff Chrome checks. After preserving independently committed recovery, observation-summary and artifact-delivery work, the final combined candidate passed `bun run check` with all 1,286 tests across 80 files, `bun run build`, all 11 local Chrome pipeline cases and all 48 affected Run details/handoff Chrome checks. The new artifact fixture uses the same synthetic execution-price setup as the existing claim tests; production admission remains fail-closed. A merge-created duplicate method was removed before the clean check. An initial final-pipeline launch omitted the installed Chrome channel; explicitly selecting Chrome resolved startup without changing product deadlines. Earlier shared-tree results remain historical and are not substituted for these isolated checks. Local tests do not establish exhaustive interleaving coverage or live-service acceptance. See `docs/AUTOMATIC-DISPATCH.md`. Backend installation, real authenticated execution and paid-session acceptance remain unchecked; no push, deployment, backend sync, paid call or external report is included in the authorized local commit.
+The final affected-browser rerun used dedicated loopback port 3169 after port 3157 was occupied; no application timeout or browser assertion was weakened.

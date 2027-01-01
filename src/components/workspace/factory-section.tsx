@@ -5,8 +5,9 @@ import { TextPanel } from "@/components/ui/text-panel";
 import { can } from "@/lib/domain/permissions";
 import type { RecordNavigation } from "./record-navigation";
 import type { ApprovalQueueData, FactoryDestination, TeamReports, TeamTargets, VisibleMembership } from "./types";
+import { FactoryExecution, type FactoryExecutionData } from "./factory-execution";
 
-export type FactoryData = { targets: TeamTargets; reports: TeamReports; queue: ApprovalQueueData };
+export type FactoryData = { targets: TeamTargets; reports: TeamReports; queue: ApprovalQueueData; dispatch?: FactoryExecutionData | null };
 export type FactoryProps = {
   membership: VisibleMembership;
   navigation: RecordNavigation;
@@ -20,7 +21,7 @@ export function FactoryUnavailable() {
 
 export function FactorySection({ membership, navigation, openSection, workerAvailable, data }: FactoryProps & { data?: FactoryData }) {
   const teamId = membership.team._id;
-  if (data && (data.targets.some(target => target.teamId !== teamId) || data.reports.some(report => report.teamId !== teamId) || [...data.queue.awaiting, ...data.queue.queued].some(run => run.teamId !== teamId))) return <FactoryUnavailable />;
+  if (data && (data.targets.some(target => target.teamId !== teamId) || data.reports.some(report => report.teamId !== teamId) || [...data.queue.awaiting, ...data.queue.queued].some(run => run.teamId !== teamId) || data.dispatch && (data.dispatch.teamId !== teamId || data.dispatch.workers.some(worker => worker.teamId !== teamId)))) return <FactoryUnavailable />;
   const writer = can(membership.role, "report:write");
   const manager = can(membership.role, "target:manage");
   const enabled = data?.targets.filter(target => target.enabled).length ?? 0;
@@ -41,12 +42,13 @@ export function FactorySection({ membership, navigation, openSection, workerAvai
         </>}
       </div>
     </TextPanel>
+    <FactoryExecution data={data?.dispatch} navigation={navigation} />
     <TextPanel id="factory-stages-heading" title="How the factory works" description="Move through these stages for each bug. These are workflow steps, not a live progress indicator.">
       <ol className="factory-stages">
         <li className="settings-row"><div className="settings-row-content"><h3>Choose an approved target</h3><p className="supporting">Admins and owners register exact website origins that the team is authorized to test.</p>{data && <p>{enabled} enabled {enabled === 1 ? "target" : "targets"} in the current target list.</p>}</div><button type="button" className="button button-secondary" disabled={locked} onClick={() => go("targets")}>Approved targets</button></li>
         <li className="settings-row"><div className="settings-row-content"><h3>Report and plan</h3><p className="supporting">Developers and above save a report, define clicks and expected text, then explicitly request review. Record session is linked from a saved report and requires target opt-in.</p>{data && <p>{data.reports.length} {data.reports.length === 1 ? "report" : "reports"} in the newest-100 window. Older reports may be outside this view.</p>}</div><button type="button" className="button button-secondary" disabled={locked} onClick={() => go("reports")}>Open reports</button></li>
         <li className="settings-row"><div className="settings-row-content"><h3>Get independent approval</h3><p className="supporting">A different admin or owner reviews the exact immutable plan before approving it.</p>{data && <p>{awaiting.length}{data.queue.hasMoreAwaiting ? "+" : ""} awaiting approval in the oldest-50 window.</p>}</div><button type="button" className="button button-secondary" disabled={locked} onClick={() => go("queue")}>Review requests</button></li>
-        <li className="settings-row"><div className="settings-row-content"><h3>Execute the approved plan</h3><p className="supporting">An operator starts the local worker and explicitly pairs developer-or-higher access for one run. It validates the approved plan through Mastra and runs the bounded browser test through Anchor.</p>{data && <p>{queued.length}{data.queue.hasMoreQueued ? "+" : ""} queued in the oldest-50 window. Worker availability is not reported.</p>}<p className="supporting">Hosted execution is not available yet. Pairing access alone does not start a browser.</p>{!workerAvailable && <p className="supporting">Worker pairing is unavailable in this workspace.</p>}</div>{writer && workerAvailable && <button type="button" className="button button-secondary" disabled={locked} onClick={() => go("worker")}>Open worker pairing</button>}</li>
+        <li className="settings-row"><div className="settings-row-content"><h3>Execute the approved plan</h3><p className="supporting">An operator starts a local dispatcher and pairs an explicit session allowance with developer-or-higher access. Independently approved plans are picked up automatically while that allowance remains valid. Mastra validates each plan before the bounded Anchor browser test.</p>{data && <p>{queued.length}{data.queue.hasMoreQueued ? "+" : ""} queued in the oldest-50 window. Check worker heartbeats above for reported availability.</p>}<p className="supporting">Hosted execution is not available yet. The operator must separately authorize paid execution.</p>{!workerAvailable && <p className="supporting">Worker pairing is unavailable in this workspace.</p>}</div>{writer && workerAvailable && <button type="button" className="button button-secondary" disabled={locked} onClick={() => go("worker")}>Open worker pairing</button>}</li>
         <li className="settings-row"><div className="settings-row-content"><h3>Inspect evidence and proposals</h3><p className="supporting">Open a run to compare expected assertions with recorded outcomes. A completed run can contain a mismatch. Available evidence has separate private review and sharing controls; stored patch proposals remain inert.</p></div><button type="button" className="button button-secondary" disabled={locked} onClick={() => go("runs")}>Inspect runs</button></li>
         <li className="settings-row"><div className="settings-row-content"><h3>Verify a fix</h3><p className="supporting">From an eligible original run, request verification against an approved fixed path with the same assertions. The new run needs its own independent approval. Compare recorded results in Runs.</p></div><button type="button" className="button button-secondary" disabled={locked} onClick={() => go("runs")}>Open verification in Runs</button></li>
       </ol>

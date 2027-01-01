@@ -10,7 +10,7 @@ export const create = mutation({
     const identity = await requireIdentity(ctx);
     const owned = await ctx.db.query("memberships").withIndex("by_subject_retained", (q) => q.eq("subject", identity.subject).eq("retainedForDeletion", undefined)).take(21);
     if (owned.length >= 20) throw new ConvexError("TEAM_LIMIT");
-    const teamId = await ctx.db.insert("teams", { name: bounded(args.name, 80, "NAME"), createdBy: identity.subject });
+    const teamId = await ctx.db.insert("teams", { name: bounded(args.name, 80, "NAME"), createdBy: identity.subject, spendingReservedMicros: 0 });
     await ctx.db.insert("memberships", { teamId, subject: identity.subject, role: "owner", ...memberProfile(identity) });
     await audit(ctx, teamId, identity.subject, "team.created", teamId);
     return teamId;
@@ -159,9 +159,9 @@ export const events = query({
   },
 });
 
-type DeletionBlocker = "members" | "targets" | "reports" | "runs" | "evidence" | "proposals" | "invitations" | "captures";
+type DeletionBlocker = "members" | "targets" | "reports" | "runs" | "evidence" | "proposals" | "invitations" | "captures" | "workers";
 async function deletionBlockers(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">, membershipId: Id<"memberships">): Promise<DeletionBlocker[]> {
-  const [members, target, report, run, evidence, proposal, invitation, capture] = await Promise.all([
+  const [members, target, report, run, evidence, proposal, invitation, capture, worker] = await Promise.all([
     ctx.db.query("memberships").withIndex("by_team_subject", q => q.eq("teamId", teamId)).take(2),
     ctx.db.query("targets").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
     ctx.db.query("reports").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
@@ -170,6 +170,7 @@ async function deletionBlockers(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">
     ctx.db.query("patchProposals").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
     ctx.db.query("invitations").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
     ctx.db.query("captures").withIndex("by_team_report", q => q.eq("teamId", teamId)).first(),
+    ctx.db.query("workers").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
   ]);
   const blockers: DeletionBlocker[] = [];
   if (members.length !== 1 || members[0]._id !== membershipId) blockers.push("members");
@@ -180,6 +181,7 @@ async function deletionBlockers(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">
   if (proposal) blockers.push("proposals");
   if (invitation) blockers.push("invitations");
   if (capture) blockers.push("captures");
+  if (worker) blockers.push("workers");
   return blockers;
 }
 

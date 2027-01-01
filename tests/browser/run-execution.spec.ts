@@ -89,6 +89,8 @@ for (const [scenario, explanation] of [
   ["stale", "thirty-minute claim window"],
   ["busy", "still owns this team's execution slot"],
   ["limit", "five-claim limit"],
+  ["budget", "shared lifetime $5 USD allowance"],
+  ["pricing", "spending balance or reviewed execution cost is unavailable"],
   ["invalid", "saved plan could not be confirmed"],
   ["denied", "access and execution requirements could not be confirmed"],
   ["foreign", "access and execution requirements could not be confirmed"],
@@ -174,6 +176,26 @@ test("recorded claim and terminal results replace the waiting view without fabri
 });
 
 for (const theme of ["light", "dark"] as const) {
+  for (const scenario of ["budget", "pricing"] as const) {
+    test(`${theme} ${scenario} blocker remains readable at 320px without execution controls`, async ({ page }) => {
+      await page.addInitScript(value => localStorage.setItem("reprorelay-theme", value), theme);
+      await page.setViewportSize({ width: 320, height: 1000 });
+      const errors: string[] = [];
+      page.on("pageerror", error => errors.push(error.message));
+      const broker = await availability(page);
+      await open(page, `runs-handoff-${scenario}`);
+      await expect(handoff(page)).toContainText(scenario === "budget" ? "shared lifetime $5 USD allowance" : "reviewed execution cost is unavailable");
+      await expect(handoff(page).getByRole("button", { name: "Check execution availability", exact: true })).toHaveCount(0);
+      await expect(handoff(page).getByText(command, { exact: true })).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const directory = ".impeccable/review/spending";
+      await mkdir(directory, { recursive: true });
+      await page.screenshot({ path: `${directory}/${theme}-320-${scenario}.png`, fullPage: true, animations: "disabled" });
+      expect(errors).toEqual([]);
+      expect(broker.calls).toEqual([]);
+      await readonly(page);
+    });
+  }
   for (const width of [1440, 1024, 390, 320]) {
     test(`${theme} handoff at ${width}px keeps keyboard focus, readable instructions and bounded width`, async ({ page }) => {
       const errors: string[] = [];

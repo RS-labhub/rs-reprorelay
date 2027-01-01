@@ -88,17 +88,70 @@ test("Factory is available from keyboard workspace search", async ({ page }) => 
 test("pending windows are bounded and never presented as team totals or worker readiness", async ({ page }) => {
   await open(page, "factory-many");
   await expect(page.getByText("50+ awaiting approval in the oldest-50 window.", { exact: true })).toBeVisible();
-  await expect(page.getByText("50+ queued in the oldest-50 window. Worker availability is not reported.", { exact: true })).toBeVisible();
+  await expect(page.getByText("50+ queued in the oldest-50 window. Check worker heartbeats above for reported availability.", { exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "Factory pending runs" }).getByRole("listitem")).toHaveCount(10);
   await expect(page.getByText(/Additional requests are omitted here/)).toBeVisible();
   await expect(page.getByText(/Hosted execution is not available yet/)).toBeVisible();
   await page.getByRole("button", { name: "Inspect factory transport" }).click();
   const value = JSON.parse(await page.getByLabel("Factory transport", { exact: true }).innerText());
   expect(value.writes).toBe(0);
-  expect(value.queries).toEqual([`reports:list:${team}`, `runs:queue:${team}`, `targets:list:${team}`]);
+  expect(value.queries).toEqual([`dispatch:overview:${team}`, `reports:list:${team}`, `runs:queue:${team}`, `targets:list:${team}`]);
 });
 
-for (const scenario of ["factory-error", "factory-error-targets", "factory-error-reports", "factory-error-runs", "factory-foreign-target", "factory-foreign-report", "factory-foreign-run"]) {
+for (const [scenario, heading] of [["factory-dispatch", "Waiting for approved work"], ["factory-dispatch-stale", "Heartbeat stale, presence unconfirmed"], ["factory-dispatch-expired", "Access expired"], ["factory-dispatch-stopped", "Stopped"], ["factory-dispatch-busy", "Run in progress"]]) {
+  test(`${scenario} shows reported availability and durable outcomes without executing`, async ({ page }) => {
+    await open(page, scenario);
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await expect(page.getByText("1 of 2 session claims consumed.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Completed, inspect assertions" })).toBeVisible();
+    if (scenario.includes("busy")) {
+      await expect(page.getByText(/Last recorded stage: Cleaning up browser session/)).toBeVisible();
+      await page.getByRole("button", { name: "Inspect active run" }).click();
+      await expect(page).toHaveURL(/tab=runs&run=synthetic_active_run/);
+    } else {
+      await page.getByRole("button", { name: "Inspect recorded run" }).click();
+      await expect(page).toHaveURL(/tab=runs&run=synthetic_completed_run/);
+    }
+    await page.getByRole("button", { name: "Inspect factory transport" }).click();
+    expect(JSON.parse(await page.getByLabel("Factory transport", { exact: true }).innerText()).writes).toBe(0);
+  });
+}
+
+test("missing dispatch backend hides execution data while preserving read-only workflow navigation", async ({ page }) => {
+  await open(page, "factory-error-dispatch");
+  await expect(page.getByText(/Worker availability is unavailable/)).toBeVisible();
+  await expect(page.getByRole("list", { name: "Execution workers" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "From report to verified result" })).toBeVisible();
+});
+
+test("heartbeat age updates without a backend mutation or automatic run expiry", async ({ page }) => {
+  await page.clock.install();
+  await open(page, "factory-dispatch-busy");
+  await page.clock.fastForward(1100);
+  await expect(page.getByRole("heading", { name: "Run in progress", exact: true })).toBeVisible();
+  await page.clock.fastForward(46_000);
+  await expect(page.getByRole("heading", { name: "Heartbeat stale, presence unconfirmed" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Inspect active run" })).toBeVisible();
+  await page.getByRole("button", { name: "Fail factory queries" }).click();
+  await expect(page.getByRole("list", { name: "Execution workers" })).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"]) for (const width of [1440, 390, 320]) {
+  test(`dispatch worker rows in ${theme} at ${width}px preserve layout and exact-run access`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(value => localStorage.setItem("reprorelay-theme", value), theme);
+    await open(page, "factory-dispatch-busy");
+    await expect(page.getByRole("heading", { name: "Run in progress", exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await mkdir(".impeccable/review/dispatch", { recursive: true });
+    await page.screenshot({ path: `.impeccable/review/dispatch/${theme}-${width}.png`, fullPage: true });
+    await page.getByRole("button", { name: "Inspect active run" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/tab=runs&run=synthetic_active_run/);
+  });
+}
+
+for (const scenario of ["factory-error", "factory-error-targets", "factory-error-reports", "factory-error-runs", "factory-foreign-target", "factory-foreign-report", "factory-foreign-run", "factory-foreign-dispatch"]) {
   test(`${scenario} hides team records and gives safe recovery guidance`, async ({ page }) => {
     await open(page, scenario);
     await expect(page.getByRole("heading", { name: "Factory unavailable" })).toBeVisible();

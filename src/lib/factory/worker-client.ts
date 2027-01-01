@@ -3,11 +3,13 @@ import { setTimeout as wait } from "node:timers/promises";
 import { z } from "zod";
 import type { RunResult } from "../domain/plan";
 import { sessionUpdateSchema, type SessionUpdate } from "../domain/session-recovery";
+import { dispatchPolicySchema, type DispatchPolicy, type ExecutionStage } from "../domain/dispatch";
 import { CAPABILITY_TTL_MS, localWorkerOrigin, MIN_WORKER_LIFETIME_MS, PAIRING_TTL_MS, REPORT_BUDGET_MS, teamIdSchema, WorkerError, workerErrorCodes, workerIdSchema, workerRunSchema, workerSecretSchema, type WorkerFailure, type WorkerRun } from "../domain/worker";
 
-const pairSchema = z.object({ requestId: workerIdSchema, comparison: z.string().regex(/^[A-F0-9]{4}-[A-F0-9]{4}$/), expiresAt: z.number().finite(), runId: teamIdSchema.optional() }).strict();
-const redemptionSchema = z.discriminatedUnion("status", [z.object({ status: z.literal("pending") }).strict(), z.object({ status: z.literal("approved"), capability: workerSecretSchema, teamId: teamIdSchema, expiresAt: z.number().finite(), runId: teamIdSchema.optional() }).strict()]);
-export interface PairingNotice { comparison: string; approvalUrl: string; expiresAt: number; runId?: string }
+const pairSchema = z.object({ requestId: workerIdSchema, comparison: z.string().regex(/^[A-F0-9]{4}-[A-F0-9]{4}$/), expiresAt: z.number().finite(), runId: teamIdSchema.optional(), dispatch: dispatchPolicySchema.optional() }).strict();
+const redemptionSchema = z.discriminatedUnion("status", [z.object({ status: z.literal("pending") }).strict(), z.object({ status: z.literal("approved"), capability: workerSecretSchema, teamId: teamIdSchema, expiresAt: z.number().finite(), runId: teamIdSchema.optional(), dispatch: dispatchPolicySchema.optional() }).strict()]);
+const acknowledgmentSchema = z.object({ ok: z.literal(true) }).strict();
+export interface PairingNotice { comparison: string; approvalUrl: string; expiresAt: number; runId?: string; dispatch?: DispatchPolicy }
 
 /** Node/CLI only. Proofs never enter URLs, stdout, environment variables, files, or child-process arguments. */
 export class LocalWorkerClient {
@@ -16,6 +18,7 @@ export class LocalWorkerClient {
   #expiresAt = 0;
   #attemptedPair = false;
   #runId?: string;
+  #dispatch?: DispatchPolicy;
   constructor(origin: string | undefined, private readonly http: typeof fetch = fetch) { this.#origin = localWorkerOrigin(origin); }
   toJSON(): Record<string, never> { return {}; }
 
@@ -53,18 +56,20 @@ export class LocalWorkerClient {
     return { status: response.status, value };
   }
 
-  async pair(notify: (notice: PairingNotice) => void, signal?: AbortSignal, runId?: string): Promise<{ teamId: string; expiresAt: number; runId?: string }> {
+  async pair(notify: (notice: PairingNotice) => void, signal?: AbortSignal, runId?: string, dispatch?: DispatchPolicy): Promise<{ teamId: string; expiresAt: number; runId?: string; dispatch?: DispatchPolicy }> {
     if (this.#attemptedPair) throw new WorkerError("INVALID_STATE");
     if (runId !== undefined && !teamIdSchema.safeParse(runId).success) throw new WorkerError("INVALID_REQUEST");
+    if (dispatch !== undefined && (!dispatchPolicySchema.safeParse(dispatch).success || runId !== undefined)) throw new WorkerError("INVALID_REQUEST");
     this.#attemptedPair = true;
     this.#runId = runId;
+    this.#dispatch = dispatch ? dispatchPolicySchema.parse(dispatch) : undefined;
     const proof = randomBytes(32).toString("base64url");
     let requestId: string | undefined;
     try {
-      const scope = runId === undefined ? {} : { runId };
+      const scope = { ...(runId === undefined ? {} : { runId }), ...(this.#dispatch ? { dispatch: this.#dispatch } : {}) };
       const created = await this.#post("pair", proof, scope, signal);
       const parsed = pairSchema.safeParse(created.value);
-      if (!parsed.success || parsed.data.runId !== runId || parsed.data.expiresAt <= Date.now() || parsed.data.expiresAt > Date.now() + PAIRING_TTL_MS + 1000) throw new WorkerError("INVALID_REQUEST");
+      if (!parsed.success || parsed.data.runId !== runId || parsed.data.dispatch?.maxRuns !== this.#dispatch?.maxRuns || parsed.data.expiresAt <= Date.now() || parsed.data.expiresAt > Date.now() + PAIRING_TTL_MS + 1000) throw new WorkerError("INVALID_REQUEST");
       const pair = parsed.data;
       requestId = pair.requestId;
       notify({ comparison: pair.comparison, expiresAt: pair.expiresAt, approvalUrl: `${this.#origin}/app?workerRequestId=${pair.requestId}`, ...scope });
@@ -72,7 +77,7 @@ export class LocalWorkerClient {
       while (!deadline.aborted) {
         const response = await this.#post("redeem", proof, { requestId }, deadline);
         const redeemed = redemptionSchema.safeParse(response.value);
-        if (!redeemed.success || (redeemed.data.status === "approved" && redeemed.data.runId !== runId)) throw new WorkerError("INVALID_REQUEST");
+        if (!redeemed.success || (redeemed.data.status === "approved" && (redeemed.data.runId !== runId || redeemed.data.dispatch?.maxRuns !== this.#dispatch?.maxRuns))) throw new WorkerError("INVALID_REQUEST");
         if (redeemed.data.status === "approved") {
           const { capability, expiresAt, teamId } = redeemed.data;
           if (response.status !== 200 || expiresAt - Date.now() < MIN_WORKER_LIFETIME_MS || expiresAt > Date.now() + CAPABILITY_TTL_MS + 1000) throw new WorkerError("REAUTH_REQUIRED");
@@ -95,6 +100,10 @@ export class LocalWorkerClient {
     if (!this.#capability || this.#expiresAt <= Date.now()) throw new WorkerError("INVALID_CREDENTIAL");
     return this.#capability;
   }
+  async #acknowledge(action: string, body: unknown): Promise<void> {
+    const { status, value } = await this.#post(action, this.#credential(), body);
+    if (status !== 200 || !acknowledgmentSchema.safeParse(value).success) throw new WorkerError("RECONCILE_REQUIRED");
+  }
   async claim(): Promise<WorkerRun | null> {
     if (this.#expiresAt - Date.now() < MIN_WORKER_LIFETIME_MS) throw new WorkerError("REAUTH_REQUIRED");
     const { value } = await this.#post("claim", this.#credential(), {});
@@ -102,15 +111,22 @@ export class LocalWorkerClient {
     if (!parsed.success || (parsed.data.run && this.#runId !== undefined && parsed.data.run.id !== this.#runId)) throw new WorkerError("RECONCILE_REQUIRED");
     return parsed.data.run;
   }
-  async complete(result: RunResult): Promise<void> { await this.#post("complete", this.#credential(), { result }); }
-  async fail(failureCode: WorkerFailure): Promise<void> { await this.#post("fail", this.#credential(), { failureCode }); }
-  async session(update: SessionUpdate): Promise<void> {
-    const { value } = await this.#post("session", this.#credential(), { update: sessionUpdateSchema.parse(update) });
-    if (!z.object({ ok: z.literal(true) }).strict().safeParse(value).success) throw new WorkerError("RECONCILE_REQUIRED");
+
+  async complete(result: RunResult): Promise<void> { await this.#acknowledge("complete", { result }); }
+  async fail(failureCode: WorkerFailure): Promise<void> { await this.#acknowledge("fail", { failureCode }); }
+  async session(update: SessionUpdate): Promise<void> { await this.#acknowledge("session", { update: sessionUpdateSchema.parse(update) }); }
+  async startDispatch(): Promise<void> { await this.#acknowledge("dispatch", {}); }
+  async heartbeat(): Promise<void> { await this.#acknowledge("heartbeat", {}); }
+  async progress(stage: ExecutionStage): Promise<void> {
+    try { await this.#acknowledge("progress", { stage }); }
+    catch { throw new WorkerError("RECONCILE_REQUIRED"); }
   }
   async revoke(): Promise<void> {
     const capability = this.#capability;
     this.#capability = undefined;
-    if (capability) { try { await this.#post("revoke", capability, {}); } catch { /* Closed/expired grants require no retry. */ } }
+    if (capability) {
+      if (this.#dispatch) { try { await this.#post("stop", capability, {}); } catch { /* Stale heartbeat is the availability backstop, never a run release. */ } }
+      try { await this.#post("revoke", capability, {}); } catch { /* Closed/expired grants require no retry. */ }
+    }
   }
 }

@@ -9,6 +9,9 @@ import { inspectObservation, lifecycleEvents, needsAttention, type RunEventKind,
 import { validateVerification } from "./lib/verification";
 import { notifyRunIssue } from "./lib/notifications";
 import { liveCapturePlan, sameCapturePlan } from "./lib/captures";
+import { authorizedWorker, claimWorker, finishWorker } from "./lib/dispatch";
+import { spendingAdmission, teamSpending, type SpendingBlock } from "./lib/spending";
+import { TEAM_LIFETIME_BUDGET_MICROS, validReservedSpending } from "../src/lib/domain/spending";
 import { expireRun } from "./lib/run-recovery";
 import { internal } from "./_generated/api";
 
@@ -17,7 +20,7 @@ const CLAIM_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_TEAM_CLAIMS = 5;
 const APPROVAL_FRESHNESS_MS = 30 * 60 * 1000;
 type ClaimedRun = Doc<"runs"> & { status: "running"; claimedBy: string; leaseUntil: number };
-type ExecutionBlock = "role" | "approval_required" | "not_queued" | "invalid_context" | "target_disabled" | "approval_stale" | "approver_unavailable" | "team_busy" | "claim_limit";
+type ExecutionBlock = "role" | "approval_required" | "not_queued" | "invalid_context" | "target_disabled" | "approval_stale" | "approver_unavailable" | "team_busy" | "claim_limit" | SpendingBlock;
 type ExecutionReadiness = { teamId: Id<"teams">; runId: Id<"runs">; status: Doc<"runs">["status"]; checkedAt: number; block: ExecutionBlock | null; canExecute: boolean };
 
 async function runClaimBlock(ctx: QueryCtx | MutationCtx, run: Doc<"runs">, now: number): Promise<ExecutionBlock | null> {
@@ -56,8 +59,19 @@ export const execution = query({
     if (!Number.isSafeInteger(checkedAt) || checkedAt < 0 || checkedAt > 8_640_000_000_000_000) throw new ConvexError("INVALID_REQUEST");
     // Client time makes this a refreshable advisory snapshot, never claim authority or worker presence.
     // claimNext independently rechecks every boundary with the mutation's authoritative clock.
-    const block = !can(membership.role, "run:execute") ? "role" : await runClaimBlock(ctx, run, checkedAt) ?? await teamClaimBlock(ctx, teamId, checkedAt);
+    const block = !can(membership.role, "run:execute") ? "role" : await runClaimBlock(ctx, run, checkedAt) ?? await teamClaimBlock(ctx, teamId, checkedAt) ?? await teamSpending(ctx, teamId, checkedAt);
     return { teamId, runId, status: run.status, checkedAt, block, canExecute: block === null };
+  },
+});
+
+export const spending = query({
+  args: { teamId: v.id("teams") },
+  returns: v.object({ teamId: v.id("teams"), currency: v.literal("USD"), limitMicros: v.number(), reservedMicros: v.union(v.number(), v.null()), remainingMicros: v.union(v.number(), v.null()) }),
+  handler: async (ctx, { teamId }): Promise<{ teamId: Id<"teams">; currency: "USD"; limitMicros: number; reservedMicros: number | null; remainingMicros: number | null }> => {
+    await requirePermission(ctx, teamId, "read");
+    const team = await ctx.db.get("teams", teamId);
+    const reservedMicros = validReservedSpending(team?.spendingReservedMicros) ? team.spendingReservedMicros : null;
+    return { teamId, currency: "USD", limitMicros: TEAM_LIFETIME_BUDGET_MICROS, reservedMicros, remainingMicros: reservedMicros === null ? null : TEAM_LIFETIME_BUDGET_MICROS - reservedMicros };
   },
 });
 
@@ -104,33 +118,49 @@ export const approve = mutation({
 });
 
 export const claimNext = mutation({
-  args: { teamId: v.id("teams"), runId: v.optional(v.id("runs")) },
-  handler: async (ctx, { teamId, runId }): Promise<ClaimedRun | null> => {
+  args: { teamId: v.id("teams"), runId: v.optional(v.id("runs")), workerId: v.optional(v.id("workers")) },
+  handler: async (ctx, { teamId, runId, workerId }): Promise<ClaimedRun | null> => {
     const { identity } = await requirePermission(ctx, teamId, "run:execute");
     const now = Date.now();
+    const worker = workerId ? await claimWorker(ctx, workerId, teamId) : null;
+    if (worker?.activeRunId) return null;
     const selected = runId ? await ctx.db.get("runs", runId) : null;
     if (runId && (!selected || selected.teamId !== teamId)) throw new ConvexError("NOT_FOUND");
     if (await teamClaimBlock(ctx, teamId, now)) return null;
+    const team = await ctx.db.get("teams", teamId);
+    if (!team) return null;
+    const admission = spendingAdmission(team, now);
+    if (!admission.reservation) return null;
     // Exact selection never falls back to a different run, even outside the generic queue window.
     const candidates = selected ? [selected] : await ctx.db.query("runs").withIndex("by_team_status", q => q.eq("teamId", teamId).eq("status", "queued")).take(20);
     for (const run of candidates) {
       if (await runClaimBlock(ctx, run, now)) continue;
+      // Keep reservations after every outcome, including uncertain execution. No refunds or resets.
+      const spendingReservation = admission.reservation;
       const leaseUntil = now + LEASE_MS;
       await ctx.scheduler.runAt(leaseUntil, internal.recovery.expireLease, { runId: run._id, leaseUntil });
-      await ctx.db.patch("runs", run._id, { status: "running", claimedBy: identity.subject, leaseUntil });
+      const dispatch = workerId ? { workerId, progress: { stage: "claimed" as const, at: now } } : {};
+      await ctx.db.patch("teams", teamId, { spendingReservedMicros: admission.totalReservedMicros });
+      await ctx.db.patch("runs", run._id, { status: "running", claimedBy: identity.subject, leaseUntil, spendingReservation, ...dispatch });
+      if (worker) await ctx.db.patch("workers", worker._id, { state: "busy", activeRunId: run._id, claims: worker.claims + 1, lastSeenAt: now });
       await audit(ctx, teamId, identity.subject, "run.claimed", run._id);
-      return { ...run, status: "running" as const, claimedBy: identity.subject, leaseUntil };
+      return { ...run, status: "running" as const, claimedBy: identity.subject, leaseUntil, spendingReservation, ...dispatch };
     }
     return null;
   },
 });
 
 export const complete = mutation({
-  args: { runId: v.id("runs"), result: runResult },
+  args: { runId: v.id("runs"), result: runResult, workerId: v.optional(v.id("workers")) },
   handler: async (ctx, args) => {
     const run = await ctx.db.get("runs", args.runId);
     if (!run) throw new ConvexError("NOT_FOUND");
     const { identity } = await requirePermission(ctx, run.teamId, "run:execute");
+    if (run.workerId !== args.workerId) throw new ConvexError("INVALID_LEASE");
+    if (args.workerId) {
+      const worker = await authorizedWorker(ctx, args.workerId);
+      if (worker.expiresAt <= Date.now() || worker.activeRunId !== run._id || run.progress?.stage !== "recording") throw new ConvexError("INVALID_LEASE");
+    }
     if (run.status !== "running" || run.claimedBy !== identity.subject || !run.leaseUntil || run.leaseUntil <= Date.now()) throw new ConvexError("INVALID_LEASE");
     if (run.browserSession && run.browserSession.state !== "closed") throw new ConvexError("SESSION_UNRESOLVED");
     await enabledTarget(ctx, run.targetId, run.teamId);
@@ -138,20 +168,24 @@ export const complete = mutation({
     const result = validateResult(run.plan, args.result);
     const completedAt = Date.now();
     await ctx.db.patch("runs", run._id, { status: "completed", result, completedAt });
+    await finishWorker(ctx, run, true);
     await audit(ctx, run.teamId, identity.subject, "run.completed", run._id);
     await notifyRunIssue(ctx, { ...run, status: "completed", result, completedAt });
   },
 });
 
 export const fail = mutation({
-  args: { runId: v.id("runs"), failureCode },
+  args: { runId: v.id("runs"), failureCode, workerId: v.optional(v.id("workers")) },
   handler: async (ctx, args) => {
     const run = await ctx.db.get("runs", args.runId);
     if (!run) throw new ConvexError("NOT_FOUND");
     const { identity } = await requirePermission(ctx, run.teamId, "run:execute");
+    if (run.workerId !== args.workerId) throw new ConvexError("INVALID_LEASE");
+    if (args.workerId) await authorizedWorker(ctx, args.workerId);
     if (run.status !== "running" || run.claimedBy !== identity.subject) throw new ConvexError("INVALID_LEASE");
     const completedAt = Date.now();
     await ctx.db.patch("runs", run._id, { status: "failed", failureCode: args.failureCode, completedAt });
+    await finishWorker(ctx, run, false);
     await audit(ctx, run.teamId, identity.subject, "run.failed", run._id);
     await notifyRunIssue(ctx, { ...run, status: "failed", failureCode: args.failureCode, completedAt });
   },
@@ -257,6 +291,7 @@ type InspectedRun = {
   runId: Id<"runs">; teamId: Id<"teams">; status: Doc<"runs">["status"];
   requestedAt: number; requestedBy: string; approvedBy: string | null; approvedAt: number | null;
   claimedBy: string | null; leaseUntil: number | null; completedAt: number | null;
+  progress?: Doc<"runs">["progress"];
   report: { title: string; description: string } | null;
   target: { name: string; origin: string; enabled: boolean } | null;
   plan: Doc<"runs">["plan"] | null; observation: RunObservation;
@@ -276,6 +311,7 @@ async function inspectRecord(ctx: QueryCtx, run: Doc<"runs">): Promise<Inspected
     runId: run._id, teamId: run.teamId, status: run.status, requestedAt: run._creationTime, requestedBy: run.requestedBy,
     approvedBy: run.approvedBy ?? null, approvedAt: run.approvedAt ?? null, claimedBy: run.claimedBy ?? null,
     leaseUntil: run.leaseUntil ?? null, completedAt: run.completedAt ?? null,
+    ...(plan && run.progress ? { progress: run.progress } : {}),
     report: plan && report ? { title: report.title, description: report.description } : null,
     target: plan && target ? { name: target.name, origin: target.origin, enabled: target.enabled } : null,
     plan, observation: inspectObservation({ status: run.status, plan, result: run.result, failureCode: run.failureCode }),

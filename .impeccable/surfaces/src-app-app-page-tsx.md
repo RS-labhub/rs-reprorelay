@@ -53,3 +53,7 @@ The addition inherits the approved Evidence Workspace world and does not introdu
 **FORM:** seed: none (pinned), user selected "Owner invitations (Recommended)"; inherit the existing Evidence Workspace and extend its operational forms without a new visual identity or decorative layout.
 
 **FINISH:** "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"
+
+Automatic execution extension requested on 2027-01-01: retain the current Factory composition and pairing form, adding a read-only execution panel for bounded worker registrations, heartbeat age, access expiry, consumed allowance, last reported execution stage and direct active/terminal run inspection.
+Dispatch acceptance: explicitly show the one-to-five session allowance before pairing approval; page loading never starts or pairs a worker, queued work never proves presence, stale heartbeat never releases a run, and pending/uncertain workspace navigation locks remain effective.
+The local CLI is a separately authorized executor with database membership checks and bounded claims; backend installation, live account/run mutations and paid execution remain separate gates.

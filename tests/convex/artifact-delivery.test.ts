@@ -3,7 +3,9 @@ import { convexTest } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
+import { installSyntheticExecutionPrice } from "../fixtures/execution-price";
 
+installSyntheticExecutionPrice();
 import { syntheticPng } from "../fixtures/evidence-png";
 import { mkdtemp, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";

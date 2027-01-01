@@ -35,6 +35,7 @@
     "test:live:notifications:delivery": "bun tests/live/notifications.mjs --delivery",
     "test:live:workflow-readiness": "bun tests/live/workflow-readiness.ts",
     "test:pipeline": "vitest run --config vitest.pipeline.config.ts",
+    "factory:dispatch": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/factory-dispatch.ts",
     "artifact:deliver": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/artifact-deliver.ts"
   },
   "dependencies": {

@@ -14,23 +14,32 @@ function client(token: string): ConvexHttpClient {
 }
 
 const backend: WorkerBackend = {
-  async session(token, runId, update) { await client(token).mutation(api.recovery.session, { runId: runId as Id<"runs">, update }); },
+  async session(token, runId, update, workerId) { await client(token).mutation(api.recovery.session, { runId: runId as Id<"runs">, update, ...(workerId ? { workerId: workerId as Id<"workers"> } : {}) }); },
   async teams(token) {
     const memberships = await client(token).query(api.teams.mine, {});
     return memberships.flatMap(({ team, role }) => team ? [{ id: team._id, name: team.name, role }] : []);
   },
-  async claim(token, teamId, runId) {
-    const run = await client(token).mutation(api.runs.claimNext, { teamId: teamId as Id<"teams">, ...(runId === undefined ? {} : { runId: runId as Id<"runs"> }) });
+  async claim(token, teamId, runId, workerId) {
+    const run = await client(token).mutation(api.runs.claimNext, { teamId: teamId as Id<"teams">, ...(runId === undefined ? {} : { runId: runId as Id<"runs"> }), ...(workerId ? { workerId: workerId as Id<"workers"> } : {}) });
     return run ? { id: run._id, plan: run.plan, leaseUntil: run.leaseUntil } : null;
   },
-  async complete(token, runId, result) { await client(token).mutation(api.runs.complete, { runId: runId as Id<"runs">, result }); },
-  async fail(token, runId, failureCode) { await client(token).mutation(api.runs.fail, { runId: runId as Id<"runs">, failureCode }); },
+  async complete(token, runId, result, workerId) { await client(token).mutation(api.runs.complete, { runId: runId as Id<"runs">, result, ...(workerId ? { workerId: workerId as Id<"workers"> } : {}) }); },
+  async fail(token, runId, failureCode, workerId) { await client(token).mutation(api.runs.fail, { runId: runId as Id<"runs">, failureCode, ...(workerId ? { workerId: workerId as Id<"workers"> } : {}) }); },
+  dispatch: {
+    async register(token, teamId, policy, expiresAt) { return client(token).mutation(api.dispatch.register, { teamId: teamId as Id<"teams">, ...policy, expiresAt }); },
+    async heartbeat(token, workerId) { await client(token).mutation(api.dispatch.heartbeat, { workerId: workerId as Id<"workers"> }); },
+    async progress(token, workerId, runId, stage) {
+      if (stage === "claimed") throw new WorkerError("INVALID_REQUEST");
+      await client(token).mutation(api.dispatch.progress, { workerId: workerId as Id<"workers">, runId: runId as Id<"runs">, stage });
+    },
+    async stop(token, workerId) { await client(token).mutation(api.dispatch.stop, { workerId: workerId as Id<"workers"> }); },
+  },
 };
 
 interface BrokerOwner { pid: number; revision: number; configuration: string; broker: WorkerBroker }
 // A process-wide owner shared across Next route bundles, not independent module-local capability maps.
 const globalBroker = globalThis as typeof globalThis & { __reprorelayLocalWorker?: BrokerOwner };
-const revision = 4;
+const revision = 5;
 
 export function localWorkerBroker(): WorkerBroker {
   const configuration = JSON.stringify([process.env.REPRORELAY_WORKER_ORIGIN, process.env.NEXT_PUBLIC_CONVEX_URL, process.env.WORKOS_CLIENT_ID]);

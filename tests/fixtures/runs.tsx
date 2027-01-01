@@ -48,7 +48,7 @@ export function RunsFixture({ scenario }: { scenario: string }) {
     let listState = scenario === "runs-missing" ? "error" : scenario === "runs-loading" ? "loading" : "ready";
     let detailState = scenario === "runs-detail-missing" ? "error" : scenario === "runs-detail-loading" ? "loading" : "ready";
     let executionState = scenario === "runs-handoff-denied" ? "error" : scenario === "runs-handoff-loading" ? "loading" : "ready";
-    let executionBlock: string | null = scenario === "runs-handoff-viewer" ? "role" : scenario === "runs-handoff-stale" ? "approval_stale" : scenario === "runs-handoff-busy" ? "team_busy" : scenario === "runs-handoff-limit" ? "claim_limit" : scenario === "runs-handoff-invalid" ? "invalid_context" : null;
+    let executionBlock: string | null = scenario === "runs-handoff-viewer" ? "role" : scenario === "runs-handoff-stale" ? "approval_stale" : scenario === "runs-handoff-busy" ? "team_busy" : scenario === "runs-handoff-limit" ? "claim_limit" : scenario === "runs-handoff-budget" ? "budget_exhausted" : scenario === "runs-handoff-pricing" ? "budget_unavailable" : scenario === "runs-handoff-invalid" ? "invalid_context" : null;
     let memberId = "synthetic_summary_member";
     let memberRole = scenario.includes("viewer") ? "viewer" : "owner";
     let memberState = "ready";

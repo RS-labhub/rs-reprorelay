@@ -443,3 +443,8 @@ Test keyboard navigation, focus, narrow screens, long names, empty teams, denied
 
 The worker screenshot authorization page at `/app/artifact` inherits the same Evidence Workspace panels, neutral theme tokens, Hanken Grotesk/Commit Mono and existing consequence-confirmation dialog.
 It presents the public comparison phrase and exact team/run/step/fingerprint, an unchecked quarantine acknowledgment and a separate confirmation; reconciliation explicitly authorizes metadata only, and uncertain writes remove further actions until status is reloaded.
+
+The automatic-dispatch extension retains the incumbent Factory panels, structured rows, typography and neutral palette.
+Its execution panel distinguishes recorded worker state, heartbeat age, access deadline and last reported stage, with direct inspection actions rather than simulated progress or an execution button in the overview.
+Worker pairing discloses the exact session allowance before the existing unchecked attestation and explicit access approval.
+Inline review of synthetic desktop and narrow-screen light/dark captures found the dispatch rows legible and within the document width; the local browser checks cover keyboard exact-run navigation and both-theme layouts without a new visual direction or independent-review claim.

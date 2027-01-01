@@ -3,6 +3,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit, requirePermission } from "./lib/auth";
 import { expireRun } from "./lib/run-recovery";
+import { authorizedWorker } from "./lib/dispatch";
 import { CLEANUP_RESERVATION_MS, MAX_CLEANUP_ATTEMPTS, providerSessionIdSchema, RECONCILE_BATCH_SIZE, sessionUpdateSchema } from "../src/lib/domain/session-recovery";
 
 const scope = { teamId: v.id("teams"), runId: v.id("runs") };
@@ -21,12 +22,13 @@ async function scopedRun(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">, runId
 }
 
 export const session = mutation({
-  args: { runId: v.id("runs"), update: v.union(v.object({ phase: v.literal("creating") }), v.object({ phase: v.literal("created"), sessionId: v.string() }), v.object({ phase: v.literal("closed") })) },
-  handler: async (ctx, { runId, update }): Promise<void> => {
+  args: { runId: v.id("runs"), workerId: v.optional(v.id("workers")), update: v.union(v.object({ phase: v.literal("creating") }), v.object({ phase: v.literal("created"), sessionId: v.string() }), v.object({ phase: v.literal("closed") })) },
+  handler: async (ctx, { runId, workerId, update }): Promise<void> => {
     const run = await ctx.db.get("runs", runId);
     if (!run) throw new ConvexError("NOT_FOUND");
     const { identity } = await requirePermission(ctx, run.teamId, "run:execute");
-    if (run.claimedBy !== identity.subject) throw new ConvexError("INVALID_LEASE");
+    if (run.claimedBy !== identity.subject || run.workerId !== workerId) throw new ConvexError("INVALID_LEASE");
+    if (workerId) await authorizedWorker(ctx, workerId);
     if (!sessionUpdateSchema.safeParse(update).success) throw new ConvexError("INVALID_REQUEST");
     const current = run.browserSession;
     if (update.phase === "creating") {

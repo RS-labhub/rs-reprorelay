@@ -7,12 +7,17 @@ import { convexTest } from "convex-test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { chromium, type Browser } from "playwright";
 import { api, internal } from "../../convex/_generated/api";
-import { handleSessionRecovery } from "../../src/lib/factory/session-recovery";
 import type { Id } from "../../convex/_generated/dataModel";
 import schema from "../../convex/schema";
+import { installSyntheticExecutionPrice } from "../fixtures/execution-price";
+
+installSyntheticExecutionPrice();
 import type { ReproductionPlan } from "../../src/lib/domain/plan";
 import { executeInContext } from "../../src/lib/factory/browser-runner";
 import { executeWorkerOnce, type WorkerOperations } from "../../src/lib/factory/worker-once";
+import { WorkerBroker, type WorkerBackend } from "../../src/lib/factory/worker-broker";
+import { dispatchApprovedRuns } from "../../src/lib/factory/worker-dispatch";
+import { handleSessionRecovery } from "../../src/lib/factory/session-recovery";
 import { ArtifactCapture, prepareWorkerArtifact } from "../../src/lib/factory/worker-artifact";
 import { mastra } from "../../src/mastra";
 
@@ -431,6 +436,7 @@ describe("no-spend local browser plus mocked Convex pipeline", () => {
     expect(after.events.map(event => event.kind)).toEqual(["run.requested", "run.approved", "run.claimed", "run.expired"]);
     expect(attempt.calls).toEqual({ claim: 1, validate: 1, execute: 1, complete: 1, fail: 0, contextsClosed: 1 });
   });
+
   it("reconciles an interrupted local browser and its synthetic orphan without replaying the plan", async () => {
     const h = await setup();
     await h.reviewer.mutation(api.runs.approve, { runId: h.runId });
@@ -475,5 +481,58 @@ describe("no-spend local browser plus mocked Convex pipeline", () => {
     expect(await h.viewer.query(api.runs.get, { runId: h.runId })).toMatchObject({ failureCode: "lease_expired", status: "failed" });
     expect((await h.viewer.query(api.runs.get, { runId: next })).status).toBe("queued");
     expect(executions).toBe(1); expect(claim).toHaveBeenCalledTimes(1);
+  });
+
+  it("automatically dispatches a newly approved plan through the broker to local Chrome and records its outcome", async () => {
+    const h = await setup();
+    let claims = 0, executions = 0, closed = 0;
+    let executionError: unknown;
+    const backend: WorkerBackend = {
+      teams: async () => [{ id: h.teamId, name: "Synthetic pipeline", role: "developer" }],
+      claim: async (_token, teamId, _runId, workerId) => {
+        claims++;
+        const run = await h.worker.mutation(api.runs.claimNext, { teamId: teamId as Id<"teams">, workerId: workerId as Id<"workers"> });
+        if (!run && claims === 1) {
+          expect((await h.viewer.query(api.runs.get, { runId: h.runId })).status).toBe("awaiting_approval");
+          await h.reviewer.mutation(api.runs.approve, { runId: h.runId });
+        }
+        return run ? { id: run._id, plan: run.plan, leaseUntil: run.leaseUntil } : null;
+      },
+      complete: async (_token, runId, result, workerId) => { await h.worker.mutation(api.runs.complete, { runId: runId as Id<"runs">, result, workerId: workerId as Id<"workers"> }); },
+      fail: async (_token, runId, failureCode, workerId) => { await h.worker.mutation(api.runs.fail, { runId: runId as Id<"runs">, failureCode, workerId: workerId as Id<"workers"> }); },
+      dispatch: {
+        register: async (_token, teamId, policy, expiresAt) => h.worker.mutation(api.dispatch.register, { teamId: teamId as Id<"teams">, ...policy, expiresAt }),
+        heartbeat: async (_token, workerId) => { await h.worker.mutation(api.dispatch.heartbeat, { workerId: workerId as Id<"workers"> }); },
+        progress: async (_token, workerId, runId, stage) => { if (stage === "claimed") throw new Error("INVALID_TEST_STAGE"); await h.worker.mutation(api.dispatch.progress, { workerId: workerId as Id<"workers">, runId: runId as Id<"runs">, stage }); },
+        stop: async (_token, workerId) => { await h.worker.mutation(api.dispatch.stop, { workerId: workerId as Id<"workers"> }); },
+      },
+    };
+    const broker = new WorkerBroker(backend), proof = "p".repeat(43);
+    const pair = broker.create(proof, undefined, { maxRuns: 1 });
+    await broker.approve(pair.requestId, pair.comparison, h.teamId, { subject: "user_pipelineWorker", sessionId: "synthetic", accessToken: "synthetic", expiresAt: Date.now() + 600_000 });
+    const grant = broker.redeem(pair.requestId, proof);
+    if (grant.status !== "approved") throw new Error("SYNTHETIC_PAIRING_FAILED");
+    const client = { startDispatch: () => broker.startDispatch(grant.capability), heartbeat: () => broker.heartbeat(grant.capability), claim: () => broker.claim(grant.capability), complete: (result: Parameters<WorkerOperations["complete"]>[0]) => broker.complete(grant.capability, result), fail: (code: Parameters<WorkerOperations["fail"]>[0]) => broker.fail(grant.capability, code), progress: (stage: Parameters<typeof broker.progress>[1]) => broker.progress(grant.capability, stage) };
+    const count = await dispatchApprovedRuns(client, { maxRuns: 1 }, grant.expiresAt, async plan => {
+      const workflow = await mastra.getWorkflow("reproductionWorkflow").createRun();
+      const validated = await workflow.start({ inputData: plan });
+      if (validated.status !== "success") throw new Error("SYNTHETIC_PREFLIGHT_FAILED");
+      return validated.result;
+    }, async (plan, _outputDir, _signal, cleanup) => {
+      if (!browser) throw new Error("LOCAL_BROWSER_UNAVAILABLE");
+      executions++;
+      const context = await browser.newContext({ serviceWorkers: "block", acceptDownloads: false });
+      context.on("request", request => browserRequests.push(request.url()));
+      const outputDir = await mkdtemp(resolve(artifactRoot, "automatic-dispatch-"));
+      try { return await executeInContext(context, { ...plan, origin: localOrigin }, outputDir, "local-fixture"); }
+      catch (error) { executionError = error; throw error; }
+      finally { try { await cleanup(); } finally { await context.close(); closed++; } }
+    }, AbortSignal.timeout(20_000)).catch(error => { throw executionError ?? error; });
+    expect({ count, claims, executions, closed }).toEqual({ count: 1, claims: 2, executions: 1, closed: 1 });
+    const detail = await h.viewer.query(api.runs.inspect, { teamId: h.teamId, runId: h.runId });
+    expect(detail.run).toMatchObject({ status: "completed", observation: { kind: "assertion_mismatch" }, progress: { stage: "recording" } });
+    expect(detail.events.map(event => event.kind)).toEqual(["run.requested", "run.approved", "run.claimed", "run.validating", "run.executing", "run.cleanup", "run.recording", "run.completed"]);
+    expect((await h.viewer.query(api.dispatch.overview, { teamId: h.teamId })).workers[0]).toMatchObject({ claims: 1, maxRuns: 1, state: "stopped", activeRunId: null });
+    await broker.stopDispatch(grant.capability); broker.revoke(grant.capability);
   });
 });

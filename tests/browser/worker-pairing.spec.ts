@@ -5,7 +5,7 @@ const base = `http://127.0.0.1:${process.env.REPRORELAY_UI_FIXTURE_PORT || 3103}
 const requestId = "p".repeat(22);
 const teams = [{ id: "teamfixture", name: "Checkout engineering", role: "developer" }, { id: "otherteamfixture", name: "Platform reliability", role: "admin" }];
 function pending() { return { requestId, comparison: "AAAA-BBBB", expiresAt: Date.now() + 120_000, state: "pending", teams, teamId: null as string | null, accessExpiresAt: null as number | null, executionEnabled: false }; }
-type Context = ReturnType<typeof pending> & { runId?: string };
+type Context = ReturnType<typeof pending> & { runId?: string; dispatch?: { maxRuns: number } };
 
 async function mockBroker(page: Page, options: { context?: Partial<Context>; readError?: string; approveError?: string; lostApproval?: boolean; lostRevocation?: boolean; holdApproval?: boolean } = {}) {
   let context = { ...pending(), ...options.context };
@@ -55,6 +55,20 @@ async function selectTeam(page: Page, name = "Checkout engineering") {
 async function attest(page: Page) { await page.getByRole("checkbox", { name: /I compared this phrase/ }).check(); }
 async function approve(page: Page) { await selectTeam(page); await attest(page); await page.getByRole("button", { name: "Approve worker access", exact: true }).click(); }
 async function revokeDialog(page: Page) { await page.getByRole("button", { name: "Revoke local access", exact: true }).click(); }
+
+test("automatic dispatch pairing discloses the exact allowance before explicit confirmation", async ({ page }) => {
+  const broker = await mockBroker(page, { context: { dispatch: { maxRuns: 2 } } });
+  await open(page);
+  await expect(page.getByRole("heading", { name: "Automatic execution allowance" })).toBeVisible();
+  await expect(page.getByText(/At most 2 paid browser sessions/)).toBeVisible();
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /authorize automatic dispatch for the selected team/ })).toBeVisible();
+  expect(broker.calls.map(call => call.action)).toEqual(["pairing"]);
+  await approve(page);
+  await expect(page.getByRole("heading", { name: "Worker access approved", exact: true })).toBeVisible();
+  expect(broker.calls.filter(call => call.action === "approve")).toHaveLength(1);
+  expect(broker.calls.some(call => ["claim", "dispatch", "progress"].includes(call.action))).toBe(false);
+});
 
 test("CLI deep links only read context and require explicit team and unchecked phrase confirmation", async ({ page }) => {
   const broker = await mockBroker(page);
@@ -149,10 +163,10 @@ for (const code of ["DISABLED", "PAIRING_UNAVAILABLE", "FORBIDDEN", "UNAUTHENTIC
 
 test("expiry removes approval without recreating a request or polling", async ({ page }) => {
   await page.clock.install();
-  const broker = await mockBroker(page, { context: { expiresAt: Date.now() + 3000 } });
+  const broker = await mockBroker(page, { context: { expiresAt: Date.now() + 120_000 } });
   await open(page);
   await selectTeam(page); await attest(page);
-  await page.clock.fastForward(4000);
+  await page.clock.fastForward(121_000);
   await expect(page.getByRole("heading", { name: "This request has expired" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve worker access" })).toHaveCount(0);
   expect(broker.calls).toHaveLength(1);

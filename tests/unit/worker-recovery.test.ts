@@ -34,7 +34,7 @@ describe("run-bound worker session observations", () => {
     await expect(broker.complete(capability, { assertions: [{ step: 0, passed: true }] })).rejects.toThrow("RECONCILE_REQUIRED");
     await broker.session(capability, { phase: "closed" });
     await broker.complete(capability, { assertions: [{ step: 0, passed: true }] });
-    expect(backend.session).toHaveBeenNthCalledWith(2, "synthetic-only-token", "runfixture", { phase: "created", sessionId: "fixture-session" });
+    expect(backend.session).toHaveBeenNthCalledWith(2, "synthetic-only-token", "runfixture", { phase: "created", sessionId: "fixture-session" }, undefined);
     expect(backend.complete).toHaveBeenCalledTimes(1);
   });
   it("bounds ambiguous writes, rejects overlap and permits only cleanup observations afterward", async () => {

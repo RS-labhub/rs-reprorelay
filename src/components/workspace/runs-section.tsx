@@ -7,6 +7,7 @@ import { participantLabels } from "@/lib/ui/participant-labels";
 import { observationLabels, runEventLabels, runStateLabels, runStates, type RunObservationKind, type RunHistoryFilter, type RunState } from "@/lib/domain/run-inspection";
 import type { ReadState, RunHistoryData, RunInspectionData, VisibleMembership } from "./types";
 import { RecordedTime, RunHistoryList, validRunHistory } from "./run-history";
+import { executionStageLabels } from "@/lib/domain/dispatch";
 
 type RunId = RunInspectionData["run"]["runId"];
 export type RunsSectionProps = {
@@ -56,6 +57,7 @@ function RunDetails({ data: { run, events, hasMoreEvents, omittedEvents }, rende
   const unmet = run.observation.kind === "assertion_mismatch" ? run.plan?.actions.flatMap((action, index) => action.kind === "assert_text" && run.observation.assertions?.some(assertion => assertion.step === index && !assertion.passed) ? [{ ...action, step: index + 1 }] : []) ?? [] : [];
   return <>
     <h3 className="run-detail-title">{run.report?.title ?? "Report unavailable"}</h3>
+    {run.status === "running" && run.progress && <div role="status"><p>Last recorded stage: {executionStageLabels[run.progress.stage]}.</p><p className="supporting">Reported at <RecordedTime value={run.progress.at} />. Stages describe worker reports, not individual browser-step results or confirmed current activity.</p></div>}
     <section className="run-observation" aria-labelledby="run-outcome-heading">
       <h3 id="run-outcome-heading">Run outcome</h3>
       <p role="status" className={`run-outcome run-outcome-${observationTone(run.observation.kind)}`}>{observationLabels[run.observation.kind]}</p>

@@ -5,6 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import schema from "../../convex/schema";
+import { installSyntheticExecutionPrice } from "../fixtures/execution-price";
+
+installSyntheticExecutionPrice();
 import { WorkerBroker, type WorkerBackend, type WorkerSession } from "../../src/lib/factory/worker-broker";
 import { executeWorkerOnce, type WorkerOperations } from "../../src/lib/factory/worker-once";
 import { WorkerError } from "../../src/lib/domain/worker";

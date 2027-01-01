@@ -3,6 +3,9 @@ import { convexTest } from "convex-test";
 import { describe, expect, it, vi } from "vitest";
 import { api } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
+import { installSyntheticExecutionPrice } from "../fixtures/execution-price";
+
+installSyntheticExecutionPrice();
 import { notifyRunIssue } from "../../convex/lib/notifications";
 import * as delivery from "../../convex/lib/notifications";
 import * as auth from "../../convex/lib/auth";

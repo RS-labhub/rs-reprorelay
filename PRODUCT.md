@@ -18,7 +18,8 @@ R's ReproRelay helps software teams turn a bug report into a repeatable browser 
 A developer writes the steps and expected results, a second teammate approves the plan, and the team reviews the recorded outcomes before deciding what to fix.
 Evolve into a software factory with patch proposals, never silent auto-merges or deployments.
 The intended factory automatically dispatches independently approved plans, executes bounded browser work and records results within explicit execution and spending limits.
-The current Factory screen is a workflow overview; it does not implement automatic dispatch, and an operator must still start and pair the single-run local worker.
+Factory includes a locally implemented bounded dispatcher: an operator starts and pairs an explicit session allowance, then independently approved plans can be claimed automatically while that access remains valid.
+Worker heartbeats, recorded execution stages and durable outcomes are locally implemented; backend installation and real paid stored-workflow acceptance remain separate milestones.
 
 ## Product Story and Examples
 The product story covers reporting, independent approval, and reviewing test outcomes to assess fixes with equal clarity.

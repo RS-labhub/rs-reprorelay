@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { resultSchema } from "../domain/plan";
 import { sessionUpdateSchema } from "../domain/session-recovery";
+import { dispatchPolicySchema, executionStageSchema } from "../domain/dispatch";
 import { bounded, localWorkerOrigin, teamIdSchema, WorkerError, workerFailureSchema, workerIdSchema, workerSecretSchema } from "../domain/worker";
 import type { WorkerBroker, WorkerSession } from "./worker-broker";
 
 type Environment = Record<string, string | undefined>;
 const emptySchema = z.object({}).strict();
-const pairSchema = z.object({ runId: teamIdSchema.optional() }).strict();
+const pairSchema = z.object({ runId: teamIdSchema.optional(), dispatch: dispatchPolicySchema.optional() }).strict().refine(value => !(value.runId && value.dispatch));
 const requestSchema = z.object({ requestId: workerIdSchema }).strict();
 const approvalSchema = requestSchema.extend({ comparison: z.string().regex(/^[A-F0-9]{4}-[A-F0-9]{4}$/), teamId: teamIdSchema }).strict();
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
@@ -79,7 +80,7 @@ export async function handleWorkerCli(request: Request, action: string, broker: 
     const secret = credential(request);
     const body = await json(request);
     switch (action) {
-      case "pair": return response(broker.create(secret, pairSchema.parse(body).runId), 201);
+      case "pair": { const scope = pairSchema.parse(body); return response(broker.create(secret, scope.runId, scope.dispatch), 201); }
       case "redeem": {
         const { requestId } = requestSchema.parse(body);
         const grant = broker.redeem(requestId, secret);
@@ -93,6 +94,11 @@ export async function handleWorkerCli(request: Request, action: string, broker: 
       }
       case "session": await broker.session(secret, z.object({ update: sessionUpdateSchema }).strict().parse(body).update); break;
       case "complete": await broker.complete(secret, z.object({ result: resultSchema }).strict().parse(body).result); break;
+      case "session": await broker.session(secret, z.object({ update: sessionUpdateSchema }).strict().parse(body).update); break;
+      case "dispatch": emptySchema.parse(body); if (env.REPRORELAY_ENABLE_ANCHOR !== "true") throw new WorkerError("DISABLED"); await broker.startDispatch(secret); break;
+      case "heartbeat": emptySchema.parse(body); if (env.REPRORELAY_ENABLE_ANCHOR !== "true") throw new WorkerError("DISABLED"); await broker.heartbeat(secret); break;
+      case "progress": await broker.progress(secret, z.object({ stage: executionStageSchema }).strict().parse(body).stage); break;
+      case "stop": emptySchema.parse(body); await broker.stopDispatch(secret); break;
       case "fail": await broker.fail(secret, z.object({ failureCode: workerFailureSchema }).strict().parse(body).failureCode); break;
       case "revoke": emptySchema.parse(body); broker.revoke(secret); break;
       default: throw new WorkerError("INVALID_REQUEST");

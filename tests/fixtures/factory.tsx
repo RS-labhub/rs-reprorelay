@@ -58,8 +58,13 @@ export function FactoryFixture({ scenario }: { scenario: string }) {
           });
           const count = scenario === "factory-many" ? 50 : 1;
           const queue: FactoryData["queue"] = { canManage: role === "owner" || role === "admin", awaiting: empty || scenario.includes("no-target") ? [] : Array.from({ length: count }, (_, i) => entry("awaiting_approval", i)), queued: empty || scenario.includes("no-target") || scenario === "factory-awaiting" ? [] : Array.from({ length: count }, (_, i) => entry("queued", i)), hasMoreAwaiting: count === 50, hasMoreQueued: count === 50 };
-          if (!["targets:list", "reports:list", "runs:queue"].includes(name)) throw new Error("Unexpected factory query");
-          const value = name === "targets:list" ? targets : name === "reports:list" ? reports : queue;
+          const dispatch: NonNullable<FactoryData["dispatch"]> = {
+            teamId: scenario === "factory-foreign-dispatch" ? foreign : current, hasMoreWorkers: false, hasMoreOutcomes: false,
+            workers: scenario.includes("dispatch") ? [{ workerId: "synthetic_worker" as Id<"workers">, teamId: current, state: scenario.includes("stopped") ? "stopped" : scenario.includes("busy") ? "busy" : "waiting", claims: 1, maxRuns: 2, lastSeenAt: Date.now() - (scenario.includes("stale") ? 60_000 : 0), expiresAt: Date.now() + (scenario.includes("expired") ? -1 : 500_000), activeRunId: scenario.includes("busy") ? "synthetic_active_run" as Id<"runs"> : null, progress: scenario.includes("busy") ? { stage: "cleanup", at: Date.now() } : null }] : [],
+            outcomes: scenario.includes("dispatch") ? [{ runId: "synthetic_completed_run" as Id<"runs">, status: "completed", completedAt: Date.now(), failureCode: null }] : [],
+          };
+          if (!["targets:list", "reports:list", "runs:queue", "dispatch:overview"].includes(name)) throw new Error("Unexpected factory query");
+          const value = name === "targets:list" ? targets : name === "reports:list" ? reports : name === "dispatch:overview" ? dispatch : queue;
           cache.set(key, value);
           return value;
         },

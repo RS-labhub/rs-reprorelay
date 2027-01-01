@@ -3,29 +3,38 @@ import type { Role } from "../domain/permissions";
 import type { PairingContext } from "../domain/worker-pairing";
 import { sessionUpdateSchema, type SessionUpdate } from "../domain/session-recovery";
 import { buildPlan, validateResult, type RunResult } from "../domain/plan";
+import { dispatchPolicySchema, executionStageSchema, type DispatchPolicy, type ExecutionStage } from "../domain/dispatch";
 import { bounded, CAPABILITY_TTL_MS, MIN_WORKER_LIFETIME_MS, PAIRING_TTL_MS, REPORT_BUDGET_MS, teamIdSchema, TOKEN_SAFETY_MS, WorkerError, workerFailureSchema, workerRunSchema, workerSecretSchema, type WorkerFailure, type WorkerRun } from "../domain/worker";
 
 export interface WorkerTeam { id: string; name: string; role: Role }
 export interface WorkerSession { subject: string; sessionId: string; accessToken: string; expiresAt: number }
 export interface WorkerBackend {
   teams(token: string): Promise<WorkerTeam[]>;
-  claim(token: string, teamId: string, runId?: string): Promise<WorkerRun | null>;
-  complete(token: string, runId: string, result: RunResult): Promise<void>;
-  fail(token: string, runId: string, code: WorkerFailure): Promise<void>;
-  session?(token: string, runId: string, update: SessionUpdate): Promise<void>;
+  claim(token: string, teamId: string, runId?: string, workerId?: string): Promise<WorkerRun | null>;
+  complete(token: string, runId: string, result: RunResult, workerId?: string): Promise<void>;
+  fail(token: string, runId: string, code: WorkerFailure, workerId?: string): Promise<void>;
+  session?(token: string, runId: string, update: SessionUpdate, workerId?: string): Promise<void>;
+  dispatch?: {
+    register(token: string, teamId: string, policy: DispatchPolicy, expiresAt: number): Promise<string>;
+    heartbeat(token: string, workerId: string): Promise<void>;
+    progress(token: string, workerId: string, runId: string, stage: ExecutionStage): Promise<void>;
+    stop(token: string, workerId: string): Promise<void>;
+  };
 }
 type PairState = "pending" | "approving" | "approved" | "redeemed";
 interface Pair {
   requestId: string; comparison: string; expiresAt: number; proof: Buffer; state: PairState;
   runId?: string;
+  dispatch?: DispatchPolicy;
   sessionId?: string; credential?: WorkerSession; teamId?: string; grantKey?: string; accessExpiresAt?: number;
 }
 interface Grant {
   session: WorkerSession; teamId: string; expiresAt: number; runId?: string;
+  dispatch?: DispatchPolicy; workerId?: string; claims?: number;
   sessionPhase?: "creating" | "active" | "closed" | "uncertain"; sessionBusy?: boolean;
-  state: "ready" | "claiming" | "claimed" | "uncertain"; run?: WorkerRun;
+  state: "ready" | "claiming" | "claimed" | "reporting" | "uncertain"; run?: WorkerRun;
 }
-export type Redemption = { status: "pending" } | { status: "approved"; capability: string; teamId: string; expiresAt: number; runId?: string };
+export type Redemption = { status: "pending" } | { status: "approved"; capability: string; teamId: string; expiresAt: number; runId?: string; dispatch?: DispatchPolicy };
 const digest = (secret: string): Buffer => createHash("sha256").update(secret).digest();
 
 /** Server-only, per-process state. No public serializer, token files, refresh tokens, or admin credentials. */
@@ -74,16 +83,17 @@ export class WorkerBroker {
     for (const [id, pair] of this.#pairs) if (pair.grantKey === key) this.#pairs.delete(id);
   }
 
-  create(proof: string, runId?: string): { requestId: string; comparison: string; expiresAt: number; runId?: string } {
+  create(proof: string, runId?: string, dispatch?: DispatchPolicy): { requestId: string; comparison: string; expiresAt: number; runId?: string; dispatch?: DispatchPolicy } {
     this.#prune();
     if (runId !== undefined && !teamIdSchema.safeParse(runId).success) throw new WorkerError("INVALID_REQUEST");
+    if (dispatch !== undefined && (!dispatchPolicySchema.safeParse(dispatch).success || runId !== undefined)) throw new WorkerError("INVALID_REQUEST");
     if (!workerSecretSchema.safeParse(proof).success) throw new WorkerError("INVALID_CREDENTIAL");
     if (this.#blockedUntil > this.now() || this.#creations.length >= 10 || this.#pairs.size >= 32 || this.#grants.size >= 32) throw new WorkerError("RATE_LIMITED");
     this.#creations.push(this.now());
     const requestId = randomBytes(16).toString("base64url");
     const comparison = randomBytes(4).toString("hex").toUpperCase().match(/.{4}/g)!.join("-");
     const expiresAt = this.now() + PAIRING_TTL_MS;
-    const scope = runId === undefined ? {} : { runId };
+    const scope = { ...(runId === undefined ? {} : { runId }), ...(dispatch ? { dispatch: dispatchPolicySchema.parse(dispatch) } : {}) };
     this.#pairs.set(requestId, { requestId, comparison, expiresAt, proof: digest(proof), state: "pending", ...scope });
     return { requestId, comparison, expiresAt, ...scope };
   }
@@ -97,7 +107,7 @@ export class WorkerBroker {
     catch { throw new WorkerError("BACKEND_UNAVAILABLE"); }
     if (this.#pair(id) !== pair || (pair.sessionId && pair.sessionId !== session.sessionId)) throw new WorkerError("PAIRING_UNAVAILABLE");
     this.#sessionAllowed(session);
-    return { requestId: id, comparison: pair.comparison, expiresAt: pair.expiresAt, state: pair.state, teams, teamId: pair.teamId ?? null, accessExpiresAt: pair.accessExpiresAt ?? null, ...(pair.runId === undefined ? {} : { runId: pair.runId }) };
+    return { requestId: id, comparison: pair.comparison, expiresAt: pair.expiresAt, state: pair.state, teams, teamId: pair.teamId ?? null, accessExpiresAt: pair.accessExpiresAt ?? null, ...(pair.runId === undefined ? {} : { runId: pair.runId }), ...(pair.dispatch ? { dispatch: { ...pair.dispatch } } : {}) };
   }
 
   async approve(id: string, comparison: string, teamId: string, session: WorkerSession): Promise<void> {
@@ -137,7 +147,7 @@ export class WorkerBroker {
     if (expiresAt - this.now() < MIN_WORKER_LIFETIME_MS) { this.#pairs.delete(id); throw new WorkerError("REAUTH_REQUIRED"); }
     const capability = randomBytes(32).toString("base64url");
     const key = digest(capability).toString("hex");
-    const scope = pair.runId === undefined ? {} : { runId: pair.runId };
+    const scope = { ...(pair.runId === undefined ? {} : { runId: pair.runId }), ...(pair.dispatch ? { dispatch: { ...pair.dispatch } } : {}) };
     this.#grants.set(key, { session, teamId: pair.teamId, expiresAt, state: "ready", ...scope });
     pair.state = "redeemed";
     pair.credential = undefined;
@@ -176,19 +186,21 @@ export class WorkerBroker {
   async claim(secret: string): Promise<WorkerRun | null> {
     const { key, grant } = this.#grant(secret);
     if (grant.state !== "ready") throw new WorkerError("INVALID_STATE");
+    if (grant.dispatch && (!grant.workerId || (grant.claims ?? 0) >= grant.dispatch.maxRuns)) throw new WorkerError("INVALID_STATE");
     if (grant.expiresAt - this.now() < MIN_WORKER_LIFETIME_MS) throw new WorkerError("REAUTH_REQUIRED");
     grant.state = "claiming";
     try {
-      const claim = grant.runId === undefined ? this.backend.claim(grant.session.accessToken, grant.teamId) : this.backend.claim(grant.session.accessToken, grant.teamId, grant.runId);
+      const claim = grant.workerId ? this.backend.claim(grant.session.accessToken, grant.teamId, undefined, grant.workerId) : grant.runId === undefined ? this.backend.claim(grant.session.accessToken, grant.teamId) : this.backend.claim(grant.session.accessToken, grant.teamId, grant.runId);
       const value = await bounded(claim, REPORT_BUDGET_MS, "RECONCILE_REQUIRED");
-      if (this.#grants.get(key) !== grant || grant.expiresAt <= this.now()) throw new WorkerError("RECONCILE_REQUIRED");
-      if (!value) { this.#close(key); return null; }
+      if (this.#grants.get(key) !== grant || grant.expiresAt <= this.now() || grant.state !== "claiming") throw new WorkerError("RECONCILE_REQUIRED");
+      if (!value) { if (grant.dispatch) grant.state = "ready"; else this.#close(key); return null; }
       const run = workerRunSchema.parse(value);
       if (grant.runId !== undefined && run.id !== grant.runId) throw new WorkerError("RECONCILE_REQUIRED");
       run.plan = buildPlan(run.plan);
       if (Math.min(run.leaseUntil, grant.expiresAt) - this.now() < MIN_WORKER_LIFETIME_MS - REPORT_BUDGET_MS) throw new WorkerError("RECONCILE_REQUIRED");
       grant.run = run;
       grant.sessionPhase = undefined;
+      grant.claims = (grant.claims ?? 0) + 1;
       grant.state = "claimed";
       return run;
     } catch {
@@ -205,9 +217,15 @@ export class WorkerBroker {
     let result: RunResult;
     try { result = validateResult(grant.run.plan, input); } catch { throw new WorkerError("INVALID_REQUEST"); }
     if (grant.run.leaseUntil <= this.now()) throw new WorkerError("RECONCILE_REQUIRED");
-    this.#close(key);
-    try { await bounded(this.backend.complete(grant.session.accessToken, grant.run.id, result), REPORT_BUDGET_MS, "RECONCILE_REQUIRED"); }
-    catch { throw new WorkerError("RECONCILE_REQUIRED"); }
+    if (grant.dispatch) grant.state = "reporting"; else this.#close(key);
+    try {
+      await bounded(grant.workerId ? this.backend.complete(grant.session.accessToken, grant.run.id, result, grant.workerId) : this.backend.complete(grant.session.accessToken, grant.run.id, result), REPORT_BUDGET_MS, "RECONCILE_REQUIRED");
+      if (grant.dispatch) {
+        if (this.#grants.get(key) !== grant || grant.expiresAt <= this.now() || grant.state !== "reporting") throw new WorkerError("RECONCILE_REQUIRED");
+        grant.run = undefined; grant.sessionPhase = undefined; grant.state = "ready";
+      }
+    }
+    catch { grant.state = "uncertain"; throw new WorkerError("RECONCILE_REQUIRED"); }
   }
 
   async fail(secret: string, code: WorkerFailure): Promise<void> {
@@ -216,9 +234,10 @@ export class WorkerBroker {
     if (!workerFailureSchema.safeParse(code).success) throw new WorkerError("INVALID_REQUEST");
     if (grant.run.leaseUntil <= this.now()) throw new WorkerError("RECONCILE_REQUIRED");
     this.#close(key);
-    try { await bounded(this.backend.fail(grant.session.accessToken, grant.run.id, code), REPORT_BUDGET_MS, "RECONCILE_REQUIRED"); }
+    try { await bounded(grant.workerId ? this.backend.fail(grant.session.accessToken, grant.run.id, code, grant.workerId) : this.backend.fail(grant.session.accessToken, grant.run.id, code), REPORT_BUDGET_MS, "RECONCILE_REQUIRED"); }
     catch { throw new WorkerError("RECONCILE_REQUIRED"); }
   }
+
   async session(secret: string, input: SessionUpdate): Promise<void> {
     const { grant } = this.#grant(secret);
     const parsed = sessionUpdateSchema.safeParse(input);
@@ -231,10 +250,45 @@ export class WorkerBroker {
     grant.sessionBusy = true;
     grant.sessionPhase = "uncertain";
     try {
-      await bounded(this.backend.session(grant.session.accessToken, grant.run.id, update), REPORT_BUDGET_MS, "RECONCILE_REQUIRED");
+      await bounded(this.backend.session(grant.session.accessToken, grant.run.id, update, grant.workerId), REPORT_BUDGET_MS, "RECONCILE_REQUIRED");
       this.#grant(secret);
       grant.sessionPhase = update.phase === "created" ? "active" : update.phase;
     } catch { throw new WorkerError("RECONCILE_REQUIRED"); }
     finally { grant.sessionBusy = false; }
+  }
+
+
+  async startDispatch(secret: string): Promise<void> {
+    const { grant } = this.#grant(secret);
+    if (!grant.dispatch || !this.backend.dispatch || grant.state !== "ready" || grant.workerId) throw new WorkerError("INVALID_STATE");
+    grant.state = "uncertain";
+    try {
+      const workerId = await bounded(this.backend.dispatch.register(grant.session.accessToken, grant.teamId, grant.dispatch, grant.expiresAt), REPORT_BUDGET_MS, "RECONCILE_REQUIRED");
+      if (!teamIdSchema.safeParse(workerId).success) throw new WorkerError("RECONCILE_REQUIRED");
+      this.#grant(secret);
+      grant.workerId = workerId; grant.claims = 0; grant.state = "ready";
+    } catch { throw new WorkerError("RECONCILE_REQUIRED"); }
+  }
+
+  async heartbeat(secret: string): Promise<void> {
+    const { grant } = this.#grant(secret);
+    if (!grant.workerId || !this.backend.dispatch || !["ready", "claimed", "claiming", "reporting"].includes(grant.state)) throw new WorkerError("INVALID_STATE");
+    try { await bounded(this.backend.dispatch.heartbeat(grant.session.accessToken, grant.workerId), REPORT_BUDGET_MS, "RECONCILE_REQUIRED"); }
+    catch { grant.state = "uncertain"; throw new WorkerError("RECONCILE_REQUIRED"); }
+  }
+
+  async progress(secret: string, stage: ExecutionStage): Promise<void> {
+    const { grant } = this.#grant(secret);
+    if (!grant.workerId || !grant.run || !this.backend.dispatch || grant.state !== "claimed" || !executionStageSchema.safeParse(stage).success || stage === "claimed") throw new WorkerError("INVALID_STATE");
+    try { await bounded(this.backend.dispatch.progress(grant.session.accessToken, grant.workerId, grant.run.id, stage), REPORT_BUDGET_MS, "RECONCILE_REQUIRED"); }
+    catch { grant.state = "uncertain"; throw new WorkerError("RECONCILE_REQUIRED"); }
+  }
+
+  async stopDispatch(secret: string): Promise<void> {
+    const { grant } = this.#grant(secret);
+    if (!grant.workerId || !this.backend.dispatch) throw new WorkerError("INVALID_STATE");
+    grant.state = "uncertain";
+    try { await bounded(this.backend.dispatch.stop(grant.session.accessToken, grant.workerId), REPORT_BUDGET_MS, "RECONCILE_REQUIRED"); }
+    catch { throw new WorkerError("RECONCILE_REQUIRED"); }
   }
 }

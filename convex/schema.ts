@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { failureCode, issueKind, plan, role, runResult, runStatus, verificationSource } from "./validators";
 
 export default defineSchema({
-  teams: defineTable({ name: v.string(), createdBy: v.string(), deletion: v.optional(v.object({ by: v.string(), at: v.number() })) }),
+  teams: defineTable({ name: v.string(), createdBy: v.string(), spendingReservedMicros: v.optional(v.number()), deletion: v.optional(v.object({ by: v.string(), at: v.number() })) }),
   invitations: defineTable({
     teamId: v.id("teams"), tokenHash: v.string(), role: v.union(v.literal("viewer"), v.literal("developer"), v.literal("admin")),
     issuedBy: v.string(), expiresAt: v.number(), state: v.union(v.literal("pending"), v.literal("revoked"), v.literal("accepted")),
@@ -36,6 +36,9 @@ export default defineSchema({
     plan, status: runStatus, requestedBy: v.string(), captureId: v.optional(v.id("captures")),
     approvedBy: v.optional(v.string()), approvedAt: v.optional(v.number()),
     claimedBy: v.optional(v.string()), leaseUntil: v.optional(v.number()),
+    spendingReservation: v.optional(v.object({ currency: v.literal("USD"), amountMicros: v.number(), profile: v.literal("anchor-session-v1"), pricingExpiresAt: v.number(), reservedAt: v.number() })),
+    workerId: v.optional(v.id("workers")),
+    progress: v.optional(v.object({ stage: v.union(v.literal("claimed"), v.literal("validating"), v.literal("executing"), v.literal("cleanup"), v.literal("recording")), at: v.number() })),
     completedAt: v.optional(v.number()), result: v.optional(runResult), failureCode: v.optional(failureCode),
     browserSession: v.optional(v.object({
       state: v.union(v.literal("creating"), v.literal("active"), v.literal("closed")),
@@ -45,6 +48,11 @@ export default defineSchema({
     })),
     verification: v.optional(v.object({ sourceRunId: v.id("runs"), source: verificationSource })),
   }).index("by_team_status", ["teamId", "status"]).index("by_team_status_lease", ["teamId", "status", "leaseUntil"]).index("by_team_session", ["teamId", "browserSession.state"]).index("by_report", ["reportId"]).index("by_team_source", ["teamId", "verification.sourceRunId"]).index("by_team_capture", ["teamId", "captureId"]),
+  workers: defineTable({
+    teamId: v.id("teams"), subject: v.string(), membershipId: v.id("memberships"),
+    maxRuns: v.number(), claims: v.number(), expiresAt: v.number(), lastSeenAt: v.number(),
+    state: v.union(v.literal("waiting"), v.literal("busy"), v.literal("stopped")), activeRunId: v.optional(v.id("runs")),
+  }).index("by_team", ["teamId"]),
   events: defineTable({ teamId: v.id("teams"), actor: v.string(), kind: v.string(), entityId: v.string(), at: v.number() })
     .index("by_team", ["teamId"])
     .index("by_team_kind_at", ["teamId", "kind", "at"])

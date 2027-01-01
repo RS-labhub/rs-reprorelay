@@ -20,6 +20,8 @@ const blocked: Record<NonNullable<Readiness["block"]>, string> = {
   approver_unavailable: "The independent approver no longer has current approval authority. Ask an admin or owner to review a new request.",
   team_busy: "Another run still owns this team's execution slot. An elapsed lease needs explicit reconciliation before another attempt.",
   claim_limit: "The team's five-claim limit for the last twenty-four hours has been reached. Failed and expired runs still count.",
+  budget_unavailable: "The team's spending balance or reviewed execution cost is unavailable. Ask the operator to reconcile the balance and confirm current pricing before execution.",
+  budget_exhausted: "The next run exceeds the team's shared lifetime $5 USD allowance. Failed and expired runs still count. This allowance does not reset.",
 };
 
 export function ConnectedRunExecution({ membership, run, disabled = false }: { membership: VisibleMembership; run: RunInspectionData["run"]; disabled?: boolean }) {

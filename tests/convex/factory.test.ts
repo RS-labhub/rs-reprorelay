@@ -3,6 +3,9 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
+import { installSyntheticExecutionPrice } from "../fixtures/execution-price";
+
+installSyntheticExecutionPrice();
 
 const modules = import.meta.glob("../../convex/**/*.ts");
 const identity = (subject: string) => ({ subject, issuer: "https://api.workos.com/" });

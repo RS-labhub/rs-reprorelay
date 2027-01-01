@@ -3,6 +3,9 @@ import { convexTest } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
+import { installSyntheticExecutionPrice } from "../fixtures/execution-price";
+
+installSyntheticExecutionPrice();
 import * as auth from "../../convex/lib/auth";
 
 const modules = import.meta.glob("../../convex/**/*.ts");
