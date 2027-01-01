@@ -387,6 +387,9 @@ Local synthetic validation on 2026-12-30 includes inline review of eight both-th
 Place Delete an empty team after Leave this team in Overview for owners only, using the existing neutral panel, danger controls and shared dialog.
 Display category-only blockers and explain unavailable/loading eligibility without hiding independent existing settings; never offer a cascade fallback or suggest deleting content to make the team empty.
 The dialog shows the exact name/full ID, retained team identity and audit-only membership, permanent closure of normal use, no physical erasure, no restore action and no external-browser termination guarantee.
+Group the name and muted complete ID above a separator, keep confirmation text in a single wrapping column, and align attestation text beside the 20px checkbox with a 12px gap and a minimum 44px label target.
+Make the team name a keyboard-accessible copy control with the shared copy/check icon feedback, an announced result and selectable text with manual guidance when clipboard access fails; copying does not fill or confirm the deletion form.
+Separate the right-aligned action row with 24px of top margin, a subtle divider and 16px of padding; retain stacked mobile buttons, bounded dialog scrolling and readable disabled danger-button text in both themes.
 Require exact typed-name entry and an initially unchecked attestation; typing resets attestation, Keep unchanged receives initial focus, and keyboard wrapping includes both the text field and checkbox.
 Pending/uncertain states prevent replay and navigation, changed context discards review and acknowledged deletion hides old settings before reactive active-team removal.
 Inline review of eight light/dark 1440/1024/390/320px synthetic confirmation captures passed on 2026-12-30 without overflow, page errors or a blocking visual finding; existing contrast checks passed, with no palette, font or layout redesign and no live-deletion claim.

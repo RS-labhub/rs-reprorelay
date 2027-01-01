@@ -3,7 +3,9 @@
 import { useState } from "react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { api } from "../../../convex/_generated/api";
+import { Icon } from "@/components/ui/icon";
 import { ConfirmSettingsChange, type useSettingsAction } from "./settings-feedback";
+import { useCopyFeedback } from "./use-copy-feedback";
 
 export type DeletionContext = FunctionReturnType<typeof api.teams.deletionContext>;
 export type DeleteTeamAction = (input: Omit<FunctionArgs<typeof api.teams.deleteEmpty>, "teamId">) => Promise<unknown>;
@@ -11,6 +13,16 @@ export type TeamDeletion = { kind: "loading" | "error" } | { kind: "ready"; cont
 const blockers: Record<DeletionContext["blockers"][number], string> = {
   members: "Other memberships", targets: "Targets (including disabled targets)", reports: "Reports", runs: "Runs in any lifecycle state", evidence: "Evidence metadata or files (including deleted records)", proposals: "Patch proposals", invitations: "Invitations (including expired, consumed or revoked links)",
 };
+
+function CopyDeletionTeamName({ value, pending }: { value: string; pending: boolean }) {
+  const clipboard = useCopyFeedback();
+  const copied = Boolean(clipboard.copied);
+  const feedback = copied ? "Team name copied." : clipboard.failed ? "Clipboard unavailable. Select the team name and copy it manually." : "";
+  return <div>
+    <p className="confirmation-team-heading"><span>Team:</span><button type="button" className="copy-value" aria-label="Copy team name" title="Copy team name" disabled={pending} data-copied={copied} onClick={() => void clipboard.copy(value, "value")}><strong>{value}</strong><Icon name={copied ? "check" : "copy"} /></button></p>
+    <span role="status" className={copied ? "sr-only" : "copy-feedback"}>{feedback}</span>
+  </div>;
+}
 
 export function DeleteTeam({ deletion, teamId, teamName, action, onDeleted }: {
   deletion: TeamDeletion;
@@ -35,11 +47,11 @@ export function DeleteTeam({ deletion, teamId, teamName, action, onDeleted }: {
       const deleted = await action.perform(() => deletion.remove({ expectedTeamName: teamName, typedTeamName: typedName, deletionReviewed: true }), "Empty-team deletion was confirmed.");
       reset(); if (deleted) onDeleted();
     }}>
-      <p>Team: <strong>{teamName}</strong></p><code>{teamId}</code>
+      <div className="confirmation-identity"><CopyDeletionTeamName value={teamName} pending={action.pending} /><code><span className="sr-only">Team ID: </span>{teamId}</code></div>
       <p>This permanently closes this empty workspace for normal use and removes it from active team lists. A deletion record and your audit-only membership remain so history is not silently discarded.</p>
       <p>Deleting an empty team does not delete other records or stored files, cancel work or stop an external browser. You cannot restore the team through this app.</p>
       <div className="field"><label htmlFor="delete-team-name">Type the exact team name</label><input id="delete-team-name" value={typedName} maxLength={80} autoComplete="off" spellCheck={false} disabled={action.pending} onChange={event => { setTypedName(event.target.value); setAttested(false); }} /></div>
-      <label className="attestation"><input type="checkbox" checked={attested} disabled={action.pending} onChange={event => setAttested(event.target.checked)} />I understand this closes this empty workspace and retains its audit history.</label>
+      <label className="attestation"><input type="checkbox" checked={attested} disabled={action.pending} onChange={event => setAttested(event.target.checked)} /><span>I understand this closes this empty workspace and retains its audit history.</span></label>
     </ConfirmSettingsChange>}
   </section>;
 }

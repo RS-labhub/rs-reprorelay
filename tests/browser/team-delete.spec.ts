@@ -96,16 +96,55 @@ test("text field and checkbox are keyboard accessible with safe initial focus an
   await open(page);
   const dialog = await review(page), cancel = dialog.getByRole("button", { name: "Keep unchanged" }), textbox = dialog.getByRole("textbox"), checkbox = dialog.getByRole("checkbox"), submit = dialog.getByRole("button", { name: "Confirm team deletion", exact: true });
   await expect(cancel).toBeFocused();
+  await page.keyboard.press("Tab"); await expect(dialog.getByRole("button", { name: "Copy team name" })).toBeFocused();
   await page.keyboard.press("Tab"); await expect(textbox).toBeFocused();
   await textbox.fill(name);
   await page.keyboard.press("Tab"); await expect(checkbox).toBeFocused();
   await page.keyboard.press("Space"); await expect(checkbox).toBeChecked();
   await page.keyboard.press("Tab"); await expect(cancel).toBeFocused();
   await page.keyboard.press("Tab"); await expect(submit).toBeFocused();
-  await page.keyboard.press("Tab"); await expect(textbox).toBeFocused();
+  await page.keyboard.press("Tab"); await expect(dialog.getByRole("button", { name: "Copy team name" })).toBeFocused();
   await page.keyboard.press("Shift+Tab"); await expect(submit).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Delete empty team", exact: true })).toBeFocused();
+});
+
+test("the deletion team name copies exactly with temporary feedback and resets on reopening", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+  await page.clock.install();
+  await open(page);
+  let dialog = await review(page);
+  const copy = dialog.getByRole("button", { name: "Copy team name", exact: true });
+  await copy.focus();
+  await page.keyboard.press("Enter");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(name);
+  await expect(copy).toHaveAttribute("data-copied", "true");
+  await expect(dialog.getByRole("status")).toHaveText("Team name copied.");
+  await expect(dialog.getByRole("textbox")).toHaveValue("");
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  await expect(dialog.getByRole("button", { name: "Confirm team deletion", exact: true })).toBeDisabled();
+  await page.clock.fastForward(2000);
+  await expect(copy).toHaveAttribute("data-copied", "false");
+  await copy.click();
+  await expect(copy).toHaveAttribute("data-copied", "true");
+  await dialog.getByRole("button", { name: "Keep unchanged" }).click();
+  dialog = await review(page);
+  await expect(dialog.getByRole("button", { name: "Copy team name" })).toHaveAttribute("data-copied", "false");
+  await expect(dialog.locator('[role="status"]')).toBeEmpty();
+  await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("0");
+});
+
+test("clipboard failure keeps the deletion name selectable with manual recovery", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("Synthetic clipboard rejection"); } } }));
+  await open(page);
+  const dialog = await review(page);
+  const copy = dialog.getByRole("button", { name: "Copy team name", exact: true });
+  await copy.click();
+  await expect(dialog.getByRole("status")).toHaveText("Clipboard unavailable. Select the team name and copy it manually.");
+  await expect(copy.locator("strong")).toHaveText(name);
+  expect(await copy.locator("strong").evaluate(element => getComputedStyle(element).userSelect)).toBe("all");
+  await expect(copy).toBeFocused();
+  await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("0");
 });
 
 test("pending deletion blocks duplicate confirmation, cancellation, Escape and workspace navigation", async ({ page }) => {
@@ -115,6 +154,7 @@ test("pending deletion blocks duplicate confirmation, cancellation, Escape and w
   await expect(dialog.getByRole("button", { name: "Deleting empty team…" })).toBeDisabled();
   await expect(dialog.getByRole("textbox")).toBeDisabled();
   await expect(dialog.getByRole("checkbox")).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Copy team name" })).toBeDisabled();
   await expect(dialog.getByRole("button", { name: "Keep unchanged" })).toBeDisabled();
   await expect(page.locator("#desktop-team")).toBeDisabled();
   await expect(page.getByRole("button", { name: "All workspaces" })).toBeDisabled();
@@ -192,6 +232,64 @@ test("empty deletion confirmation fits both themes and four widths without redes
       await page.screenshot({ path: `.impeccable/review/team-delete/confirm-${theme}-${width}.png` });
       await page.keyboard.press("Escape");
       await expect(page.getByRole("button", { name: "Delete empty team", exact: true })).toBeFocused();
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test("deletion review separates wrapped attestation text and actions on short screens with a maximum-length name", async ({ page }) => {
+  test.setTimeout(90000);
+  const longName = "Engineering".repeat(7) + " UI";
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 320, height: 568 }, { width: 667, height: 375 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto(`${base}?scenario=delete-long-name`);
+      await page.getByRole("button", { name: `Open ${longName} workspace` }).click();
+      if (viewport.width < 768) await page.getByRole("button", { name: "Navigation", exact: true }).click();
+      await page.getByRole("link", { name: "Access settings", exact: true }).filter({ visible: true }).click();
+      const dialog = await review(page);
+      await page.evaluate(() => document.fonts.ready);
+      const layout = await dialog.evaluate(element => {
+        const label = element.querySelector<HTMLLabelElement>(".attestation")!;
+        const checkbox = label.querySelector("input")!;
+        const text = document.createRange();
+        text.selectNodeContents(label);
+        text.setStartAfter(checkbox);
+        const box = checkbox.getBoundingClientRect();
+        const words = Array.from(text.getClientRects()).filter(rect => rect.width > 0);
+        const labelBox = label.getBoundingClientRect();
+        const actions = element.querySelector(".form-actions")!.getBoundingClientRect();
+        return {
+          textGap: Math.min(...words.map(rect => rect.left)) - box.right,
+          actionGap: actions.top - labelBox.bottom,
+          checkboxWidth: box.width,
+          overflow: element.scrollWidth > element.clientWidth,
+          top: element.getBoundingClientRect().top,
+          bottom: element.getBoundingClientRect().bottom,
+        };
+      });
+      expect(layout.textGap).toBeGreaterThanOrEqual(8);
+      expect(layout.actionGap).toBeGreaterThanOrEqual(16);
+      expect(layout.checkboxWidth).toBe(20);
+      expect(layout.overflow).toBe(false);
+      expect(layout.top).toBeGreaterThanOrEqual(15);
+      expect(layout.bottom).toBeLessThanOrEqual(viewport.height - 15);
+      const submit = dialog.getByRole("button", { name: "Confirm team deletion", exact: true });
+      await expect(submit).toBeDisabled();
+      await dialog.getByRole("textbox").fill(longName);
+      await dialog.getByRole("checkbox").check();
+      await expect(submit).toBeEnabled();
+      const cancel = dialog.getByRole("button", { name: "Keep unchanged" });
+      await cancel.scrollIntoViewIfNeeded();
+      await expect(cancel).toBeInViewport();
+      await expect(submit).toBeInViewport();
+      await page.screenshot({ path: `.impeccable/review/team-delete/long-${theme}-${viewport.width}.png` });
+      await cancel.click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("0");
     }
   }
   expect(errors).toEqual([]);

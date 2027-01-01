@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T06:03:51Z
+- **Last updated:** 2027-01-01T09:07:08Z
 
 ## Partner evidence
 
@@ -594,3 +594,18 @@ Final `bun run check` passed lint, both TypeScript projects and 739 tests across
 Browser tests caught and now guard a sibling-key collision that could retain obsolete notification content after membership loss; both-theme 1440/1024/390/320px captures passed keyboard, contrast and overflow checks and received inline Impeccable review without replacing the existing design system.
 Recorded the recipient/persistence contract and local completion in `docs/notifications.md`, `docs/ARCHITECTURE.md` and `TODO.md`, leaving installation and live acceptance unchecked; email, third-party delivery, historical backfill, backend sync, live account writes, workers, paid execution, deployment and commits remain outside this implementation.
 The isolated notification-only commit candidate additionally passed lint, both TypeScript projects and 718 tests across 49 files, plus its production build; browser evidence covers all 348 checks, with 347 passing in the full run and the remaining navigation-icon regression passing after its obsolete Workspaces expectation was corrected to Overview, without changing the application navigation.
+
+### 2027-01-01 - working tree: delete-team confirmation layout
+
+Grouped the exact team identity, aligned wrapped checkbox text, separated the confirmation actions and corrected disabled danger-button text in dark mode (`src/components/workspace/delete-team.tsx`, `src/app/workspace.css`).
+The new synthetic regression first reproduced the missing checkbox-text gap, then passed with an 80-character team name and short portrait/landscape screens; all 83 selected Chrome checks passed, with all four layout checks passing again after retaining the existing body font size.
+Reviewed both-theme desktop/mobile renders and recorded no scoped layout-scan findings; `bun run check` passed all 816 tests across 52 files, both TypeScript projects and lint, with 361 existing generated-recorder warnings, and `bun run build` passed.
+Updated the design guidance and checklist; no real team deletion, backend sync, worker, paid execution, deployment or commit occurred.
+
+### 2027-01-01 - working tree: copy team name during deletion review
+
+Made the name below the deletion-dialog title copyable with keyboard access, temporary copy/check feedback and manual recovery when clipboard access fails (`src/components/workspace/delete-team.tsx`, `src/app/workspace.css`).
+Copying preserves the empty confirmation form, resets feedback on reopening and disables during pending deletion; all 40 synthetic deletion Chrome checks have passing evidence, including actual local clipboard contents and denied clipboard access (`tests/browser/team-delete.spec.ts`).
+Reviewed both-theme desktop/mobile renders; the scoped layout scan returned no findings, `bun run check` passed all 856 tests across 54 files, lint and both TypeScript projects, and `bun run build` passed.
+Updated the design guidance and checklist; no real team deletion, backend change, deployment or commit occurred.
+The separately isolated seven-file commit candidate passed `bun run check` (lint, both TypeScript projects and 718 tests across 49 files), `bun run build` and all 76 selected synthetic Chrome deletion/departure/settings checks, without the unrelated working-tree or staged changes.

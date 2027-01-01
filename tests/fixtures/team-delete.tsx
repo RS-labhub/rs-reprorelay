@@ -12,13 +12,13 @@ import type { DeletionContext } from "../../src/components/workspace/delete-team
 import type { TeamMembers, VisibleMembership, WorkspaceState } from "../../src/components/workspace/types";
 
 const teamId = "synthetic_empty_deletion_team" as Id<"teams">;
-const teamName = "Empty engineering";
 const empty: never[] = [];
 function ConnectedWorkspace({ override }: { override?: WorkspaceState }) {
   const memberships = useQuery(api.teams.mine, {});
   return <WorkspaceScreen key={override?.kind ?? "ready"} accountName="Synthetic deleting owner" state={override ?? (memberships ? { kind: "ready", memberships } : { kind: "loading" })} renderSettings={(membership, section, onNavigationLockChange) => section === "access" || section === "targets" ? <ConnectedSettings membership={membership} section={section} currentSubject="user_deleting" onNavigationLockChange={onNavigationLockChange} /> : null} />;
 }
 export function TeamDeleteFixture({ scenario }: { scenario: string }) {
+  const teamName = scenario === "delete-long-name" ? "Engineering".repeat(7) + " UI" : "Empty engineering";
   const [override, setOverride] = useState<WorkspaceState>();
   const [writes, setWrites] = useState(0), [settled, setSettled] = useState(0), [last, setLast] = useState("");
   const [transport] = useState(() => {
