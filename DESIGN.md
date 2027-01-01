@@ -216,6 +216,7 @@ Keep long descriptions within 65 to 75 characters per line and allow important t
 ## Layout
 
 Desktop navigation is 232px and contains implemented product destinations, appearance controls, and account access.
+The desktop sidebar, mobile navigation drawer and workspace topbar reuse `/textures/grain.svg` at 160px with 32% opacity and an isolated overlay blend behind content, matching the auth texture in both themes.
 Team switching is a compact, full-rail-width control under the brand and above the Workspaces link, not beside Sign out.
 Workspaces clears the selected team and returns to the list; selected workspaces also show an All workspaces back control, with keyboard focus returned to the main heading.
 Returning to the list clears team-specific content, role, and copy feedback, without changing memberships or starting any execution.

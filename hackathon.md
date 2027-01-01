@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T09:34:53Z
+- **Last updated:** 2027-01-01T09:56:13Z
 
 ## Partner evidence
 
@@ -619,3 +619,16 @@ The requested verification-button fix uses the WorkOS high-contrast primary vari
 Validation passed lint, both TypeScript projects, all 881 tests across 56 files and the production build; all 35 selected Chrome widget/invitation checks have passing evidence, including four final verification-state reruns after correcting test locators for the provider email label and loading state.
 Current light/dark desktop/mobile button captures received inline visual review, and the design detector reported no findings on the changed components; MFA and passkeys stay disabled and excluded by the operator, with hosted acceptance and deletion-policy review still open.
 No backend sync, new live account mutation, worker, paid execution, deployment or external reporting was performed for the two follow-up fixes; operator-reported checks remain distinct from automated execution.
+
+### 2027-01-01 - working tree: dashboard sidebar grain
+
+The desktop sidebar and mobile navigation drawer now reuse the auth pages' local grain texture, with isolated blending behind text and controls in both themes (`src/app/workspace.css`, `DESIGN.md`).
+All seven focused synthetic Chrome workspace checks passed, covering navigation focus, dropdowns, neutral surfaces, contrast and responsive layouts; desktop/mobile screenshots were reviewed in light and dark themes.
+`bun run check` passed lint, then stopped at an existing release-script environment type error; the frontend build compiled and stopped at the same error, while a separate test run passed 897 tests and failed 12 existing worker-artifact fixture cases.
+Recorded the validation blockers and next action in `TODO.md`; no backend, real-account or external-service operation was needed for this refinement.
+
+### 2027-01-01 - working tree: dashboard topbar grain
+
+Extended the sidebar's shared grain layer to the dashboard topbar in both themes, keeping it behind text and controls (`src/app/workspace.css`, `DESIGN.md`).
+All five focused synthetic Chrome topbar checks passed, including notifications, keyboard search, mobile navigation and responsive bounds; desktop/mobile screenshots were reviewed in both themes and the grain rules have no scoped detector findings.
+The production build passed; check passed lint, both TypeScript projects and 897 tests, with the same 12 existing worker-artifact fixture failures in this execution environment retained as a separate checklist follow-up (`TODO.md`).
