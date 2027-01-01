@@ -57,23 +57,25 @@ async function setup() {
   const t = convexTest(schema, modules);
   const owner = t.withIdentity({ subject: "user_pipelineOwner" });
   const reviewer = t.withIdentity({ subject: "user_pipelineReviewer" });
+  const requester = t.withIdentity({ subject: "user_pipelineRequester" });
   const worker = t.withIdentity({ subject: "user_pipelineWorker" });
   const viewer = t.withIdentity({ subject: "user_pipelineViewer", role: "owner" });
   const outsider = t.withIdentity({ subject: "user_pipelineOutsider", role: "owner" });
   const teamId = await owner.mutation(api.teams.create, { name: "Synthetic local pipeline, not live collaboration" });
-  for (const [subject, role] of [["user_pipelineReviewer", "admin"], ["user_pipelineWorker", "developer"], ["user_pipelineViewer", "viewer"]] as const) await owner.mutation(api.teams.setMember, { teamId, subject, role });
+  for (const [subject, role] of [["user_pipelineReviewer", "admin"], ["user_pipelineRequester", "developer"], ["user_pipelineWorker", "developer"], ["user_pipelineViewer", "viewer"]] as const) await owner.mutation(api.teams.setMember, { teamId, subject, role });
   const targetId = await owner.mutation(api.targets.register, { teamId, name: "Synthetic metadata only, executed with explicit loopback test adapter", origin: storedOrigin, authorizedToTest: true });
   const reportId = await owner.mutation(api.reports.create, { teamId, targetId, title: "Synthetic duplicate-discount regression", description: "Two local synthetic tickets receive one $20 discount. No payment, real target or live backend." });
   const runId = await owner.mutation(api.runs.request, { reportId, path: "/buggy", actions });
-  return { t, owner, reviewer, worker, viewer, outsider, teamId, targetId, reportId, runId };
+  return { t, owner, reviewer, requester, worker, viewer, outsider, teamId, targetId, reportId, runId };
 }
 type Harness = Awaited<ReturnType<typeof setup>>;
 
-function execution(harness: Harness, stage: string, options: { loseClaim?: boolean; loseCompletion?: "before_commit" | "after_commit" } = {}) {
+function execution(harness: Harness, stage: string, options: { loseClaim?: boolean; loseCompletion?: "before_commit" | "after_commit"; loseFailure?: "before_commit" | "after_commit" } = {}) {
   let claimed: Id<"runs"> | undefined;
   const calls = { claim: 0, validate: 0, execute: 0, complete: 0, fail: 0, contextsClosed: 0 };
   let captureRoot = "";
   let outputDir = "";
+  let browserError: unknown;
   const operations: WorkerOperations = {
     claim: async () => {
       calls.claim++;
@@ -93,11 +95,13 @@ function execution(harness: Harness, stage: string, options: { loseClaim?: boole
     fail: async (failureCode) => {
       if (!claimed) throw new Error("LOCAL_PIPELINE_NOT_CLAIMED");
       calls.fail++;
+      if (options.loseFailure === "before_commit") throw new Error("SYNTHETIC_FAILURE_LOST_BEFORE_COMMIT");
       await harness.worker.mutation(api.runs.fail, { runId: claimed, failureCode });
+      if (options.loseFailure === "after_commit") throw new Error("SYNTHETIC_FAILURE_RESPONSE_LOST_AFTER_COMMIT");
     },
   };
   return {
-    calls, get outputDir() { return outputDir; }, get captureRoot() { return captureRoot; },
+    calls, get outputDir() { return outputDir; }, get captureRoot() { return captureRoot; }, get browserError() { return browserError; },
     run: () => executeWorkerOnce(operations, async (plan) => {
       calls.validate++;
       const workflow = await mastra.getWorkflow("reproductionWorkflow").createRun();
@@ -122,6 +126,9 @@ function execution(harness: Harness, stage: string, options: { loseClaim?: boole
         // Test-only destination mapping. Never loosen publicOrigin or the production worker.
         expect(plan.origin).toBe(storedOrigin);
         return await executeInContext(context, { ...plan, origin: localOrigin }, outputDir, "local-fixture", capture);
+      } catch (error) {
+        browserError = error;
+        throw error;
       } finally {
         signal.removeEventListener("abort", abort);
         await context.close();
@@ -186,6 +193,12 @@ describe("no-spend local browser plus mocked Convex pipeline", () => {
     await expect(h.viewer.mutation(api.runs.claimNext, { teamId: h.teamId })).rejects.toThrow("FORBIDDEN");
     await expect(h.outsider.query(api.runs.get, { runId: h.runId })).rejects.toThrow("FORBIDDEN");
     await expect(h.t.query(api.runs.get, { runId: h.runId })).rejects.toThrow("UNAUTHENTICATED");
+    for (const [client, error] of [[h.t, "UNAUTHENTICATED"], [h.outsider, "FORBIDDEN"], [h.viewer, "FORBIDDEN"], [h.owner, "INVALID_LEASE"], [h.worker, "INVALID_LEASE"]] as const) {
+      await expect(client.mutation(api.runs.fail, { runId: h.runId, failureCode: "execution_failed" })).rejects.toThrow(error);
+    }
+    expect((await h.owner.query(api.notifications.list, { teamId: h.teamId })).entries).toEqual([]);
+    expect((await h.reviewer.query(api.notifications.list, { teamId: h.teamId })).entries).toEqual([]);
+    expect((await h.owner.query(api.runs.inspect, { teamId: h.teamId, runId: h.runId })).events.map(event => event.kind)).toEqual(["run.requested"]);
     expect((await h.owner.query(api.runs.get, { runId: h.runId })).status).toBe("awaiting_approval");
   });
 
@@ -280,18 +293,84 @@ describe("no-spend local browser plus mocked Convex pipeline", () => {
     expect((await h.owner.query(api.verification.context, { teamId: h.teamId, runId: h.runId, verificationId })).comparison?.kind).toBe("mismatch");
   });
 
-  it("records a real local missing-control execution failure exactly once without a fabricated result", async () => {
+  it("connects a real local missing-control failure to exact-run inspection and each participant's private inbox", async () => {
     const h = await setup();
-    const missing = await h.owner.mutation(api.runs.request, { reportId: h.reportId, path: "/fixed", actions: [{ kind: "click", selector: '[data-testid="missing-control"]' }, { kind: "assert_text", selector: '[data-testid="total"]', expected: "$78" }] });
+    const missing = await h.requester.mutation(api.runs.request, { reportId: h.reportId, path: "/fixed", actions: [{ kind: "click", selector: '[data-testid="missing-control"]' }, { kind: "assert_text", selector: '[data-testid="total"]', expected: "$78" }] });
+    await expect(h.requester.mutation(api.runs.approve, { runId: missing })).rejects.toThrow("FORBIDDEN");
     await h.reviewer.mutation(api.runs.approve, { runId: missing });
+    const approved = await h.owner.query(api.runs.get, { runId: missing });
+    for (const client of [h.owner, h.requester, h.reviewer]) expect((await client.query(api.notifications.list, { teamId: h.teamId })).entries).toEqual([]);
     const attempt = execution(h, "execution-failure");
     await expect(attempt.run()).rejects.toThrow("INVALID_STATE");
+    expect(attempt.browserError).toMatchObject({ name: "TimeoutError" });
     expect(attempt.calls).toEqual({ claim: 1, validate: 1, execute: 1, complete: 0, fail: 1, contextsClosed: 1 });
     const run = await h.owner.query(api.runs.get, { runId: missing });
-    expect(run).toMatchObject({ status: "failed", failureCode: "execution_failed" });
+    expect(run).toMatchObject({ status: "failed", failureCode: "execution_failed", plan: approved.plan, requestedBy: "user_pipelineRequester", approvedBy: "user_pipelineReviewer", approvedAt: approved.approvedAt, claimedBy: "user_pipelineWorker" });
     expect(run.result).toBeUndefined();
+    const scope = { teamId: h.teamId, runId: missing };
+    for (const client of [h.owner, h.requester, h.reviewer, h.viewer]) {
+      const detail = await client.query(api.runs.inspect, scope);
+      expect(detail.run).toMatchObject({ runId: missing, teamId: h.teamId, status: "failed", plan: approved.plan, completedAt: run.completedAt, observation: { kind: "execution_failed", assertions: null } });
+      expect(detail.events.map(event => event.kind)).toEqual(["run.requested", "run.approved", "run.claimed", "run.failed"]);
+      const history = await client.query(api.runs.history, { teamId: h.teamId, status: "needs_attention" });
+      expect(history.entries).toHaveLength(1);
+      expect(history.entries[0]).toMatchObject({ runId: missing, status: "failed", observationKind: "execution_failed", completedAt: run.completedAt });
+    }
+    for (const client of [h.owner, h.requester, h.reviewer]) {
+      const inbox = await client.query(api.notifications.list, { teamId: h.teamId });
+      expect(inbox).toMatchObject({ teamId: h.teamId, hasMore: false, omitted: false });
+      expect(inbox.entries).toHaveLength(1);
+      expect(inbox.entries[0]).toMatchObject({ runId: missing, kind: "execution_failed", read: false, recordedAt: run.completedAt, reportTitle: "Synthetic duplicate-discount regression" });
+      expect((await client.query(api.runs.inspect, { teamId: h.teamId, runId: inbox.entries[0].runId })).run.runId).toBe(missing);
+    }
+    for (const client of [h.worker, h.viewer]) expect((await client.query(api.notifications.list, { teamId: h.teamId })).entries).toEqual([]);
+    const authorItem = (await h.owner.query(api.notifications.list, { teamId: h.teamId })).entries[0];
+    const authorReload = h.t.withIdentity({ subject: "user_pipelineOwner" });
+    expect((await authorReload.query(api.notifications.list, { teamId: h.teamId })).entries).toEqual([authorItem]);
+    await authorReload.mutation(api.notifications.setRead, { teamId: h.teamId, notificationId: authorItem.id, read: true });
+    expect((await h.owner.query(api.notifications.list, { teamId: h.teamId })).entries).toEqual([{ ...authorItem, read: true }]);
+    expect((await h.requester.query(api.notifications.list, { teamId: h.teamId })).entries[0].read).toBe(false);
+
+    for (const [client, error] of [[h.t, "UNAUTHENTICATED"], [h.outsider, "FORBIDDEN"]] as const) {
+      await expect(client.query(api.runs.inspect, scope)).rejects.toThrow(error);
+      await expect(client.query(api.notifications.list, { teamId: h.teamId })).rejects.toThrow(error);
+    }
+    await expect(h.reviewer.mutation(api.notifications.setRead, { teamId: h.teamId, notificationId: authorItem.id, read: false })).rejects.toThrow("NOT_FOUND");
+    const foreignTeam = await h.outsider.mutation(api.teams.create, { name: "Synthetic foreign failure team" });
+    await expect(h.outsider.query(api.runs.inspect, { teamId: foreignTeam, runId: missing })).rejects.toThrow("NOT_FOUND");
+    await expect(h.outsider.mutation(api.notifications.setRead, { teamId: foreignTeam, notificationId: authorItem.id, read: false })).rejects.toThrow("NOT_FOUND");
+    const timeline = await h.owner.query(api.runs.inspect, scope);
+    await expect(h.worker.mutation(api.runs.fail, { runId: missing, failureCode: "execution_failed" })).rejects.toThrow("INVALID_LEASE");
+    expect(await h.owner.query(api.runs.inspect, scope)).toEqual(timeline);
+    expect((await h.owner.query(api.notifications.list, { teamId: h.teamId })).entries).toEqual([{ ...authorItem, read: true }]);
+    await h.owner.mutation(api.teams.removeMember, { teamId: h.teamId, subject: "user_pipelineRequester" });
+    await expect(h.requester.query(api.runs.inspect, scope)).rejects.toThrow("FORBIDDEN");
+    await expect(h.requester.query(api.notifications.list, { teamId: h.teamId })).rejects.toThrow("FORBIDDEN");
     expect((await h.owner.query(api.verification.context, { teamId: h.teamId, runId: missing })).canRequest).toBe(false);
     expect(await attempt.run()).toBe("empty"); expect(attempt.calls.execute).toBe(1);
+  });
+
+  it.each(["before_commit", "after_commit"] as const)("reconciles a lost failure response %s without replay or invented delivery", async loseFailure => {
+    const h = await setup();
+    const missing = await h.requester.mutation(api.runs.request, { reportId: h.reportId, path: "/fixed", actions: [{ kind: "assert_text", selector: '[data-testid="missing-content"]', expected: "Synthetic missing content" }] });
+    await h.reviewer.mutation(api.runs.approve, { runId: missing });
+    const attempt = execution(h, `lost-failure-${loseFailure}`, { loseFailure });
+    await expect(attempt.run()).rejects.toThrow(/^RECONCILE_REQUIRED$/);
+    expect(attempt.browserError).toMatchObject({ name: "TimeoutError" });
+    expect(attempt.calls).toEqual({ claim: 1, validate: 1, execute: 1, complete: 0, fail: 1, contextsClosed: 1 });
+    const detail = await h.owner.query(api.runs.inspect, { teamId: h.teamId, runId: missing });
+    expect(detail.run.status).toBe(loseFailure === "after_commit" ? "failed" : "running");
+    expect(detail.run.observation.kind).toBe(loseFailure === "after_commit" ? "execution_failed" : "not_recorded");
+    expect(detail.run.observation.assertions).toBeNull();
+    expect(detail.events.map(event => event.kind)).toEqual(["run.requested", "run.approved", "run.claimed", ...(loseFailure === "after_commit" ? ["run.failed"] : [])]);
+    for (const client of [h.owner, h.requester, h.reviewer]) {
+      const inbox = await client.query(api.notifications.list, { teamId: h.teamId });
+      expect(inbox.entries).toHaveLength(loseFailure === "after_commit" ? 1 : 0);
+      if (loseFailure === "after_commit") expect(inbox.entries[0]).toMatchObject({ runId: missing, kind: "execution_failed", read: false, recordedAt: detail.run.completedAt });
+    }
+    expect((await h.owner.query(api.runs.get, { runId: missing })).result).toBeUndefined();
+    expect(await h.worker.mutation(api.runs.claimNext, { teamId: h.teamId })).toBeNull();
+    expect(attempt.calls.execute).toBe(1);
   });
 
   it("preserves an already committed observation after a lost completion response without fail or replay", async () => {

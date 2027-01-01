@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T13:38:41Z
+- **Last updated:** 2027-01-01T13:57:05Z
 
 ## Partner evidence
 
@@ -824,3 +824,12 @@ The sanitized read-only preflight confirmed local app health, the matching devel
 All 107 original focused capture contracts, all 30 synthetic Microsoft Edge recorder checks, focused lint/strict TypeScript and the frozen backend's Convex typecheck passed; the target patch passed applicability checking, and representative synthetic desktop/mobile renders were reviewed.
 Repository-wide check and build stopped on concurrent unfinished diagnostic, capture-history and worker TypeScript changes; those edits were preserved, and this evidence does not complete live recorder acceptance.
 Updated TODO 201 with the remaining approval and execution scope; no sign-in, application write, backend sync, target installation/publication, worker, paid browser, commit or push occurred.
+
+### 2027-01-01 - working tree: connected stored-run failure regression acceptance
+
+Confirmed the existing worker failure mutation records a terminal outcome, audit and participant notifications atomically, then connected a genuine local Playwright timeout to exact-run details, Needs attention history and three distinct participant inboxes (`tests/pipeline/local-factory.test.ts`).
+Added four Chrome regressions following the notification link into the actual connected Runs component, including denied or foreign details and cached-data removal after access loss, with no implicit read changes or replay (`tests/browser/stored-run-failure.spec.ts`, `tests/fixtures/notifications.tsx`).
+An isolated committed-baseline candidate containing these three test changes passed lint, both TypeScript projects and all 922 unit/Convex tests across 60 files with two workers and a 15-second test deadline, the production build, all 43 selected Chrome checks and all nine local pipeline scenarios with a 60-second cleanup hook deadline.
+The first shared-workspace check encountered incomplete concurrent changes; initial isolated runs hit existing test and cleanup deadlines before the bounded reruns passed, and a sandboxed loopback failure was rejected by the regression's explicit browser-timeout assertion.
+Updated TODO.md, `docs/STORED-RUN-FAILURES.md` and the notification/DocManager acceptance docs, keeping the real stored-run item unchecked until genuine independently approved execution and authorized delivery are observed.
+No production API change, real account write, paid/provider request, backend sync, target installation, worker session, commit, push or external report occurred for this slice; the unrelated DocManager diagnostics remain separate evidence.

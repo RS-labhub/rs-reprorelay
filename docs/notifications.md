@@ -43,3 +43,11 @@ Two distinct real test accounts passed three authorized personal inbox reads, in
 Both inboxes were empty, so actual recipient delivery, deduplication and persisted read/unread changes remain unverified against the live backend; local Convex contracts cover those behaviors synthetically.
 Hosted releases use the coordinated frontend/backend build and notification contract gate in `docs/RELEASING.md`, keeping backend installation out of the customer flow.
 Email, third-party delivery, browser push, historical backfill, live account writes and actual run execution remain outside this verified scope.
+
+## Connected stored-run regression evidence
+
+The later `tests/pipeline/local-factory.test.ts` extension follows an actual local browser timeout through the single-run worker and public request, independent approval, claim and failure mutations under `convex-test`.
+It checks three distinct participant inboxes, exact-run inspection and history, personal read persistence, denied and revoked access, deduplication and ambiguous failure responses without replay.
+`tests/browser/stored-run-failure.spec.ts` separately follows the notification link into the actual connected Runs component and checks denied, foreign and lost-access details without implicit writes.
+These are synthetic local records and identities, not live cloud delivery or an imported DocManager diagnostic.
+See `STORED-RUN-FAILURES.md` for validation and the remaining separately authorized real-execution acceptance.
