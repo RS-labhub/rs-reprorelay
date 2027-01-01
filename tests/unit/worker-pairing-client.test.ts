@@ -11,6 +11,12 @@ describe("browser pairing transport, mocked same-origin HTTP", () => {
     expect(http).toHaveBeenCalledTimes(1);
     expect(http.mock.calls[0]).toMatchObject([`/api/workspace/worker/pairing?requestId=${requestId}`, { method: "GET", credentials: "same-origin", redirect: "error", cache: "no-store" }]);
   });
+  it("retains immutable exact-run metadata for browser review without authorizing a claim", async () => {
+    const http = vi.fn().mockResolvedValue(Response.json({ ...context, runId: "runfixture" }));
+    expect(await readPairing(requestId, http)).toMatchObject({ runId: "runfixture" });
+    expect(http).toHaveBeenCalledTimes(1);
+    await expect(readPairing(requestId, vi.fn().mockResolvedValue(Response.json({ ...context, runId: "../other" })))).rejects.toThrow("BACKEND_UNAVAILABLE");
+  });
   it.each(["", "../../approve", "s".repeat(43)])("rejects malformed request IDs without sending them", async (id) => {
     const http = vi.fn();
     await expect(readPairing(id, http)).rejects.toThrow("INVALID_REQUEST");

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocalWorkerClient } from "../../src/lib/factory/worker-client";
+import { executeWorkerOnce } from "../../src/lib/factory/worker-once";
 import { REPORT_BUDGET_MS } from "../../src/lib/domain/worker";
 
 const origin = "http://localhost:3000";
@@ -9,6 +10,35 @@ const grant = { status: "approved", capability: "c".repeat(43), teamId: "teamfix
 afterEach(() => vi.restoreAllMocks());
 
 describe("local worker CLI credential transport", () => {
+  it.each([
+    { pairScope: "otherrun", grantScope: "runfixture" },
+    { pairScope: undefined, grantScope: "runfixture" },
+    { pairScope: "runfixture", grantScope: "otherrun" },
+    { pairScope: "runfixture", grantScope: undefined },
+  ])("refuses scope drift while pairing an exact run: %j", async ({ pairScope, grantScope }) => {
+    const http = vi.fn().mockResolvedValueOnce(Response.json({ ...pair, runId: pairScope })).mockResolvedValueOnce(Response.json({ ...grant, runId: grantScope })).mockResolvedValue(Response.json({ ok: true }));
+    await expect(new LocalWorkerClient(origin, http).pair(() => {}, undefined, "runfixture")).rejects.toThrow("INVALID_REQUEST");
+    expect(http.mock.calls.some(([url]) => new URL(url).pathname === "/api/worker/claim")).toBe(false);
+  });
+  it("sends exact scope only at pairing and rejects a different claimed run without executing it", async () => {
+    const plan = { version: 1, origin: "https://synthetic.reprorelay.dev", path: "/", actions: [{ kind: "assert_text", selector: '[data-testid="status"]', expected: "Ready" }] };
+    const http = vi.fn().mockResolvedValueOnce(Response.json({ ...pair, runId: "runfixture" })).mockResolvedValueOnce(Response.json({ ...grant, runId: "runfixture" })).mockResolvedValueOnce(Response.json({ run: { id: "otherrun", plan, leaseUntil: Date.now() + 300_000 } }));
+    const client = new LocalWorkerClient(origin, http);
+    expect(await client.pair(() => {}, undefined, "runfixture")).toMatchObject({ runId: "runfixture" });
+    expect(JSON.parse(http.mock.calls[0][1].body)).toEqual({ runId: "runfixture" });
+    const validate = vi.fn();
+    const execute = vi.fn();
+    await expect(executeWorkerOnce(client, validate, execute)).rejects.toThrow("RECONCILE_REQUIRED");
+    expect(validate).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
+    expect(JSON.parse(http.mock.calls[2][1].body)).toEqual({});
+    expect(http).toHaveBeenCalledTimes(3);
+  });
+  it("rejects invalid exact scope before any HTTP call", async () => {
+    const http = vi.fn();
+    await expect(new LocalWorkerClient(origin, http).pair(() => {}, undefined, "../other")).rejects.toThrow("INVALID_REQUEST");
+    expect(http).not.toHaveBeenCalled();
+  });
   it("rejects remote origins before any HTTP call", () => {
     const http = vi.fn();
     expect(() => new LocalWorkerClient("https://evil.reprorelay.dev", http)).toThrow("DISABLED");

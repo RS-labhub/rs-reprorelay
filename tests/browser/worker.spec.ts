@@ -6,6 +6,35 @@ test("production HTTP server keeps the broker disabled unless explicitly enabled
   expect(await response.json()).toEqual({ error: "DISABLED" });
 });
 
+test("execution availability is disabled by default and never reveals a scoped gate anonymously", async ({ request }) => {
+  const path = "/api/workspace/execution?teamId=syntheticteam&runId=syntheticrun";
+  const disabled = await request.get(`http://127.0.0.1:3101${path}`, { maxRedirects: 0 });
+  expect([302, 303, 307, 401, 404, 502, 503]).toContain(disabled.status());
+  if (disabled.status() === 404) expect(await disabled.json()).toEqual({ error: "DISABLED" });
+  else expect(await disabled.text()).not.toContain('"gate"');
+  const anonymous = await request.get(`http://127.0.0.1:3102${path}`, { maxRedirects: 0 });
+  expect([302, 303, 307, 401, 502, 503]).toContain(anonymous.status());
+  expect(await anonymous.text()).not.toContain('"gate"');
+});
+
+test("exact scope survives a real pending HTTP pairing without claiming or spending", async ({ request }) => {
+  const base = "http://127.0.0.1:3102";
+  const headers = { Authorization: `Bearer ${"s".repeat(43)}` };
+  const created = await request.post(`${base}/api/worker/pair`, { data: { runId: "syntheticexactrun" }, headers });
+  expect(created.status()).toBe(201);
+  const pair = await created.json();
+  try {
+    expect(pair.runId).toBe("syntheticexactrun");
+    const pending = await request.post(`${base}/api/worker/redeem`, { data: { requestId: pair.requestId }, headers });
+    expect(pending.status()).toBe(202);
+    expect(await pending.json()).toEqual({ status: "pending" });
+    const claim = await request.post(`${base}/api/worker/claim`, { data: {}, headers });
+    expect(await claim.json()).toEqual({ error: "DISABLED" });
+  } finally {
+    expect((await request.post(`${base}/api/worker/cancel`, { data: { requestId: pair.requestId }, headers })).status()).toBe(200);
+  }
+});
+
 test("enabled loopback broker retains a bounded pending pairing across HTTP requests without auth or paid execution", async ({ request }) => {
   const base = "http://127.0.0.1:3102";
   const headers = { Authorization: `Bearer ${"t".repeat(43)}` };

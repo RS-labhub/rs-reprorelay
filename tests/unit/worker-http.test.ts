@@ -19,6 +19,25 @@ describe("local broker HTTP boundaries (mocked auth and backend)", () => {
   });
   const cli = (path: string, body = {}, headers: Record<string, string> = {}) => request("/api/worker/" + path, body, { authorization: `Bearer ${secret}`, ...headers });
 
+  it("binds exact scope on CLI creation and rejects browser or claim attempts to replace it", async () => {
+    const created = await handleWorkerCli(cli("pair", { runId: "runfixture" }), "pair", broker, env);
+    expect(created.status).toBe(201);
+    const pair = await created.json();
+    expect(pair.runId).toBe("runfixture");
+    const get = request(`/api/workspace/worker/pairing?requestId=${pair.requestId}`, {}, {}, "GET");
+    expect(await (await handleWorkerBrowser(get, "pairing", broker, async () => session, env)).json()).toMatchObject({ runId: "runfixture" });
+    const body = { requestId: pair.requestId, comparison: pair.comparison, teamId: "teamfixture" };
+    expect((await handleWorkerBrowser(request("/api/workspace/worker/approve", { ...body, runId: "otherrun" }, { origin }), "approve", broker, async () => session, env)).status).toBe(400);
+    expect((await handleWorkerBrowser(request("/api/workspace/worker/approve", body, { origin }), "approve", broker, async () => session, env)).status).toBe(200);
+    const grant = broker.redeem(pair.requestId, secret);
+    if (grant.status !== "approved") throw new Error("Synthetic approval failed");
+    const headers = { authorization: `Bearer ${grant.capability}` };
+    expect((await handleWorkerCli(cli("claim", { runId: "otherrun" }, headers), "claim", broker, { ...env, REPRORELAY_ENABLE_ANCHOR: "true" })).status).toBe(400);
+    expect(backend.claim).not.toHaveBeenCalled();
+    expect((await handleWorkerCli(cli("claim", {}, headers), "claim", broker, { ...env, REPRORELAY_ENABLE_ANCHOR: "true" })).status).toBe(200);
+    expect(backend.claim).toHaveBeenCalledExactlyOnceWith(session.accessToken, "teamfixture", "runfixture");
+  });
+
   it.each([
     {},
     { ...env, REPRORELAY_WORKER_ORIGIN: "https://public.reprorelay.dev" },

@@ -51,4 +51,16 @@ describe("single-process broker integration (no vendor calls)", () => {
     await expect(broker.claim(grant.capability)).rejects.toThrow("INVALID_CREDENTIAL");
     expect(mocks.mutation).not.toHaveBeenCalled();
   });
+  it("forwards exact-run scope only to the fixed membership-authorized claim mutation", async () => {
+    const broker = localWorkerBroker();
+    const proof = "p".repeat(43);
+    const pair = broker.create(proof, "runfixture");
+    await broker.approve(pair.requestId, pair.comparison, "teamfixture", { subject: "user_synthetic", sessionId: "sid_synthetic", accessToken: "synthetic-access-token", expiresAt: Date.now() + 600_000 });
+    const grant = broker.redeem(pair.requestId, proof);
+    if (grant.status !== "approved") throw new Error("Synthetic approval failed");
+    expect(await broker.claim(grant.capability)).toBeNull();
+    expect(mocks.mutation).toHaveBeenCalledTimes(1);
+    expect(getFunctionName(mocks.mutation.mock.calls[0][0])).toBe("runs:claimNext");
+    expect(mocks.mutation.mock.calls[0][1]).toEqual({ teamId: "teamfixture", runId: "runfixture" });
+  });
 });

@@ -25,13 +25,42 @@ describe("local worker broker security boundary (mocked backend)", () => {
     broker = new WorkerBroker(backend, () => now);
     session = { subject: "user_fixture", sessionId: "session_fixture", accessToken: "synthetic-server-only-token", expiresAt: now + 600_000 };
   });
-  async function approved() {
-    const pair = broker.create(secret);
+  async function approved(runId?: string) {
+    const pair = broker.create(secret, runId);
     await broker.approve(pair.requestId, pair.comparison, "teamfixture", session);
     const grant = broker.redeem(pair.requestId, secret);
     if (grant.status !== "approved") throw new Error("Fixture did not approve");
     return { pair, grant };
   }
+
+  it("binds exact run scope through context, redemption and the single backend claim", async () => {
+    const { pair, grant } = await approved("runfixture");
+    expect(pair).toMatchObject({ runId: "runfixture" });
+    expect(await broker.context(pair.requestId, session)).toMatchObject({ runId: "runfixture" });
+    expect(grant).toMatchObject({ runId: "runfixture" });
+    expect((await broker.claim(grant.capability))?.id).toBe("runfixture");
+    expect(backend.claim).toHaveBeenCalledExactlyOnceWith(session.accessToken, "teamfixture", "runfixture");
+  });
+  it("keeps a mismatched exact-run claim uncertain and never reports its outcome", async () => {
+    const { grant } = await approved("requestedrun");
+    await expect(broker.claim(grant.capability)).rejects.toThrow("RECONCILE_REQUIRED");
+    await expect(broker.claim(grant.capability)).rejects.toThrow("INVALID_STATE");
+    await expect(broker.complete(grant.capability, { assertions: [{ step: 0, passed: true }] })).rejects.toThrow("INVALID_STATE");
+    expect(backend.claim).toHaveBeenCalledTimes(1);
+    expect(backend.complete).not.toHaveBeenCalled();
+    expect(backend.fail).not.toHaveBeenCalled();
+  });
+  it("closes an unavailable exact-run handoff without falling back to the team queue", async () => {
+    const { grant } = await approved("requestedrun");
+    vi.mocked(backend.claim).mockResolvedValue(null);
+    expect(await broker.claim(grant.capability)).toBeNull();
+    await expect(broker.claim(grant.capability)).rejects.toThrow("INVALID_CREDENTIAL");
+    expect(backend.claim).toHaveBeenCalledExactlyOnceWith(session.accessToken, "teamfixture", "requestedrun");
+  });
+  it.each(["", "../other", "with space", "r".repeat(65)])("rejects invalid exact-run scope before creating a pairing: %s", (runId) => {
+    expect(() => broker.create(secret, runId)).toThrow("INVALID_REQUEST");
+    expect(backend.claim).not.toHaveBeenCalled();
+  });
 
   it("does not let a public request ID or a wrong secret redeem a pairing", () => {
     const pair = broker.create(secret);

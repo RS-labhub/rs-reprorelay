@@ -5,7 +5,7 @@ const base = `http://127.0.0.1:${process.env.REPRORELAY_UI_FIXTURE_PORT || 3103}
 const requestId = "p".repeat(22);
 const teams = [{ id: "teamfixture", name: "Checkout engineering", role: "developer" }, { id: "otherteamfixture", name: "Platform reliability", role: "admin" }];
 function pending() { return { requestId, comparison: "AAAA-BBBB", expiresAt: Date.now() + 120_000, state: "pending", teams, teamId: null as string | null, accessExpiresAt: null as number | null, executionEnabled: false }; }
-type Context = ReturnType<typeof pending>;
+type Context = ReturnType<typeof pending> & { runId?: string };
 
 async function mockBroker(page: Page, options: { context?: Partial<Context>; readError?: string; approveError?: string; lostApproval?: boolean; lostRevocation?: boolean; holdApproval?: boolean } = {}) {
   let context = { ...pending(), ...options.context };
@@ -80,6 +80,30 @@ test("CLI deep links only read context and require explicit team and unchecked p
   expect(broker.calls.every(({ action }) => ["pairing", "approve"].includes(action))).toBe(true);
   expect(external).toEqual([]);
   expect(await page.evaluate(() => ({ local: Object.keys(localStorage), session: Object.keys(sessionStorage) }))).toEqual({ local: [], session: [] });
+});
+
+test("exact-run pairing shows the immutable CLI scope and approval does not send a replacement run", async ({ page }) => {
+  const broker = await mockBroker(page, { context: { runId: "syntheticexactrun" } });
+  await open(page);
+  await expect(page.getByRole("heading", { name: "Exact run scope" })).toBeVisible();
+  await expect(page.locator(".worker-pairing-panel")).toContainText("syntheticexactrun");
+  await expect(page.getByText("An unavailable run never falls back to another request.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /phrase and exact run ID/ })).not.toBeChecked();
+  await approve(page);
+  await expect(page.getByRole("heading", { name: "Worker access approved" })).toBeVisible();
+  expect(broker.calls.filter(call => call.action === "approve")).toEqual([{ action: "approve", method: "POST", body: { requestId, comparison: "AAAA-BBBB", teamId: "teamfixture" } }]);
+  expect(broker.calls.every(call => ["pairing", "approve"].includes(call.action))).toBe(true);
+});
+
+test("a changed exact scope after approval hides reviewed context and requires reconciliation", async ({ page }) => {
+  const broker = await mockBroker(page, { context: { runId: "syntheticexactrun" } });
+  await open(page); await selectTeam(page); await attest(page);
+  broker.setContext({ runId: "syntheticother" });
+  await page.getByRole("button", { name: "Approve worker access", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("may have taken effect");
+  await expect(page.getByRole("heading", { name: "Exact run scope" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Worker access approved" })).toHaveCount(0);
+  expect(broker.calls.filter(call => call.action === "approve")).toHaveLength(1);
 });
 
 test("workspace navigation opens an idle form, validates public IDs, and never preselects the sidebar team", async ({ page }) => {
@@ -222,7 +246,7 @@ test("revocation remains available after membership loss without leaking prior t
 test("both themes retain keyboard team selection, readable scope, and no overflow at shipped sizes", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await mockBroker(page);
+  await mockBroker(page, { context: { runId: "syntheticexactrun" } });
   const directory = ".impeccable/review/worker-pairing";
   await mkdir(directory, { recursive: true });
   for (const theme of ["light", "dark"]) {

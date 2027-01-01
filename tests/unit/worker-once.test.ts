@@ -29,6 +29,14 @@ describe("single-shot paired worker with no paid calls", () => {
     expect(() => requireWorkerExecution(["--execute"], { REPRORELAY_ENABLE_ANCHOR: "true", ANCHORBROWSER_API_KEY: "synthetic" })).toThrow("DISABLED");
     expect(() => requireWorkerExecution(["--execute"], { REPRORELAY_ENABLE_ANCHOR: "true", ANCHORBROWSER_API_KEY: "synthetic", REPRORELAY_ENABLE_WORKER_BROKER: "true", REPRORELAY_WORKER_ORIGIN: "http://localhost:3000" })).not.toThrow();
   });
+  it("accepts a single validated exact run only with every execution gate", () => {
+    const env = { REPRORELAY_ENABLE_ANCHOR: "true", ANCHORBROWSER_API_KEY: "synthetic", REPRORELAY_ENABLE_WORKER_BROKER: "true", REPRORELAY_WORKER_ORIGIN: "http://localhost:3000" };
+    expect(requireWorkerExecution(["--execute", "--run-id", "runfixture"], env)).toEqual({ runId: "runfixture" });
+    for (const args of [["--execute", "--run-id"], ["--execute", "--run-id", "../other"], ["--execute", "--run-id", "runfixture", "--run-id", "otherrun"], ["--run-id", "runfixture"]]) {
+      expect(() => requireWorkerExecution(args, env)).toThrow("DISABLED");
+    }
+    expect(() => requireWorkerExecution(["--execute", "--run-id", "runfixture"], { ...env, REPRORELAY_ENABLE_ANCHOR: "false" })).toThrow("DISABLED");
+  });
   it("does not execute or poll when the approved queue is empty", async () => {
     vi.mocked(client.claim).mockResolvedValue(null);
     expect(await executeWorkerOnce(client, validate, execute)).toBe("empty");
