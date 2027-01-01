@@ -78,7 +78,7 @@ export const upload = mutation({
 
 type ArtifactStatus = { teamId: Id<"teams">; runId: Id<"runs">; step: number; evidenceId: Id<"evidence">; state: Doc<"evidence">["state"] };
 const artifactStatusValidator = v.object({ teamId: v.id("teams"), runId: v.id("runs"), step: v.number(), evidenceId: v.id("evidence"), state: v.union(v.literal("quarantined"), v.literal("shared"), v.literal("deleted")) });
-async function requireArtifactRun(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">, runId: Id<"runs">, step: number): Promise<void> {
+export async function requireArtifactRun(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">, runId: Id<"runs">, step: number): Promise<Doc<"runs">> {
   const run = await requireRun(ctx, teamId, runId);
   if (run.status !== "completed") throw new ConvexError("COMPLETED_RUN_REQUIRED");
   try {
@@ -86,6 +86,7 @@ async function requireArtifactRun(ctx: QueryCtx | MutationCtx, teamId: Id<"teams
     if (run.plan.actions[step]?.kind !== "assert_text" || !run.result) throw new Error();
     validateResult(run.plan, run.result);
   } catch { throw new ConvexError("INVALID_ARTIFACT_CONTEXT"); }
+  return run;
 }
 async function artifactRecord(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">, runId: Id<"runs">, step: number): Promise<Doc<"evidence"> | null> {
   // Reuse the existing bounded lifetime window rather than add another index/table.
@@ -100,7 +101,26 @@ function artifactSnapshot(record: Doc<"evidence">): ArtifactStatus {
   return { teamId: record.teamId, runId: record.runId, step: record.artifactStep, evidenceId: record._id, state: record.state };
 }
 
-// Local unsynced extension. No production caller, upload URL, worker capability or automatic forwarding.
+// Shared only after a public identity check or an internal, membership-bound delivery grant check.
+export async function quarantineArtifact(ctx: MutationCtx, teamId: Id<"teams">, runId: Id<"runs">, step: number, png: ArrayBuffer, subject: string): Promise<ArtifactStatus> {
+  await requireArtifactRun(ctx, teamId, runId, step);
+  const previous = await artifactRecord(ctx, teamId, runId, step);
+  const clean = prepare(png);
+  const fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", clean.png)), byte => byte.toString(16).padStart(2, "0")).join("");
+  if (previous) {
+    if (previous.uploadedBy !== subject || (previous.state !== "deleted" && previous.artifactDigest !== fingerprint)) throw new ConvexError("ARTIFACT_CONFLICT");
+    return artifactSnapshot(previous);
+  }
+  const evidenceId = await storeQuarantine(ctx, teamId, runId, subject, clean, { artifactStep: step, artifactDigest: fingerprint });
+  return { teamId, runId, step, evidenceId, state: "quarantined" };
+}
+
+export async function artifactStatusForSubject(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">, runId: Id<"runs">, step: number, subject: string, role: Role): Promise<ArtifactStatus | null> {
+  await requireArtifactRun(ctx, teamId, runId, step);
+  const record = await artifactRecord(ctx, teamId, runId, step);
+  return record && visible(record, subject, role) ? artifactSnapshot(record) : null;
+}
+
 export const uploadArtifact = mutation({
   args: { teamId: v.id("teams"), runId: v.id("runs"), step: v.number(), png: v.bytes(), authorizeQuarantine: v.boolean(), acknowledgeAdminAccess: v.boolean() },
   returns: artifactStatusValidator,
@@ -108,15 +128,7 @@ export const uploadArtifact = mutation({
     const { identity } = await requirePermission(ctx, teamId, "evidence:write");
     await requireArtifactRun(ctx, teamId, runId, step);
     if (!authorizeQuarantine || !acknowledgeAdminAccess) throw new ConvexError("EXPLICIT_UPLOAD_REQUIRED");
-    const previous = await artifactRecord(ctx, teamId, runId, step);
-    const clean = prepare(png);
-    const fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", clean.png)), byte => byte.toString(16).padStart(2, "0")).join("");
-    if (previous) {
-      if (previous.uploadedBy !== identity.subject || (previous.state !== "deleted" && previous.artifactDigest !== fingerprint)) throw new ConvexError("ARTIFACT_CONFLICT");
-      return artifactSnapshot(previous); // Never reopen, re-store, re-audit or extend a deadline.
-    }
-    const evidenceId = await storeQuarantine(ctx, teamId, runId, identity.subject, clean, { artifactStep: step, artifactDigest: fingerprint });
-    return { teamId, runId, step, evidenceId, state: "quarantined" };
+    return quarantineArtifact(ctx, teamId, runId, step, png, identity.subject);
   },
 });
 

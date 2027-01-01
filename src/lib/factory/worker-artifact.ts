@@ -16,6 +16,7 @@ function runName(value: string): string {
   return value;
 }
 export function workerArtifactDirectory(runId: string): string { return join(workerArtifactRoot, runName(runId)); }
+export function workerArtifactsRoot(): string { return workerArtifactRoot; }
 
 /** The production browser path cannot nominate a different root or arbitrary local file. */
 export async function createWorkerCapture(outputDir: string, plan: ReproductionPlan): Promise<ArtifactCapture> {
@@ -54,6 +55,11 @@ class ArtifactDirectory {
     return new ArtifactDirectory(path, await directory(path));
   }
   async check(): Promise<void> { if (!same(this.identity, await directory(this.path))) invalid(); }
+  async requireUnsubmitted(step: number): Promise<void> {
+    try { await lstat(this.file(`assertion-${step}.submitted.json`)); }
+    catch (error) { if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return; throw error; }
+    reconcile();
+  }
   private file(name: string): string {
     if (!/^(capture\.json|assertion-(?:[0-9]|1[01])\.(?:png|receipt\.json|submitted\.json|confirmed\.json))$/.test(name)) invalid();
     return join(this.path, name);
@@ -97,6 +103,35 @@ class ArtifactDirectory {
   async json(name: string): Promise<unknown> { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await this.read(name, 4096))); }
 }
 const jsonBytes = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value));
+
+/** Prepare a public request descriptor locally, before any transport authorization exists. */
+export async function describeWorkerArtifact(root: string, runId: string, step: number): Promise<{ digest: string }> {
+  try {
+    artifactStepSchema.parse(step);
+    const dir = await ArtifactDirectory.load(root, runId);
+    await dir.requireUnsubmitted(step);
+    const header = captureHeaderSchema.parse(await dir.json("capture.json"));
+    if (header.runId !== runId) invalid();
+    const entry = captureEntrySchema.parse(await dir.json(`assertion-${step}.receipt.json`));
+    const bytes = await dir.read(`assertion-${step}.png`, MAX_EVIDENCE_BYTES);
+    if (entry.step !== step || entry.byteLength !== bytes.byteLength || entry.digest !== digest(bytes)) invalid();
+    return { digest: digest(prepareEvidencePng(bytes).png) };
+  } catch (error) {
+    if (error instanceof ArtifactError && error.code === "RECONCILE_REQUIRED") throw error;
+    return invalid();
+  }
+}
+
+/** Restart recovery never loads or requires screenshot pixels. */
+export async function describeWorkerSubmission(root: string, runId: string, step: number, teamId: string): Promise<{ digest: string }> {
+  try {
+    artifactStepSchema.parse(step); teamIdSchema.parse(teamId);
+    const dir = await ArtifactDirectory.load(root, runId);
+    const journal = handoffJournalSchema.parse(await dir.json(`assertion-${step}.submitted.json`));
+    if (journal.teamId !== teamId || journal.runId !== runId || journal.step !== step) reconcile();
+    return { digest: journal.digest };
+  } catch { return reconcile(); }
+}
 
 /** Local capture only. There is no transport, permission, cleanup or sharing operation here. */
 export class ArtifactCapture {

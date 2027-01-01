@@ -34,7 +34,8 @@
     "test:live:notifications:preflight": "bun tests/live/notifications.mjs --delivery-preflight",
     "test:live:notifications:delivery": "bun tests/live/notifications.mjs --delivery",
     "test:live:workflow-readiness": "bun tests/live/workflow-readiness.ts",
-    "test:pipeline": "vitest run --config vitest.pipeline.config.ts"
+    "test:pipeline": "vitest run --config vitest.pipeline.config.ts",
+    "artifact:deliver": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/artifact-deliver.ts"
   },
   "dependencies": {
     "@mastra/core": "^1.91.0",

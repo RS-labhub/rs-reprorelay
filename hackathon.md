@@ -9,11 +9,11 @@
 - **Convex deployment:** unknown
 - **Components:** none
 - **Partner stack:** convex, workos, mastra, entire, anchorbrowser
-- **Convex features:** schema, tables, indexes, queries, mutations, realtime queries, file storage (local mock validation only)
+- **Convex features:** schema, tables, indexes, queries, mutations, realtime queries, file storage (local mock validation only), HTTP actions (artifact delivery source only)
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T16:58:09Z
+- **Last updated:** 2027-01-01T17:39:38Z
 
 ## Partner evidence
 
@@ -926,3 +926,13 @@ The final combined Chrome run passed all 24 observation cases and 95 of 96 total
 Earlier shared worker/video/retention failures and sandbox startup limitations are documented in `docs/WORKFLOW-CONTRACTS.md`; fixture compatibility fixes retained production containment and ongoing worker/dispatcher behavior, while the final bundle scan found no Mastra runtime imports or workflow step identifiers in client JavaScript.
 Updated architecture, workflow contracts, local pipeline guidance and TODO evidence; live authenticated/hosted acceptance, model calls, repository snapshots, proposals and durable workflow storage remain separate, with no backend sync, live-account operation, paid browser, deployment, external report, commit or push in this task.
 Pre-commit review: the isolated Mastra candidate excluded pending dispatcher, spending, retention, recording, artifact-delivery and interface changes; it passed lint, both TypeScript projects, all 1,135 tests across 71 files and the production build on baseline `5b05913`, plus all 39 observation/Run details Chrome cases on dedicated synthetic fixture port 3151. After recovery was independently committed as `2c9838b`, the candidate preserved that commit and passed the full check with 1,186 tests across 74 files and the production build. Existing dependencies were reused without installation or environment-file copies. The initial candidate browser startup lacked fixture CSS, and the next attempt found the shared pipeline port occupied; supplying installed CSS and using a dedicated fixture-only configuration resolved test setup without changing product deadlines. These tests cover the requested bounded local cases, not every possible interleaving or live/hosted behavior. The operator explicitly authorized this local Mastra commit; pending work remains outside it, session-capture hooks are excluded, and no push or deployment is authorized.
+
+### 2027-01-01 - working tree: authenticated SaaS screenshot delivery
+
+Added a separate ten-minute exact-file grant, authorized by the signed-in developer-or-higher member and bound to the original membership, completed run, team, assertion and prepared PNG fingerprint; Convex HTTP actions consume it atomically with quarantine storage without exporting WorkOS credentials or extending execution-broker privileges (`convex/{artifactDelivery,artifactHttp,http,schema}.ts`).
+Added the existing-design `/app/artifact` review/confirmation page and `bun run artifact:deliver` upload/reconciliation command, with no automatic upload or retry; independent sharing review remains explicit, and fresh metadata-only grants reconcile uncertain attempts after restart or local image loss (`src/components/workspace/artifact-approval.tsx`, `src/lib/factory/artifact-client.ts`, `scripts/artifact-deliver.ts`).
+Final `bun run check` passed lint, both TypeScript projects and all 1,379 tests across 86 shared-tree files; production build, all 37 focused artifact contracts and all five synthetic Chrome approval checks passed, including both-theme 320px captures reviewed without overflow.
+The combined receipt/client/Convex HTTP test loses a committed response and reconciles with exactly one storage record and upload audit; a separate operator-runtime smoke passed with generated PNGs and mocked fetch only, and its temporary files/server were removed.
+Earlier shared-tree checks exposed concurrent video/retention regressions, resolved before the final pass; guarded filesystem tests used workspace-local TEMP/TMP, and the command follows the existing tsx/Node operator runtime without weakening containment (`docs/ARTIFACT-DELIVERY.md`).
+Updated TODO.md with local transport completion while leaving backend installation and real authenticated safe-file acceptance unchecked; no backend sync, real account/storage operation, paid browser/model call, deployment, push or external report occurred during implementation.
+The user subsequently authorized a local commit; the initial isolated candidate passed 1,069 tests, then the candidate was rebased onto committed recovery and recorded-observation work without conflicts. After preserving the independently committed recovery and recorded-observation work, the exact isolated screenshot-delivery candidate passed clean lint, both TypeScript projects, all 1,203 tests across 76 files, the production build and all five synthetic Chrome artifact-approval checks; unrelated pending dispatcher, spending, retention and replay-video edits remain outside the commit. Live authenticated storage acceptance remains unchecked, and no push or deployment is authorized.

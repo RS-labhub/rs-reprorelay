@@ -55,6 +55,12 @@ export default defineSchema({
     kind: issueKind, recordedAt: v.number(), readAt: v.optional(v.number()),
   }).index("by_team_recipient", ["teamId", "recipientMembershipId"])
     .index("by_recipient_run", ["recipientMembershipId", "runId"]),
+  artifactGrants: defineTable({
+    teamId: v.id("teams"), runId: v.id("runs"), step: v.number(), digest: v.string(), requestHash: v.string(),
+    purpose: v.union(v.literal("upload"), v.literal("reconcile")),
+    subject: v.string(), membershipId: v.id("memberships"), expiresAt: v.number(),
+    usedAt: v.optional(v.number()), revokedAt: v.optional(v.number()),
+  }).index("by_hash", ["requestHash"]).index("by_team_run", ["teamId", "runId"]),
   evidence: defineTable({
     teamId: v.id("teams"), runId: v.id("runs"), uploadedBy: v.string(), source: v.literal("manual"),
     artifactStep: v.optional(v.number()), artifactDigest: v.optional(v.string()),

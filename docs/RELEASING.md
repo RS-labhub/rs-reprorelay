@@ -10,6 +10,7 @@ Use Node 22.22+ or a supported 24 LTS runtime and Bun, install the existing lock
 For an approved release, supply `REPRORELAY_RELEASE_APPROVED=true`, a server-only deployment-scoped `CONVEX_DEPLOY_KEY`, and the intended `NEXT_PUBLIC_CONVEX_URL` in the hosting environment.
 The deploy key needs permission to deploy and read function metadata on that exact deployment; it must never use a `NEXT_PUBLIC_` name, enter client bundles or be supplied by an application user.
 The release target also needs its existing WorkOS backend environment configuration and the frontend's matching authentication configuration and redirects.
+Worker screenshot delivery also needs `REPRORELAY_ARTIFACT_API_ORIGIN` on the operator machine, pointing at the matching backend's `.convex.site` HTTPS origin; release the `artifactGrants` table/indexes, `artifactDelivery` functions, HTTP-action routes and `/app/artifact` page together, then separately verify a genuinely authorized safe-file handoff as described in `ARTIFACT-DELIVERY.md`.
 These are operator-controlled hosting secrets and application configuration, not visitor setup steps.
 Do not point production at the development backend or run a release from an unreviewed mixed working tree.
 

@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, writeFile, mkdir, link, symlink, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ArtifactCapture, createWorkerCapture, prepareWorkerArtifact, reconcileWorkerArtifact } from "../../src/lib/factory/worker-artifact";
+import { ArtifactCapture, createWorkerCapture, describeWorkerArtifact, describeWorkerSubmission, prepareWorkerArtifact, reconcileWorkerArtifact } from "../../src/lib/factory/worker-artifact";
 import { syntheticPng } from "../fixtures/evidence-png";
 import { REPORT_BUDGET_MS } from "../../src/lib/domain/worker";
 
@@ -96,7 +96,10 @@ describe("receipt-bound, explicit worker artifact handoff", () => {
     const artifact = await prepare();
     const approval = { ...artifact.selection("teamfixture"), authorizeQuarantine: true, acknowledgeAdminAccess: true };
     const upload = vi.fn().mockRejectedValue(new Error("lost response"));
+    expect(await describeWorkerArtifact(root, "runfixture", 0)).toEqual({ digest: artifact.selection("teamfixture").digest });
     await expect(artifact.submit(approval, { upload })).rejects.toThrow("RECONCILE_REQUIRED");
+    await expect(describeWorkerArtifact(root, "runfixture", 0)).rejects.toThrow("RECONCILE_REQUIRED");
+    expect(await describeWorkerSubmission(root, "runfixture", 0, "teamfixture")).toEqual({ digest: artifact.selection("teamfixture").digest });
     await expect((await prepare()).submit(approval, { upload })).rejects.toThrow("RECONCILE_REQUIRED");
     expect(upload).toHaveBeenCalledTimes(1);
     const lookup = vi.fn().mockResolvedValue(null);

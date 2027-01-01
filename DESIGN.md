@@ -440,3 +440,6 @@ No neon-on-black console, factory ornament, fake machine controls, marketing her
 Do not use tiny uppercase monospace labels as the product's personality.
 Do not claim connection, reproduction, success, or verification without evidence, expose credentials, or let polish imply that unfinished functionality exists.
 Test keyboard navigation, focus, narrow screens, long names, empty teams, denied permissions, expired requests, and reduced motion at the relevant implemented scope.
+
+The worker screenshot authorization page at `/app/artifact` inherits the same Evidence Workspace panels, neutral theme tokens, Hanken Grotesk/Commit Mono and existing consequence-confirmation dialog.
+It presents the public comparison phrase and exact team/run/step/fingerprint, an unchecked quarantine acknowledgment and a separate confirmation; reconciliation explicitly authorizes metadata only, and uncertain writes remove further actions until status is reloaded.

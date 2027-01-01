@@ -17,6 +17,7 @@ import { WorkerPairingFixture } from "./worker-pairing";
 import { RunsFixture } from "./runs";
 import { RunsUnavailable } from "../../src/components/workspace/runs-section";
 import { EvidenceFixture } from "./evidence";
+import { ArtifactApprovalFixture } from "./artifact-approval";
 import { ProposalsFixture } from "./proposals";
 import { VerificationFixture } from "./verification";
 import { InvitationsFixture } from "./invitations";
@@ -77,6 +78,7 @@ function Fixture() {
   if (scenario.startsWith("worker")) return <WorkerPairingFixture scenario={scenario} />;
   if (scenario.startsWith("runs")) return <RunsFixture scenario={scenario} />;
   if (scenario.startsWith("evidence")) return <EvidenceFixture scenario={scenario} />;
+  if (scenario.startsWith("artifact-")) return <ArtifactApprovalFixture scenario={scenario} />;
   if (scenario.startsWith("proposals")) return <ProposalsFixture scenario={scenario} />;
   if (scenario.startsWith("verification")) return <VerificationFixture scenario={scenario} />;
   if (scenario.startsWith("invitation")) return <InvitationsFixture scenario={scenario} />;

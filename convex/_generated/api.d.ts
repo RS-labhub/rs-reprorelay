@@ -13,8 +13,11 @@ import type {
   FilterApi,
   FunctionReference,
 } from "convex/server";
+import type * as artifactDelivery from "../artifactDelivery.js";
+import type * as artifactHttp from "../artifactHttp.js";
 import type * as captures from "../captures.js";
 import type * as evidence from "../evidence.js";
+import type * as http from "../http.js";
 import type * as invitations from "../invitations.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_captures from "../lib/captures.js";
@@ -40,8 +43,11 @@ import type * as verification from "../verification.js";
  * ```
  */
 declare const fullApi: ApiFromModules<{
+  artifactDelivery: typeof artifactDelivery;
+  artifactHttp: typeof artifactHttp;
   captures: typeof captures;
   evidence: typeof evidence;
+  http: typeof http;
   invitations: typeof invitations;
   "lib/auth": typeof lib_auth;
   "lib/captures": typeof lib_captures;
