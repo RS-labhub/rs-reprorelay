@@ -693,6 +693,10 @@ body:has(.settings-dialog[open]) { overflow: hidden; }
 .run-observation { display: grid; gap: 10px; padding-block: 20px; border-block: 1px solid var(--border); }
 .run-observation h3, .report-subsection > h3 { font-size: 15px; }
 .run-observation > p { max-width: 75ch; }
+.run-unmet-expectations { margin: 0; padding: 0; list-style: none; }
+.run-recorded-fields { display: grid; gap: 12px; margin: 0; }
+.run-recorded-fields dt { color: var(--ink-secondary); font-size: 13px; margin-bottom: 6px; }
+.run-recorded-fields dd { overflow-wrap: anywhere; }
 .run-observation + .report-subsection { border-top: 0; padding-top: 0; }
 .report-subsection:has(.run-timeline-note) { border-top: 0; }
 .run-outcome-success { color: var(--success); }

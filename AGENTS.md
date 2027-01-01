@@ -40,6 +40,16 @@ Always use bun instead of any other package managers.
 - Reuse relevant existing session context and targeted local evidence. Avoid unnecessary fresh sessions, duplicate model calls, unbounded retries, and unrelated reads. Do not manufacture dialogue, pad prompts, or attempt to game cache/risk-control metrics.
 - If a provider reports suspension or a risk-control restriction, stop calls to that provider and inform the user; do not automatically retry or route around it. Instruction files cannot guarantee agent compliance, cache-hit rates, account reinstatement, or protection from suspension. A usage-related suspension notice alone is not evidence of prompt injection.
 
+## Authenticated test accounts
+- Whenever authorized testing requires a real signed-in R's ReproRelay account, use the existing `WORKOS_WORKER_ACCOUNT1_EMAIL` and `WORKOS_WORKER_ACCOUNT1_PASSWORD` environment variables; use `WORKOS_WORKER_ACCOUNT2_EMAIL` and `WORKOS_WORKER_ACCOUNT2_PASSWORD` for a second identity or independent teammate.
+- The operator has provided these dedicated test accounts in the local environment and authorizes their normal application sign-in for testing; do not ask for the credentials again or require manual sign-in when these variables are available.
+- Load the variables directly inside the local Bun test process from the environment or ignored `.env`/`.env.local` files, check only whether each required value is present, and pass values directly to the normal sign-in form without printing them or reading them into agent context.
+- Never include credentials, cookies, tokens, private invitation codes or authenticated storage state in command arguments, chat, logs, screenshots, traces, videos, test reports, committed files or browser-session exports; disable sensitive captures for live-account tests and sanitize failures.
+- Use separate browser contexts for the two accounts, verify that they represent distinct signed-in identities when required, and obtain roles from current Convex memberships rather than assuming a role from an account number or variable name.
+- Reuse these accounts for real authenticated tests; keep unit tests and synthetic browser fixtures independent of live credentials and services.
+- If a required variable is missing or normal sign-in needs verification or MFA, report only the missing variable name or required user action and pause that sign-in; do not create replacement accounts or bypass authentication.
+- These application test sign-ins are separate from bounded browser reproduction plans, which must never receive account credentials; account availability does not authorize additional membership changes, invitation acceptance, destructive operations, backend syncs, paid runs or deployments outside the requested test scope.
+
 ## Workflow
 1. Define acceptance criteria and the smallest vertical slice.
 2. Read the relevant local skill (below) and upstream API docs before integration changes.

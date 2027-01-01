@@ -30,6 +30,16 @@ test("members inspect immutable action-aligned mismatches separately from lifecy
   await expect(page.getByRole("list", { name: "Team runs" })).toContainText("Status: Completed");
   await inspect(page);
   await expect(page.getByRole("status").filter({ hasText: "Assertion mismatch" })).toBeVisible();
+  const outcome = page.getByRole("region", { name: "Run outcome", exact: true });
+  await expect(outcome.getByRole("list", { name: "Unmet expectations" }).getByRole("listitem")).toHaveCount(1);
+  await expect(outcome).toContainText("Step 2: text did not match");
+  await expect(outcome.locator("pre")).toHaveText("$78");
+  for (const label of ["Observed text", "Images in assertion results"]) await expect(outcome.locator("dl > div").filter({ has: page.getByText(label, { exact: true }) }).locator("dd")).toHaveText("Not recorded");
+  await expect(outcome.locator(".run-next-action")).toContainText("Next: review");
+  expect(await outcome.evaluate(element => [".report-description", ".evidence-section", ".queue-context", "details", "#run-actions-heading", "#run-timeline-heading"].every(selector => {
+    const later = document.querySelector(selector);
+    return later && Boolean(element.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }))).toBe(true);
   const actions = page.getByRole("list", { name: "Run plan observations" }).getByRole("listitem");
   await expect(actions).toHaveCount(3);
   await expect(actions.nth(0)).toContainText("Action 1");
@@ -79,10 +89,33 @@ test("execution, cleanup and recorded expiry failures retain distinct explanatio
     await inspect(page, id);
     await expect(page.getByRole("status").filter({ hasText: label })).toBeVisible();
     await expect(page.locator(".run-observation")).toContainText(explanation);
-    await expect(page.getByRole("list", { name: "Run plan observations" }).getByText("Not recorded", { exact: true })).toHaveCount(2);
+    await expect(page.getByRole("list", { name: "Run plan observations" }).locator(".run-outcome").getByText("Not recorded", { exact: true })).toHaveCount(2);
+    const outcome = page.getByRole("region", { name: "Run outcome", exact: true });
+    await expect(outcome.getByRole("list", { name: "Unmet expectations" })).toHaveCount(0);
+    await expect(outcome.locator("dl > div").filter({ has: page.getByText("Failure step", { exact: true }) }).locator("dd")).toHaveText("Not recorded");
+    await expect(outcome).toContainText("Missing assertion results do not establish a product mismatch");
+    await expect(outcome.locator(".run-next-action")).toContainText("review the failure and browser cleanup");
     await noWrites(page);
     await page.getByRole("button", { name: "Back to runs", exact: true }).click();
   }
+});
+
+test("outcome preserves all unmet steps and literal expected text without collecting observed text or images", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await openRuns(page, "runs-multiple-mismatches"); await inspect(page);
+  const outcome = page.getByRole("region", { name: "Run outcome", exact: true });
+  const unmet = outcome.getByRole("list", { name: "Unmet expectations" }).getByRole("listitem");
+  await expect(unmet).toHaveCount(2);
+  await expect(unmet.nth(0)).toContainText("Step 2");
+  expect(await unmet.nth(0).locator("pre").textContent()).toBe("  Navigation\n  <strong>still closed</strong>  ");
+  await expect(unmet.locator("strong strong")).toHaveCount(0);
+  await expect(unmet.nth(0).locator("pre strong")).toHaveCount(0);
+  await expect(unmet.nth(1)).toContainText("Step 3");
+  await expect(unmet.nth(1).locator("pre")).toHaveText("NavigationReady".repeat(18));
+  await expect(page.getByRole("list", { name: "Run plan observations" }).locator("dl > div").filter({ has: page.getByText("Click result", { exact: true }) }).locator("dd")).toHaveText("Not recorded");
+  await expect(outcome.locator("img, canvas")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await noWrites(page);
 });
 
 test("elapsed client lease time warns without manufacturing a persisted expiry or failure", async ({ page }) => {

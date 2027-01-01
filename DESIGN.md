@@ -425,3 +425,5 @@ Keep full team IDs copyable and place Team actions after the permissions table; 
 Owners rename the team through a pencil icon beside its name, opening an inline field with Save name and Cancel, without a dialog.
 The pencil retains the accessible name Rename team and a visible keyboard focus indicator; other roles read the name without editing controls.
 Overview shows at most five issues in a keyboard-focusable list capped at 28rem, with native vertical scrolling and visible guidance for the larger bounded history in Runs.
+Run details lead with a named Run outcome region and unmet expectations, preserving approved step numbers and literal expected-text whitespace before evidence, technical identifiers and the lifecycle timeline.
+Use the existing structured rows and semantic status colors; absent observed text, click results, failure locations and images in assertion results explicitly read Not recorded, and separately supplied private images retain their existing access and explicit-open controls.

@@ -91,7 +91,8 @@ test("the same run updates next-actor guidance through waiting, queued, running 
   await page.getByRole("button", { name: "Mark completed", exact: true }).click();
   await expect(main(page)).toContainText("review the recorded assertions");
   await expect(main(page)).toContainText("Assertion mismatch");
-  await expect(main(page)).toContainText("Actual page text and screenshots are not included");
+  await expect(main(page).getByRole("region", { name: "Run outcome", exact: true })).toContainText("Images in assertion resultsNot recorded");
+  await expect(main(page).getByRole("list", { name: "Unmet expectations" })).toContainText("Observed textNot recorded");
   await expect(page).toHaveURL(/run=synthetic_first_run/);
   await expect(page.getByLabel("Journey writes")).toHaveText("0");
 });

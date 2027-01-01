@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2026-12-31T18:32:18Z
+- **Last updated:** 2027-01-01T05:50:07Z
 
 ## Partner evidence
 
@@ -558,3 +558,12 @@ Both environment files stayed unchanged, and the public anonymous membership que
 Added the opt-in `bun run test:live:rename` command for a real interactive sign-in, isolated team rename and reload check; its guard was verified, but the actual browser command was not run because the operator retried in the existing session and reported that renaming worked.
 Recorded that report as operator-observed live rename evidence in `TODO.md` and `docs/{RENAME-INSTALLATION-REVIEW,cloud-development}.md`, with automated reload and real nonowner denial still distinct and unverified.
 The sync performed no worker, paid-browser, model, production, commit or external-reporting operation; the operator performed the confirmed real rename in the normal UI.
+
+### 2027-01-01 - working tree: outcome-first run details and bounded live history check
+
+Run details now lead with the recorded outcome, unmet expectations aligned to approved steps, literal expected text and safe next guidance before technical identifiers and audit history; separate private evidence retains explicit authorized opening (`src/components/workspace/runs-section.tsx`, `src/app/workspace.css`).
+Missing observed text, click results, failure steps and images in assertion results read Not recorded; execution, cleanup and recorded-expiry failures remain distinct from product mismatches, and `docs/run-inspection.md` records the separate contract-review gate before additional capture.
+Final `bun run check` passed lint, both TypeScript projects and all 721 tests across 49 files, and `bun run build` passed; all 87 selected synthetic Chrome checks have passing evidence, with 86 passing initially and all 26 Runs/exact-record checks passing after a stale copy assertion was replaced.
+Both themes passed 1440/1024/390/320px overflow, keyboard and contrast checks, fresh desktop/mobile captures received inline visual review, and the scoped Runs preview alignment instrument returned no findings; existing broad stylesheet advisories remain outside this refinement.
+Added `bun run test:live:history` for bounded user-scoped queries through the normal test-account sign-in, isolated in-memory sessions and a browser write guard; the app rejected the first account sign-in, so real authorized/nonowner reads and nonmember denials remain unverified and unchecked in `TODO.md`.
+Stopped live authentication attempts after the diagnostic rejection; no real run outcome, membership, worker, backend installation, paid execution, deployment or commit changed.

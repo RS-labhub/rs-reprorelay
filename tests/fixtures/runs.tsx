@@ -40,6 +40,10 @@ export function RunsFixture({ scenario }: { scenario: string }) {
   const [mutationCount, setMutationCount] = useState(0);
   const [transport] = useState(() => {
     const records = [record("synthetic_mismatch", "completed"), record("synthetic_passed", "completed", { passed: true }), record("synthetic_unavailable", "completed", { invalid: true }), record("synthetic_execution", "failed", { failureCode: "execution_failed" }), record("synthetic_cleanup", "failed", { failureCode: "cleanup_failed" }), record("synthetic_expiry", "failed", { failureCode: "lease_expired" }), record("synthetic_running", "running", { leaseUntil: Date.now() + 300_000 }), record("synthetic_elapsed", "running", { leaseUntil: 1 }), record("synthetic_pending", "awaiting_approval"), record("synthetic_queued", "queued"), record("synthetic_cancelled", "cancelled")];
+    if (scenario === "runs-multiple-mismatches") {
+      const multiplePlan = { ...plan, actions: [plan.actions[0], { kind: "assert_text" as const, selector: '[data-testid="navigation"]', expected: "  Navigation\n  <strong>still closed</strong>  " }, { kind: "assert_text" as const, selector: '[data-testid="navigation-status"]', expected: "NavigationReady".repeat(18) }] };
+      records[0].run = { ...records[0].run, plan: multiplePlan, observation: inspectObservation({ status: "completed", plan: multiplePlan, result: { assertions: [{ step: 1, passed: false }, { step: 2, passed: false }] } }) };
+    }
     let listState = scenario === "runs-missing" ? "error" : scenario === "runs-loading" ? "loading" : "ready";
     let detailState = scenario === "runs-detail-missing" ? "error" : scenario === "runs-detail-loading" ? "loading" : "ready";
     let writes = 0;

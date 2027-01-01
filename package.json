@@ -26,6 +26,7 @@
     "factory:once": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/factory-once.ts",
     "test:browser": "playwright test",
     "test:live:rename": "node tests/live/team-rename.mjs",
+    "test:live:history": "node --env-file-if-exists=.env --env-file-if-exists=.env.local tests/live/run-history.mjs",
     "test:pipeline": "vitest run --config vitest.pipeline.config.ts"
   },
   "dependencies": {

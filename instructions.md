@@ -30,6 +30,7 @@ Daytona is a portable `.devcontainer/devcontainer.json` only, not a runtime depe
 - `src/mastra`: deterministic orchestration; model selection is explicit and opt-in later.
 - `scripts`: local operator entry points, no resident worker auto-start at app boot.
 - `tests`: pure, Convex integration, and local browser tests; paid vendor calls are mocked.
+- Follow `AGENTS.md`'s Authenticated test accounts section for test-account selection, isolated sessions and credential handling.
 - Prefer explicit return types at security boundaries. Validate all external payloads with Zod or Convex validators.
 - Use Bun for package management and package scripts, and use `bunx` for package executables. Commit the lockfile when the owner is ready. Do not mix package managers.
 - Follow the writing style in `AGENTS.md`: no em dashes and no manual line breaks within prose sentences.
