@@ -1,5 +1,5 @@
 import { buildPlan, validateResult, type ReproductionPlan, type RunResult } from "../domain/plan";
-import { bounded, BROWSER_BUDGET_MS, CLEANUP_BUDGET_MS, localWorkerOrigin, REPORT_BUDGET_MS, WorkerError, type WorkerFailure, type WorkerRun } from "../domain/worker";
+import { bounded, BROWSER_BUDGET_MS, CLEANUP_BUDGET_MS, localWorkerOrigin, REPORT_BUDGET_MS, teamIdSchema, WorkerError, type WorkerFailure, type WorkerRun } from "../domain/worker";
 import { AnchorError } from "../integrations/anchor";
 import { workerArtifactDirectory } from "./worker-artifact";
 
@@ -9,9 +9,11 @@ export interface WorkerOperations {
   fail(code: WorkerFailure): Promise<void>;
 }
 
-export function requireWorkerExecution(args: string[], env: Record<string, string | undefined>): void {
-  if (args.length !== 1 || args[0] !== "--execute" || env.REPRORELAY_ENABLE_ANCHOR !== "true" || !env.ANCHORBROWSER_API_KEY || env.REPRORELAY_ENABLE_WORKER_BROKER !== "true") throw new WorkerError("DISABLED");
+export function requireWorkerExecution(args: string[], env: Record<string, string | undefined>): { runId?: string } {
+  const scoped = args.length === 3 && args[1] === "--run-id" && teamIdSchema.safeParse(args[2]).success;
+  if ((!scoped && args.length !== 1) || args[0] !== "--execute" || env.REPRORELAY_ENABLE_ANCHOR !== "true" || !env.ANCHORBROWSER_API_KEY || env.REPRORELAY_ENABLE_WORKER_BROKER !== "true") throw new WorkerError("DISABLED");
   localWorkerOrigin(env.REPRORELAY_WORKER_ORIGIN);
+  return scoped ? { runId: args[2] } : {};
 }
 
 export async function executeWorkerOnce(client: WorkerOperations, validate: (plan: ReproductionPlan) => Promise<ReproductionPlan>, execute: (plan: ReproductionPlan, outputDir: string, signal: AbortSignal) => Promise<RunResult>, externalSignal?: AbortSignal): Promise<"empty" | "completed"> {

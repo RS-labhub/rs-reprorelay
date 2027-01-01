@@ -13,6 +13,7 @@ export const pairingContextSchema = z.object({
   teamId: teamIdSchema.nullable(),
   accessExpiresAt: timestamp.nullable(),
   executionEnabled: z.boolean(),
+  runId: teamIdSchema.optional(),
 }).strict().superRefine((context, ctx) => {
   if (["approved", "redeemed"].includes(context.state) && (!context.teamId || !context.accessExpiresAt)) ctx.addIssue({ code: "custom", message: "Missing grant scope" });
   if (["pending", "approving"].includes(context.state) && (context.teamId !== null || context.accessExpiresAt !== null)) ctx.addIssue({ code: "custom", message: "Unexpected grant scope" });

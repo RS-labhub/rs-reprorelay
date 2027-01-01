@@ -5,6 +5,7 @@ import type { WorkerBroker, WorkerSession } from "./worker-broker";
 
 type Environment = Record<string, string | undefined>;
 const emptySchema = z.object({}).strict();
+const pairSchema = z.object({ runId: teamIdSchema.optional() }).strict();
 const requestSchema = z.object({ requestId: workerIdSchema }).strict();
 const approvalSchema = requestSchema.extend({ comparison: z.string().regex(/^[A-F0-9]{4}-[A-F0-9]{4}$/), teamId: teamIdSchema }).strict();
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
@@ -77,7 +78,7 @@ export async function handleWorkerCli(request: Request, action: string, broker: 
     const secret = credential(request);
     const body = await json(request);
     switch (action) {
-      case "pair": emptySchema.parse(body); return response(broker.create(secret), 201);
+      case "pair": return response(broker.create(secret, pairSchema.parse(body).runId), 201);
       case "redeem": {
         const { requestId } = requestSchema.parse(body);
         const grant = broker.redeem(requestId, secret);

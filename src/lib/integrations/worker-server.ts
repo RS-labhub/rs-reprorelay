@@ -18,8 +18,8 @@ const backend: WorkerBackend = {
     const memberships = await client(token).query(api.teams.mine, {});
     return memberships.flatMap(({ team, role }) => team ? [{ id: team._id, name: team.name, role }] : []);
   },
-  async claim(token, teamId) {
-    const run = await client(token).mutation(api.runs.claimNext, { teamId: teamId as Id<"teams"> });
+  async claim(token, teamId, runId) {
+    const run = await client(token).mutation(api.runs.claimNext, { teamId: teamId as Id<"teams">, ...(runId === undefined ? {} : { runId: runId as Id<"runs"> }) });
     return run ? { id: run._id, plan: run.plan, leaseUntil: run.leaseUntil } : null;
   },
   async complete(token, runId, result) { await client(token).mutation(api.runs.complete, { runId: runId as Id<"runs">, result }); },
@@ -29,7 +29,7 @@ const backend: WorkerBackend = {
 interface BrokerOwner { pid: number; revision: number; configuration: string; broker: WorkerBroker }
 // A process-wide owner shared across Next route bundles, not independent module-local capability maps.
 const globalBroker = globalThis as typeof globalThis & { __reprorelayLocalWorker?: BrokerOwner };
-const revision = 2;
+const revision = 3;
 
 export function localWorkerBroker(): WorkerBroker {
   const configuration = JSON.stringify([process.env.REPRORELAY_WORKER_ORIGIN, process.env.NEXT_PUBLIC_CONVEX_URL, process.env.WORKOS_CLIENT_ID]);

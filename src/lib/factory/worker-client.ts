@@ -4,9 +4,9 @@ import { z } from "zod";
 import type { RunResult } from "../domain/plan";
 import { CAPABILITY_TTL_MS, localWorkerOrigin, MIN_WORKER_LIFETIME_MS, PAIRING_TTL_MS, REPORT_BUDGET_MS, teamIdSchema, WorkerError, workerErrorCodes, workerIdSchema, workerRunSchema, workerSecretSchema, type WorkerFailure, type WorkerRun } from "../domain/worker";
 
-const pairSchema = z.object({ requestId: workerIdSchema, comparison: z.string().regex(/^[A-F0-9]{4}-[A-F0-9]{4}$/), expiresAt: z.number().finite() }).strict();
-const redemptionSchema = z.discriminatedUnion("status", [z.object({ status: z.literal("pending") }).strict(), z.object({ status: z.literal("approved"), capability: workerSecretSchema, teamId: teamIdSchema, expiresAt: z.number().finite() }).strict()]);
-export interface PairingNotice { comparison: string; approvalUrl: string; expiresAt: number }
+const pairSchema = z.object({ requestId: workerIdSchema, comparison: z.string().regex(/^[A-F0-9]{4}-[A-F0-9]{4}$/), expiresAt: z.number().finite(), runId: teamIdSchema.optional() }).strict();
+const redemptionSchema = z.discriminatedUnion("status", [z.object({ status: z.literal("pending") }).strict(), z.object({ status: z.literal("approved"), capability: workerSecretSchema, teamId: teamIdSchema, expiresAt: z.number().finite(), runId: teamIdSchema.optional() }).strict()]);
+export interface PairingNotice { comparison: string; approvalUrl: string; expiresAt: number; runId?: string }
 
 /** Node/CLI only. Proofs never enter URLs, stdout, environment variables, files, or child-process arguments. */
 export class LocalWorkerClient {
@@ -14,6 +14,7 @@ export class LocalWorkerClient {
   #capability?: string;
   #expiresAt = 0;
   #attemptedPair = false;
+  #runId?: string;
   constructor(origin: string | undefined, private readonly http: typeof fetch = fetch) { this.#origin = localWorkerOrigin(origin); }
   toJSON(): Record<string, never> { return {}; }
 
@@ -51,29 +52,32 @@ export class LocalWorkerClient {
     return { status: response.status, value };
   }
 
-  async pair(notify: (notice: PairingNotice) => void, signal?: AbortSignal): Promise<{ teamId: string; expiresAt: number }> {
+  async pair(notify: (notice: PairingNotice) => void, signal?: AbortSignal, runId?: string): Promise<{ teamId: string; expiresAt: number; runId?: string }> {
     if (this.#attemptedPair) throw new WorkerError("INVALID_STATE");
+    if (runId !== undefined && !teamIdSchema.safeParse(runId).success) throw new WorkerError("INVALID_REQUEST");
     this.#attemptedPair = true;
+    this.#runId = runId;
     const proof = randomBytes(32).toString("base64url");
     let requestId: string | undefined;
     try {
-      const created = await this.#post("pair", proof, {}, signal);
+      const scope = runId === undefined ? {} : { runId };
+      const created = await this.#post("pair", proof, scope, signal);
       const parsed = pairSchema.safeParse(created.value);
-      if (!parsed.success || parsed.data.expiresAt <= Date.now() || parsed.data.expiresAt > Date.now() + PAIRING_TTL_MS + 1000) throw new WorkerError("INVALID_REQUEST");
+      if (!parsed.success || parsed.data.runId !== runId || parsed.data.expiresAt <= Date.now() || parsed.data.expiresAt > Date.now() + PAIRING_TTL_MS + 1000) throw new WorkerError("INVALID_REQUEST");
       const pair = parsed.data;
       requestId = pair.requestId;
-      notify({ comparison: pair.comparison, expiresAt: pair.expiresAt, approvalUrl: `${this.#origin}/app?workerRequestId=${pair.requestId}` });
+      notify({ comparison: pair.comparison, expiresAt: pair.expiresAt, approvalUrl: `${this.#origin}/app?workerRequestId=${pair.requestId}`, ...scope });
       const deadline = AbortSignal.any([AbortSignal.timeout(Math.max(1, pair.expiresAt - Date.now())), ...(signal ? [signal] : [])]);
       while (!deadline.aborted) {
         const response = await this.#post("redeem", proof, { requestId }, deadline);
         const redeemed = redemptionSchema.safeParse(response.value);
-        if (!redeemed.success) throw new WorkerError("INVALID_REQUEST");
+        if (!redeemed.success || (redeemed.data.status === "approved" && redeemed.data.runId !== runId)) throw new WorkerError("INVALID_REQUEST");
         if (redeemed.data.status === "approved") {
           const { capability, expiresAt, teamId } = redeemed.data;
           if (response.status !== 200 || expiresAt - Date.now() < MIN_WORKER_LIFETIME_MS || expiresAt > Date.now() + CAPABILITY_TTL_MS + 1000) throw new WorkerError("REAUTH_REQUIRED");
           this.#capability = capability;
           this.#expiresAt = expiresAt;
-          return { teamId, expiresAt };
+          return { teamId, expiresAt, ...scope };
         }
         if (response.status !== 202) throw new WorkerError("INVALID_REQUEST");
         // Only explicit pending responses are polled, never network errors or claims.
@@ -94,7 +98,7 @@ export class LocalWorkerClient {
     if (this.#expiresAt - Date.now() < MIN_WORKER_LIFETIME_MS) throw new WorkerError("REAUTH_REQUIRED");
     const { value } = await this.#post("claim", this.#credential(), {});
     const parsed = z.object({ run: workerRunSchema.nullable() }).strict().safeParse(value);
-    if (!parsed.success) throw new WorkerError("RECONCILE_REQUIRED");
+    if (!parsed.success || (parsed.data.run && this.#runId !== undefined && parsed.data.run.id !== this.#runId)) throw new WorkerError("RECONCILE_REQUIRED");
     return parsed.data.run;
   }
   async complete(result: RunResult): Promise<void> { await this.#post("complete", this.#credential(), { result }); }

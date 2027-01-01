@@ -2,26 +2,27 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Role } from "../domain/permissions";
 import type { PairingContext } from "../domain/worker-pairing";
 import { buildPlan, validateResult, type RunResult } from "../domain/plan";
-import { bounded, CAPABILITY_TTL_MS, MIN_WORKER_LIFETIME_MS, PAIRING_TTL_MS, REPORT_BUDGET_MS, TOKEN_SAFETY_MS, WorkerError, workerFailureSchema, workerRunSchema, workerSecretSchema, type WorkerFailure, type WorkerRun } from "../domain/worker";
+import { bounded, CAPABILITY_TTL_MS, MIN_WORKER_LIFETIME_MS, PAIRING_TTL_MS, REPORT_BUDGET_MS, teamIdSchema, TOKEN_SAFETY_MS, WorkerError, workerFailureSchema, workerRunSchema, workerSecretSchema, type WorkerFailure, type WorkerRun } from "../domain/worker";
 
 export interface WorkerTeam { id: string; name: string; role: Role }
 export interface WorkerSession { subject: string; sessionId: string; accessToken: string; expiresAt: number }
 export interface WorkerBackend {
   teams(token: string): Promise<WorkerTeam[]>;
-  claim(token: string, teamId: string): Promise<WorkerRun | null>;
+  claim(token: string, teamId: string, runId?: string): Promise<WorkerRun | null>;
   complete(token: string, runId: string, result: RunResult): Promise<void>;
   fail(token: string, runId: string, code: WorkerFailure): Promise<void>;
 }
 type PairState = "pending" | "approving" | "approved" | "redeemed";
 interface Pair {
   requestId: string; comparison: string; expiresAt: number; proof: Buffer; state: PairState;
+  runId?: string;
   sessionId?: string; credential?: WorkerSession; teamId?: string; grantKey?: string; accessExpiresAt?: number;
 }
 interface Grant {
-  session: WorkerSession; teamId: string; expiresAt: number;
+  session: WorkerSession; teamId: string; expiresAt: number; runId?: string;
   state: "ready" | "claiming" | "claimed" | "uncertain"; run?: WorkerRun;
 }
-export type Redemption = { status: "pending" } | { status: "approved"; capability: string; teamId: string; expiresAt: number };
+export type Redemption = { status: "pending" } | { status: "approved"; capability: string; teamId: string; expiresAt: number; runId?: string };
 const digest = (secret: string): Buffer => createHash("sha256").update(secret).digest();
 
 /** Server-only, per-process state. No public serializer, token files, refresh tokens, or admin credentials. */
@@ -70,16 +71,18 @@ export class WorkerBroker {
     for (const [id, pair] of this.#pairs) if (pair.grantKey === key) this.#pairs.delete(id);
   }
 
-  create(proof: string): { requestId: string; comparison: string; expiresAt: number } {
+  create(proof: string, runId?: string): { requestId: string; comparison: string; expiresAt: number; runId?: string } {
     this.#prune();
+    if (runId !== undefined && !teamIdSchema.safeParse(runId).success) throw new WorkerError("INVALID_REQUEST");
     if (!workerSecretSchema.safeParse(proof).success) throw new WorkerError("INVALID_CREDENTIAL");
     if (this.#blockedUntil > this.now() || this.#creations.length >= 10 || this.#pairs.size >= 32 || this.#grants.size >= 32) throw new WorkerError("RATE_LIMITED");
     this.#creations.push(this.now());
     const requestId = randomBytes(16).toString("base64url");
     const comparison = randomBytes(4).toString("hex").toUpperCase().match(/.{4}/g)!.join("-");
     const expiresAt = this.now() + PAIRING_TTL_MS;
-    this.#pairs.set(requestId, { requestId, comparison, expiresAt, proof: digest(proof), state: "pending" });
-    return { requestId, comparison, expiresAt };
+    const scope = runId === undefined ? {} : { runId };
+    this.#pairs.set(requestId, { requestId, comparison, expiresAt, proof: digest(proof), state: "pending", ...scope });
+    return { requestId, comparison, expiresAt, ...scope };
   }
 
   async context(id: string, session: WorkerSession): Promise<Omit<PairingContext, "executionEnabled">> {
@@ -91,7 +94,7 @@ export class WorkerBroker {
     catch { throw new WorkerError("BACKEND_UNAVAILABLE"); }
     if (this.#pair(id) !== pair || (pair.sessionId && pair.sessionId !== session.sessionId)) throw new WorkerError("PAIRING_UNAVAILABLE");
     this.#sessionAllowed(session);
-    return { requestId: id, comparison: pair.comparison, expiresAt: pair.expiresAt, state: pair.state, teams, teamId: pair.teamId ?? null, accessExpiresAt: pair.accessExpiresAt ?? null };
+    return { requestId: id, comparison: pair.comparison, expiresAt: pair.expiresAt, state: pair.state, teams, teamId: pair.teamId ?? null, accessExpiresAt: pair.accessExpiresAt ?? null, ...(pair.runId === undefined ? {} : { runId: pair.runId }) };
   }
 
   async approve(id: string, comparison: string, teamId: string, session: WorkerSession): Promise<void> {
@@ -131,12 +134,13 @@ export class WorkerBroker {
     if (expiresAt - this.now() < MIN_WORKER_LIFETIME_MS) { this.#pairs.delete(id); throw new WorkerError("REAUTH_REQUIRED"); }
     const capability = randomBytes(32).toString("base64url");
     const key = digest(capability).toString("hex");
-    this.#grants.set(key, { session, teamId: pair.teamId, expiresAt, state: "ready" });
+    const scope = pair.runId === undefined ? {} : { runId: pair.runId };
+    this.#grants.set(key, { session, teamId: pair.teamId, expiresAt, state: "ready", ...scope });
     pair.state = "redeemed";
     pair.credential = undefined;
     pair.grantKey = key;
     pair.expiresAt = expiresAt;
-    return { status: "approved", capability, teamId: pair.teamId, expiresAt };
+    return { status: "approved", capability, teamId: pair.teamId, expiresAt, ...scope };
   }
 
   cancel(id: string, proof: string): void {
@@ -172,10 +176,12 @@ export class WorkerBroker {
     if (grant.expiresAt - this.now() < MIN_WORKER_LIFETIME_MS) throw new WorkerError("REAUTH_REQUIRED");
     grant.state = "claiming";
     try {
-      const value = await bounded(this.backend.claim(grant.session.accessToken, grant.teamId), REPORT_BUDGET_MS, "RECONCILE_REQUIRED");
+      const claim = grant.runId === undefined ? this.backend.claim(grant.session.accessToken, grant.teamId) : this.backend.claim(grant.session.accessToken, grant.teamId, grant.runId);
+      const value = await bounded(claim, REPORT_BUDGET_MS, "RECONCILE_REQUIRED");
       if (this.#grants.get(key) !== grant || grant.expiresAt <= this.now()) throw new WorkerError("RECONCILE_REQUIRED");
       if (!value) { this.#close(key); return null; }
       const run = workerRunSchema.parse(value);
+      if (grant.runId !== undefined && run.id !== grant.runId) throw new WorkerError("RECONCILE_REQUIRED");
       run.plan = buildPlan(run.plan);
       if (Math.min(run.leaseUntil, grant.expiresAt) - this.now() < MIN_WORKER_LIFETIME_MS - REPORT_BUDGET_MS) throw new WorkerError("RECONCILE_REQUIRED");
       grant.run = run;

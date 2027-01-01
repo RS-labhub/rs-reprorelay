@@ -16,6 +16,7 @@ export type RunsSectionProps = {
   disabled?: boolean; denied?: boolean; feedback?: ReactNode; renderEvidence?: (run: RunInspectionData["run"]) => ReactNode;
   renderProposals?: (run: RunInspectionData["run"]) => ReactNode;
   renderVerification?: (run: RunInspectionData["run"]) => ReactNode;
+  renderExecution?: (run: RunInspectionData["run"]) => ReactNode;
   relatedNavigation?: ReactNode;
 };
 const explanations: Record<RunObservationKind, string> = {
@@ -34,7 +35,7 @@ function observationTone(kind: RunObservationKind): string {
   return kind === "assertions_passed" ? "success" : kind === "assertion_mismatch" || kind === "lease_expired" ? "warning" : kind === "execution_failed" || kind === "cleanup_failed" ? "danger" : "neutral";
 }
 
-export function RunsSection({ membership, status, onStatusChange, selected, onSelect, history, detail, disabled = false, denied = false, feedback, renderEvidence, renderProposals, renderVerification, relatedNavigation }: RunsSectionProps) {
+export function RunsSection({ membership, status, onStatusChange, selected, onSelect, history, detail, disabled = false, denied = false, feedback, renderEvidence, renderProposals, renderVerification, renderExecution, relatedNavigation }: RunsSectionProps) {
   const invalidHistory = history.kind === "ready" && !validRunHistory(history.data, membership.team._id, status);
   const invalidDetail = detail.kind === "ready" && (detail.data.run.teamId !== membership.team._id || detail.data.run.runId !== selected);
   const unavailable = denied || (selected ? detail.kind === "error" || invalidDetail : history.kind === "error" || invalidHistory);
@@ -42,14 +43,14 @@ export function RunsSection({ membership, status, onStatusChange, selected, onSe
   return <TextPanel id="runs-heading" title={selected ? "Run details" : "Run history"} focusableHeading description="Track run status, assertion results and recorded events.">
     <div className="settings-toolbar">{selected ? <><p className="supporting">Opening this run does not change it. Evidence sharing, proposal review and verification each need a separate action.</p><button type="button" className="button button-secondary" disabled={disabled} onClick={() => select(undefined)}>Back to runs</button></> : <div className="field queue-filter"><label htmlFor="run-status">Run status</label><Dropdown id="run-status" value={status} disabled={disabled} onValueChange={(value) => { if (!disabled) onStatusChange(value as RunHistoryFilter); }} options={[{ value: "needs_attention", label: "Needs attention" }, ...runStates.map((value) => ({ value, label: runStateLabels[value] }))]} /></div>}</div>
     {feedback}
-    {unavailable ? <RunsUnavailable /> : selected ? detail.kind !== "ready" ? <p role="status" aria-busy="true">Loading this run and its recorded timeline…</p> : <RunDetails key={selected} data={detail.data} renderEvidence={renderEvidence} renderProposals={renderProposals} renderVerification={renderVerification} relatedNavigation={relatedNavigation} /> : history.kind !== "ready" ? <p role="status" aria-busy="true">Loading recent runs with this status…</p> : <>
+    {unavailable ? <RunsUnavailable /> : selected ? detail.kind !== "ready" ? <p role="status" aria-busy="true">Loading this run and its recorded timeline…</p> : <RunDetails key={selected} data={detail.data} renderEvidence={renderEvidence} renderProposals={renderProposals} renderVerification={renderVerification} renderExecution={renderExecution} relatedNavigation={relatedNavigation} /> : history.kind !== "ready" ? <p role="status" aria-busy="true">Loading recent runs with this status…</p> : <>
       <RunHistoryList data={history.data} onSelect={select} disabled={disabled} />
     </>}
     <p className="supporting settings-footnote">All team members can inspect runs. Opening evidence for a completed or failed run requires a separate action; it does not change the result, share a screenshot or start another run.</p>
   </TextPanel>;
 }
 
-function RunDetails({ data: { run, events, hasMoreEvents, omittedEvents }, renderEvidence, renderProposals, renderVerification, relatedNavigation }: { data: RunInspectionData; renderEvidence?: RunsSectionProps["renderEvidence"]; renderProposals?: RunsSectionProps["renderProposals"]; renderVerification?: RunsSectionProps["renderVerification"]; relatedNavigation?: ReactNode }) {
+function RunDetails({ data: { run, events, hasMoreEvents, omittedEvents }, renderEvidence, renderProposals, renderVerification, renderExecution, relatedNavigation }: { data: RunInspectionData; renderEvidence?: RunsSectionProps["renderEvidence"]; renderProposals?: RunsSectionProps["renderProposals"]; renderVerification?: RunsSectionProps["renderVerification"]; renderExecution?: RunsSectionProps["renderExecution"]; relatedNavigation?: ReactNode }) {
   const participant = participantLabels([run.requestedBy, run.approvedBy, run.claimedBy, ...events.map(event => event.actor)]);
   const unmet = run.observation.kind === "assertion_mismatch" ? run.plan?.actions.flatMap((action, index) => action.kind === "assert_text" && run.observation.assertions?.some(assertion => assertion.step === index && !assertion.passed) ? [{ ...action, step: index + 1 }] : []) ?? [] : [];
   return <>
@@ -68,6 +69,7 @@ function RunDetails({ data: { run, events, hasMoreEvents, omittedEvents }, rende
     <p className="supporting run-next-action"><strong>Status: {runStateLabels[run.status]}.</strong> {run.status === "awaiting_approval" ? "Next: a different admin or owner reviews this request in Approval queue. Only the oldest 50 waiting requests appear there." : run.status === "queued" ? "Next: an enabled, paired worker must pick up this approved plan. Waiting here does not start a browser." : run.status === "running" ? "Next: wait for the worker to record the result. Closing this view does not stop the run." : run.status === "cancelled" ? "This request was cancelled before a worker picked it up. Open the report if another plan is needed." : run.status === "failed" ? "Next: ask an admin or owner to review the failure and browser cleanup before requesting another run." : "Next: review the recorded assertions and any available evidence. A completed run alone does not verify a fix."}</p>
       {relatedNavigation}
     </section>
+    {renderExecution?.(run)}
     <LeaseNotice status={run.status} deadline={run.leaseUntil} />
     {run.report && <p className="report-description">{run.report.description}</p>}
     {renderEvidence && (run.status === "completed" || run.status === "failed") && (run.report && run.target && run.plan ? renderEvidence(run) : <p className="supporting queue-window">Private evidence is hidden because the report, approved app or plan could not be confirmed for this run. Ask a team owner for help.</p>)}
