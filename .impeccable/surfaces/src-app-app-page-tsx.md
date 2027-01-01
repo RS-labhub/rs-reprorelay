@@ -8,6 +8,8 @@ related_targets: []
 # Team workspace
 
 Mode: Operate, web, developer-first.
+Product framing confirmed on 2026-12-31: help software teams turn a bug report into a repeatable browser test, with developer-written steps and expectations, independent teammate approval, and recorded outcomes the team reviews before deciding what to fix.
+Use general UI bugs in examples; checkout pricing is not the product focus.
 Scope: authenticated `/app` shell and selected-team Access settings, Approved targets, Reports, and Approval queue extensions, preserving the current shell, fonts, theme behavior, and structured rows.
 Acceptance: only identity-scoped `teams.mine` records appear; `teams.create` is an explicit authenticated action; switching clears the prior team context; removal never leaves stale details; pending creation cannot submit twice; failed creation is not automatically retried; session loss hides team content; errors are sanitized; no worker action or vendor execution occurs.
 Additional acceptance: owner-only known-WorkOS-ID access changes, explicit confirmation of removals and role changes, last-owner protection, member-readable settings, admin/owner target registration with unchecked authorization attestation, enable/disable review, sanitized errors, duplicate-action locks, no mutation replay after uncertain failures, and no retained records/forms after team, role, or session changes.
@@ -35,6 +37,10 @@ Team invitations selected on 2026-12-30 supersede the earlier no-invitations sco
 Invitation acceptance: expiring single-use owner grants with viewer default and explicit role/risk review; secret link material stays in a fragment and memory, is removed from the address bar before sign-in navigation, is not persisted or logged, and is cleared on access/context loss; signed-in recipients explicitly inspect team/role then attest and confirm, with no automatic membership write or mutation replay.
 
 ## Direction contract
+
+Factory extension requested on 2027-01-01: add a selected-team Factory sidebar/search destination within the existing workspace, using the incumbent panels and ordered structured rows to connect targets, reports, independent approvals, worker handoff, outcomes, inert proposals and verification.
+Factory acceptance: read only current authorized team records, label bounded windows and unknown worker availability, offer role-appropriate navigation and exact request links, preserve URL/reload and pending-action locks, and hide obsolete data after team, role, session or query changes.
+The addition inherits the approved Evidence Workspace world and does not introduce a new visual direction, backend authority or execution permission.
 
 **THESIS:** “The Evidence Workspace” prioritizes developers reading real records over decorative dashboard furniture.
 

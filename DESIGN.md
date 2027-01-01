@@ -108,6 +108,12 @@ Keep the sidebar on the saved face until saving succeeds, and require reload aft
 At compact widths, place the picture above the controls and wrap the actions without horizontal overflow.
 Retain the existing neutral surfaces, typography and grain texture throughout the account experience.
 
+## Product-name lockup
+
+The R app mark supplies the first letter of `R's ReproRelay`, so adjacent visible brand text must read only `'s ReproRelay`, matching `src/app/auth/account-page.tsx`.
+Keep the full name accessible with a screen-reader-only R or an accessible label; use the full product name in text without the mark.
+The product spelling is ReproRelay, not ReproReplay.
+
 ## Authority and implementation status
 
 The user supplied the Evidence Workspace direction on 2026-12-29, then explicitly rejected forest-green navigation/buttons and the subsequent saffron experiment.
@@ -134,6 +140,16 @@ Light mode supports long reading and screenshot inspection; dark mode uses layer
 - Explicit human approval before side effects.
 - Status labels that describe evidence, not optimism.
 - Restrained motion that explains change.
+
+The selected-team Overview leads with the role-appropriate next action, followed by Needs attention and Recent reports in two columns on wide desktops and a single column below 1200px.
+Use 24px between the action, activity and team-context regions, preserving the primary action in the first viewport on narrow screens.
+Team details and the complete permissions table remain fully expanded, with no collapse control, as requested on 2026-12-31.
+Keep full team IDs copyable and place Team actions after the permissions table; issue history bounds and additional run metadata may use their own native disclosures.
+Owners rename the team through a pencil icon beside its name, opening an inline field with Save name and Cancel, without a dialog.
+The pencil retains the accessible name Rename team and a visible keyboard focus indicator; other roles read the name without editing controls.
+Overview shows at most five issues in a keyboard-focusable list capped at 28rem, with native vertical scrolling and visible guidance for the larger bounded history in Runs.
+Run details lead with a named Run outcome region and unmet expectations, preserving approved step numbers and literal expected-text whitespace before evidence, technical identifiers and the lifecycle timeline.
+Use the existing structured rows and semantic status colors; absent observed text, click results, failure locations and images in assertion results explicitly read Not recorded, and separately supplied private images retain their existing access and explicit-open controls.
 
 **Signature interaction: Review alignment.**
 Plans, assertion outcomes, and later verification comparisons align by step and assertion rather than decorative cards.
@@ -308,12 +324,14 @@ Fit normal supported viewports without page scrolling while allowing the documen
 The selected split layout gives product context 46% of the desktop width and centers account actions in a 400px column.
 The user requested the existing neutral direction with a better provider presentation and left-side animation on 2026-12-31.
 Use a rounded neutral story panel, a 42px desktop headline and locally authored graphical illustrations in a column up to 560px wide.
+Keep the Sign in and Create your account form titles at the same 32px size, weight 600 and line height 1.2 on desktop and mobile.
 Sign-up explains the product value with an illustrated bug report, explicit steps and expected results, a second teammate's approval, and recorded outcomes to review before deciding what to fix.
 Sign-in focuses on returning members: continue a report, review a teammate's plan, or inspect recorded outcomes in their workspace.
 Give the figures accessible illustration labels and omit visible captions, as requested by the user; never fabricate recent activity or private records.
 The sign-up graphic connects a written report to a human reviewer and then to a browser comparison; the sign-in graphic gathers report and evidence sheets into a workspace and returns focus to a report.
 Apply a static, locally served monochrome grain texture to the left panel with an isolated overlay blend; preserve the neutral palette and keep text, graphics and form surfaces above the texture.
 Google and GitHub each get a full-width 48px native POST button with a recognizable provider mark, followed by a quieter email divider and labeled email/password fields.
+For desktop windows up to 850px tall, tighten the form's vertical gaps and use 44px provider buttons while retaining 48px inputs and primary actions, so an authentication error does not push the complete sign-in form below a normal 721px viewport.
 Use the existing Vengeance-derived slide underline for the back link, the shared theme toggle, 16px inputs and black or white primary actions.
 At 760px and below, or viewport heights of 480px and below, omit the entire story column and use the full-height form region.
 In this compact layout, replace the Back to home link with a 17px product name and 28px monochrome mark in the form header, without an underline or a separate top section; invitation returns keep their existing destination on that brand link.
@@ -332,6 +350,9 @@ The account name has a 45-degree upward-right arrow on its right.
 Hover and keyboard focus show a Settings tooltip above the underlined name while keeping the name, arrow and team role visible.
 Personal settings reuse the dashboard rail, page heading, content panels and account actions.
 Profile, Security and Sessions are full-width vertical sections on desktop and mobile.
+Adapt the actual WorkOS widgets to the available panel width: stack profile labels and security actions, wrap session metadata, and keep account values and buttons readable without clipping at 320px.
+When session validation fails, remove private panels and open dialogs before showing a clear Sign in again or Reload page action; distinguish an ended session from an unavailable connection.
+Keep the existing neutral surfaces, type and grain texture when hardening account and invitation states.
 
 ### Shared dropdowns and account identity
 
@@ -419,15 +440,3 @@ No neon-on-black console, factory ornament, fake machine controls, marketing her
 Do not use tiny uppercase monospace labels as the product's personality.
 Do not claim connection, reproduction, success, or verification without evidence, expose credentials, or let polish imply that unfinished functionality exists.
 Test keyboard navigation, focus, narrow screens, long names, empty teams, denied permissions, expired requests, and reduced motion at the relevant implemented scope.
-
-## Workspace overview and renaming
-
-The selected-team Overview leads with the role-appropriate next action, followed by Needs attention and Recent reports in two columns on wide desktops and a single column below 1200px.
-Use 24px between the action, activity and team-context regions, preserving the primary action in the first viewport on narrow screens.
-Team details and the complete permissions table remain fully expanded, with no collapse control, as requested on 2026-12-31.
-Keep full team IDs copyable and place Team actions after the permissions table; issue history bounds and additional run metadata may use their own native disclosures.
-Owners rename the team through a pencil icon beside its name, opening an inline field with Save name and Cancel, without a dialog.
-The pencil retains the accessible name Rename team and a visible keyboard focus indicator; other roles read the name without editing controls.
-Overview shows at most five issues in a keyboard-focusable list capped at 28rem, with native vertical scrolling and visible guidance for the larger bounded history in Runs.
-Run details lead with a named Run outcome region and unmet expectations, preserving approved step numbers and literal expected-text whitespace before evidence, technical identifiers and the lifecycle timeline.
-Use the existing structured rows and semantic status colors; absent observed text, click results, failure locations and images in assertion results explicitly read Not recorded, and separately supplied private images retain their existing access and explicit-open controls.

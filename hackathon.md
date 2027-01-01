@@ -13,20 +13,32 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T11:36:13Z
+- **Last updated:** 2027-01-01T12:53:02Z
 
 ## Partner evidence
 
 - **Convex:** team-scoped schema, RBAC, audit events, immutable plans and run leases; authenticated `/app` subscribes to memberships, settings, reports and run inspection; approved cloud development syncs installed the pending contracts and later invitations, metadata confirmed all five invitation functions and anonymous membership/inspection access was denied; the operator confirmed real two-profile invitation/membership UI behavior, and the later read-only history acceptance verified real member/nonowner reads plus foreign-team and anonymous denials; other function-specific backend authorization remains unverified (`convex/schema.ts`, `convex/lib/auth.ts`, `convex/{teams,invitations,reports,runs}.ts`, `src/components/workspace/{workspace-client,connected-join,connected-reports,connected-runs}.tsx`, `docs/CLOUD-DEVELOPMENT.md`).
   Private evidence adds installed transactional storage contracts and a source-wired terminal-run upload/view/mask/review/delete interface, with quarantined manual PNGs, independent replacement sharing, membership-checked bytes, expiry and deletion; storage behavior remains validated only with synthetic files and mocks, not real uploads (`convex/evidence.ts`, `src/components/workspace/{connected-evidence,evidence-section}.tsx`, `tests/convex/evidence.test.ts`, `tests/browser/evidence.spec.ts`).
   Stored proposal review adds installed team/run-scoped metadata/detail reads, an indexed bounded list and exact snapshot-bound independent decisions with atomic audits; local synthetic/mock tests establish inert acceptance/rejection, not repository application or live review (`convex/proposals.ts`, `src/components/workspace/{connected-proposals,proposals-section}.tsx`, `tests/convex/proposal-review.test.ts`, `tests/browser/proposals.spec.ts`).
-  Strict empty-team deletion is a later unsynced source extension: owner-only typed confirmation, bounded retained-record blockers, atomic terminal identity/audit membership and protected bounded audit reads; non-empty archive/cascade is only a lifecycle proposal, not an installed service (`convex/{teams,schema,invitations}.ts`, `convex/lib/auth.ts`, `src/components/workspace/delete-team.tsx`, `docs/TEAM-DELETION.md`, `docs/TEAM-LIFECYCLE-PLAN.md`).
+  Strict empty-team deletion is implemented and installed through the later approved full development sync: owner-only typed confirmation, bounded retained-record blockers, atomic terminal identity/audit membership and protected bounded audit reads. Real deletion remains unverified, and non-empty archive/cascade remains a lifecycle proposal (`convex/{teams,schema,invitations}.ts`, `convex/lib/auth.ts`, `src/components/workspace/delete-team.tsx`, `docs/CLOUD-DEVELOPMENT.md`, `docs/TEAM-DELETION.md`, `docs/TEAM-LIFECYCLE-PLAN.md`).
 - **WorkOS:** direct Google/GitHub handoffs, in-app email forms, sealed verification/MFA challenges, resend and password reset use the server SDK and AuthKit session handling; 40 mocked route tests cover the local authentication boundaries, and the operator reports both dedicated OAuth providers working locally. The earlier two-profile invitation and sign-out observations remain distinct from hosted verification and completed backend authorization. The local worker broker verifies user JWT expiry/session binding and retains tokens server-side, with authenticated pairing tested using mocks rather than a real pairing smoke test (`src/proxy.ts`, `src/app/auth/{start,reset}/route.ts`, `src/lib/account-challenge.ts`, `src/app/api/workspace/route.ts`, `src/lib/integrations/worker-session.ts`, `convex/auth.config.ts`, `tests/unit/account-auth.test.ts`).
 - **Mastra:** registered deterministic plan-validation workflow and a separate unregistered recorded-observation continuation exercised locally without model calls (`src/mastra/index.ts`, `src/mastra/workflows/{reproduction,recorded-observation}.ts`, `tests/unit/{workflow,recorded-observation-workflow}.test.ts`).
-- **Entire** provides opt-in development capture for OpenCode and Codex through separate process-scoped launchers, guarded Codex commands and early OpenCode plugin exits. Thirty focused tests and an isolated 678-test check and production build pass. The current conversation is excluded, uploads and telemetry remain disabled, and actual selected-session recording remains unverified (`.entire/settings.json`, `.codex/hooks.json`, `.opencode/plugin/entire.ts`, `scripts/entire-codex-hook.ts`, `src/lib/integrations/entire-codex.ts`, `tests/unit/entire-{codex,opencode}.test.ts`, `docs/ENTIRE-SETUP.md`).
-- **Anchor Browser:** REST session/CDP adapter, total execution/cancellation budget and independently bounded cleanup implemented; one operator-authorized real blank-session check passed creation, Playwright/CDP, isolated blank DOM access and session DELETE HTTP 200 without retries; application execution remains disabled and full reproduction is unverified (`src/lib/integrations/anchor.ts`, `src/lib/factory/browser-runner.ts`, `tests/unit/anchor.test.ts`, `docs/ANCHOR-SMOKE-TEST.md`).
+- **Entire** provides opt-in development capture for OpenCode and Codex through separate process-scoped launchers, guarded direct Codex execution and early OpenCode plugin exits. The later wrapper cleanup passed 33 focused tests, an isolated 681-test check and production build. The current conversation is excluded, uploads and telemetry remain disabled, and actual selected-session recording remains unverified (`.entire/settings.json`, `.codex/hooks.json`, `.opencode/plugin/entire.ts`, `package.json`, `src/lib/integrations/entire-codex.ts`, `tests/unit/entire-{codex,opencode}.test.ts`, `docs/ENTIRE-SETUP.md`).
+- **Anchor Browser:** REST session/CDP adapter with bounded cancellation and cleanup, opt-in diagnostic recording and authenticated recording retrieval; actual public diagnostic recording passed local decoding/playback while the website assertion failed, and the independently approved stored workflow plus in-app private playback remain unverified (`src/lib/integrations/anchor.ts`, `src/lib/factory/browser-runner.ts`, `tests/live/{docmanager-paid.mts,anchor-recording-download.ts,paid-session-lifecycle.ts}`, `tests/unit/anchor.test.ts`).
 
 ## Log
+
+### 2026-12-31: Phase 1 local authentication and onboarding acceptance
+
+Private workspace, account and invitation screens now remove mounted content when a server session check fails or changes, with separate sign-in and connection recovery actions.
+The actual WorkOS widgets were exercised with intercepted synthetic responses, covering profile edits, cancellation, provider errors and confirmed device removal without real account changes.
+Provider transport errors are sanitized, application-managed mutation retries and offline queuing are disabled, and compact widget panels keep values and controls readable in both themes.
+The short-screen invitation form now fits at 320x568 while preserving the requested grain texture, illustration and explicit review safeguards.
+
+`bun run check` passed lint, both TypeScript projects and 690 tests across 45 files, and the production build passed.
+The combined Chrome run passed 83 of 84 checks; the remaining workspace reduced-motion test used a control outside its current screen, and its corrected focused rerun passed.
+All 84 selected checks have passing evidence, and synthetic compact widgets and session recovery received inline visual review.
+Phase 1 local implementation is complete; live email, MFA, real widget changes and hosted acceptance remain open, with hosting decisions deferred until release work.
 
 ### 2026-12-31: Sign-out origin fix and account navigation
 
@@ -474,15 +486,12 @@ Validation passed lint, both TypeScript projects, 681 tests across 43 files, the
 For the requested local auth commit, isolated the account routes, shared auth presentation, dependencies, tests and requested documents from unrelated staged membership and capture-tool changes; the selected snapshot passed lint, both TypeScript projects, 660 tests across 42 files, the production build and all 61 targeted Chrome checks using synthetic auth configuration without private environment files.
 The first browser pass caught one stale navigation selector during partial test selection; selecting the existing brand-navigation correction resolved it, and the full 61-check rerun passed before committing.
 
-### 2026-12-31 - working tree: account Doodle pictures
-
-Added locally rendered Ink Folk Doodle pictures with a full-name default, name/word/random previews and a keyboard-accessible rotation icon at the picture's bottom-right corner.
-Save picture explicitly stores the application preference in the authenticated WorkOS account's metadata, and the sidebar updates only after confirmation; failed or ambiguous operations require reload without automatic write retries.
-The MIT notice is retained, picture generation sends no names to Ink Folk, and same-origin, same-session, bounded payload and server-derived identity checks protect the private endpoint (`src/components/account-avatar.tsx`, `src/lib/domain/avatar.ts`, `src/app/account/avatar/route.ts`, `licenses/inkfolk-LICENSE.txt`, `docs/ACCOUNT-PICTURES.md`).
-Final local validation passed `bun run check` with all 710 tests across 48 files and `bun run build`.
-All 47 selected Chrome checks have passing evidence: 43 passed initially, then two missing-server cases, the interrupted visual check and the new anonymous avatar-route case passed with both servers available.
-The successful check used an existing worker test's required temporary parent directory, and desktop/320px synthetic renders were reviewed in both themes, including icon placement, keyboard operation, saving, reload persistence, session recovery and sidebar consistency.
-WorkOS persistence is covered with mocks and intercepted synthetic responses; no real avatar write, hosted account change or deployment was performed.
+### 2026-12-31 - working tree: checklist reconciliation and landing-page redesign plan
+Reconciled `TODO.md` with the implemented HTML homepage, approved neutral shell and recorded full Convex development installation; Leave team, empty-team deletion and claim-limit installation are complete, while their real-account behavior remains unverified (`docs/CLOUD-DEVELOPMENT.md`).
+Added a pending landing-page redesign covering animated illustrations, connected workflows, illustrative result graphs, reduced motion and responsive validation, beginning with user selection of the Impeccable direction.
+`bun run check` passed lint, both TypeScript projects and all 687 tests across 44 files; `bun run build` and the scoped whitespace check passed.
+The initial check passed 675 tests but could not create temporary directories for 12 artifact tests; the unchanged suite passed with process-scoped TEMP/TMP inside ignored workspace artifacts.
+This documentation review adds no application behavior, live-service verification or deployment; browser tests were not rerun.
 
 ### 2026-12-31 - working tree: guided team joining
 Rebuilt `/join` with the selected split layout, concise invitation messaging and the auth form's grain texture (`src/components/workspace/{join-invitation,join-illustration,join-ascii-background}.tsx`, `src/app/workspace.css`).
@@ -497,6 +506,30 @@ Both-theme entry, signed-out and review states fit seven viewport sizes from 320
 Direct visual review of final normal/reduced-motion and compact layout captures found no material issue; automated follow-up review was unavailable due to a session limit, and frame-rate performance was not measured.
 All browser evidence uses synthetic fixtures; real hosted invitation acceptance remains unverified.
 
+### 2026-12-31 - working tree: account Doodle pictures
+
+Added locally rendered Ink Folk Doodle pictures with a full-name default, name/word/random previews and a keyboard-accessible rotation icon at the picture's bottom-right corner.
+Save picture explicitly stores the application preference in the authenticated WorkOS account's metadata, and the sidebar updates only after confirmation; failed or ambiguous operations require reload without automatic write retries.
+The MIT notice is retained, picture generation sends no names to Ink Folk, and same-origin, same-session, bounded payload and server-derived identity checks protect the private endpoint (`src/components/account-avatar.tsx`, `src/lib/domain/avatar.ts`, `src/app/account/avatar/route.ts`, `licenses/inkfolk-LICENSE.txt`, `docs/ACCOUNT-PICTURES.md`).
+Final local validation passed `bun run check` with all 710 tests across 48 files and `bun run build`.
+All 47 selected Chrome checks have passing evidence: 43 passed initially, then two missing-server cases, the interrupted visual check and the new anonymous avatar-route case passed with both servers available.
+The successful check used an existing worker test's required temporary parent directory, and desktop/320px synthetic renders were reviewed in both themes, including icon placement, keyboard operation, saving, reload persistence, session recovery and sidebar consistency.
+WorkOS persistence is covered with mocks and intercepted synthetic responses; no real avatar write, hosted account change or deployment was performed.
+
+### 2026-12-31 - working tree: landing-page acceptance review
+
+Confirmed the existing landing-page navigation, invitation privacy, keyboard access, themes, reduced motion, textual graph outcomes and animation controls, and marked the corresponding TODO criterion complete (`src/app/{page.tsx,walkthrough.tsx,home.module.css}`, `TODO.md`).
+The production build and all nine focused Chrome checks in `tests/browser/{landing,foundation,invitations}.spec.ts` passed, including both themes at 1440/1024/390/320px and synthetic invitation privacy.
+The full check passed lint and both TypeScript projects, with 698 of 710 tests passing; after creating the worker fixture's missing temporary parent directory, all 12 worker-artifact cases still fail with `INVALID_ARTIFACT` in `ArtifactCapture.create`.
+Signed-in destinations were checked in source; real authenticated homepage returns and the separate redesign visual/performance review remain open.
+
+### 2026-12-31 - working tree: user-facing copy and participant attribution
+
+Removed remaining implementation-phase wording from proposal and deletion screens, clarified worker connection recovery and replaced account IDs in Runs, approval reviews, proposals and verification with numbered participants scoped to each record (`src/components/workspace/{runs-section,approval-queue,proposals-section,verification-section,delete-team,worker-pairing}.tsx`, `src/lib/ui/participant-labels.ts`).
+Repeated actors keep the same label within the record, missing attribution remains “Not recorded” and the copy explains that participant numbers do not establish current team access; provider IDs remain inside advanced owner access controls, while approval, privacy, uncertain-write and destructive-action warnings are preserved.
+Final `bun run check` passed lint, both TypeScript projects and all 712 tests, and `bun run build` passed; the earlier worker-artifact failures did not reproduce outside the sandbox, with all 12 filesystem cases passing.
+All 141 selected synthetic Chrome checks have passing evidence: 136 passed initially, then all 49 Runs/deletion/profile checks passed after correcting stale assertions and improving timeline text spacing; both-theme captures at 1440/1024/390/320px passed overflow, contrast and keyboard checks, with desktop/mobile captures reviewed inline.
+Marked the user-facing copy task complete in `TODO.md` and documented participant labels in `DESIGN.md`; the Impeccable detector reported existing stylesheet advisories outside this copy change, and no backend sync, real account mutation, worker execution or deployment occurred.
 
 ### 2026-12-31 - working tree: invitation recovery and mobile polish
 
@@ -505,7 +538,7 @@ Mobile invitation review is centered below the stable header, with at least 24px
 All 26 selected Chrome invitation checks have passing evidence: 25 passed in the combined run, then the existing-member console assertion passed after explicitly satisfying the synthetic server's missing favicon request.
 The tests cover both themes, entry/sign-in/review/already-member states from 320x568 to 1440x900, full-length synthetic team IDs, touch, keyboard, navigation locks and the existing animation behavior; final synthetic renders were inspected directly.
 Final `bun run check` passed lint, both TypeScript projects and all 712 tests across 48 files; `bun run build` passed.
-Temporary diagnostic scripts/configuration were removed.
+Two older evidence/proposal fixtures were updated to include the target name required by concurrent run-history changes, and temporary diagnostic scripts/configuration were removed.
 The already-member backend change remains local and unsynced; no real invitation acceptance or deployment was performed.
 The isolated feature commit candidate passed bun run check (686 tests across 46 files), bun run build and all 18 Chrome invitation tests before committing.
 
@@ -518,28 +551,6 @@ Both-theme checks at 1440/1024/390/320px passed overflow, keyboard and existing 
 The final check used process-scoped workspace temporary directories, and disposable diagnostic launchers/configuration were removed; `TODO.md` records local implementation completion and leaves cloud installation/live authorization verification unchecked.
 No backend sync, real run/account/storage mutation, worker or paid-browser execution, deployment or commit occurred; the existing cloud development backend needs a separately approved sync before it accepts the new filter.
 The isolated commit candidate separately passed `bun run check` (692 tests across 47 files), `bun run build` and all 94 selected synthetic Chrome regressions, without including concurrent profile, invitation, team-renaming or layout work.
-
-### 2026-12-31 - working tree: user-facing copy and participant attribution
-
-Removed remaining implementation-phase wording from proposal and deletion screens, clarified worker connection recovery and replaced account IDs in Runs, approval reviews, proposals and verification with numbered participants scoped to each record (`src/components/workspace/{runs-section,approval-queue,proposals-section,verification-section,delete-team,worker-pairing}.tsx`, `src/lib/ui/participant-labels.ts`).
-Repeated actors keep the same label within the record, missing attribution remains “Not recorded” and the copy explains that participant numbers do not establish current team access; provider IDs remain inside advanced owner access controls, while approval, privacy, uncertain-write and destructive-action warnings are preserved.
-Final `bun run check` passed lint, both TypeScript projects and all 712 tests, and `bun run build` passed; the earlier worker-artifact failures did not reproduce outside the sandbox, with all 12 filesystem cases passing.
-All 141 selected synthetic Chrome checks have passing evidence: 136 passed initially, then all 49 Runs/deletion/profile checks passed after correcting stale assertions and improving timeline text spacing; both-theme captures at 1440/1024/390/320px passed overflow, contrast and keyboard checks, with desktop/mobile captures reviewed inline.
-Marked the user-facing copy task complete in `TODO.md` and documented participant labels in `DESIGN.md`; the Impeccable detector reported existing stylesheet advisories outside this copy change, and no backend sync, real account mutation, worker execution or deployment occurred.
-
-### 2026-12-31 - working tree: actionable workspace acceptance
-
-Verified the existing role-sensitive next action, owner invitations and five recent saved reports ahead of team details and permissions, using current authorized report/target queries (`src/components/workspace/{team-overview,connected-overview,workspace-screen,workspace-client}.tsx`).
-Writers reach report creation or approved-target setup as their role permits, viewers inspect stored work, and loading, denied, foreign-team, role-change, disconnected and navigation-lock cases hide obsolete actions.
-The isolated three-task candidate passed `bun run check` with all 692 tests across 47 files, `bun run build` and all ten synthetic Chrome Overview checks, including both-theme desktop and narrow layouts; the shared working tree separately passed 721 tests and its production build.
-Marked the local workspace criterion complete in `TODO.md`; no live collaboration, backend sync or execution is established by these synthetic checks.
-
-### 2026-12-31 - working tree: connected report and run acceptance
-
-Verified exact report/request/run links, approval receipts and authorized URL refresh, with next-actor guidance for independent review, queued worker pickup, running and finished states (`src/lib/domain/workspace-location.ts`, `src/components/workspace/{record-navigation,plan-editor,report-detail,approval-queue,connected-runs,runs-section}.tsx`).
-The isolated three-task candidate passed its 692-test check, production build and all 11 synthetic Chrome first-visit checks, covering old records outside list windows, denied or foreign records, access loss, pending writes and uncertain results without automatic replay.
-Corrected a stale browser assertion to verify that the main action precedes the expanded permissions table, and excluded generated `artifacts/` from TypeScript in line with existing Git and ESLint exclusions.
-Marked the local navigation criterion complete in `TODO.md`; real account collaboration, worker execution and deployment remain separate acceptance work.
 
 ### 2026-12-31 - working tree: overview layout repair and inline team naming
 
@@ -559,6 +570,36 @@ Added the opt-in `bun run test:live:rename` command for a real interactive sign-
 Recorded that report as operator-observed live rename evidence in `TODO.md` and `docs/{RENAME-INSTALLATION-REVIEW,cloud-development}.md`, with automated reload and real nonowner denial still distinct and unverified.
 The sync performed no worker, paid-browser, model, production, commit or external-reporting operation; the operator performed the confirmed real rename in the normal UI.
 
+### 2026-12-31 - working tree: actionable workspace acceptance
+
+Verified the existing role-sensitive next action, owner invitations and five recent saved reports ahead of team details and permissions, using current authorized report/target queries (`src/components/workspace/{team-overview,connected-overview,workspace-screen,workspace-client}.tsx`).
+Writers reach report creation or approved-target setup as their role permits, viewers inspect stored work, and loading, denied, foreign-team, role-change, disconnected and navigation-lock cases hide obsolete actions.
+The isolated three-task candidate passed `bun run check` with all 692 tests across 47 files, `bun run build` and all ten synthetic Chrome Overview checks, including both-theme desktop and narrow layouts; the shared working tree separately passed 721 tests and its production build.
+Marked the local workspace criterion complete in `TODO.md`; no live collaboration, backend sync or execution is established by these synthetic checks.
+
+### 2026-12-31 - working tree: connected report and run acceptance
+
+Verified exact report/request/run links, approval receipts and authorized URL refresh, with next-actor guidance for independent review, queued worker pickup, running and finished states (`src/lib/domain/workspace-location.ts`, `src/components/workspace/{record-navigation,plan-editor,report-detail,approval-queue,connected-runs,runs-section}.tsx`).
+The isolated three-task candidate passed its 692-test check, production build and all 11 synthetic Chrome first-visit checks, covering old records outside list windows, denied or foreign records, access loss, pending writes and uncertain results without automatic replay.
+Corrected a stale browser assertion to verify that the main action precedes the expanded permissions table, and excluded generated `artifacts/` from TypeScript in line with existing Git and ESLint exclusions.
+Marked the local navigation criterion complete in `TODO.md`; real account collaboration, worker execution and deployment remain separate acceptance work.
+
+### 2027-01-01 - working tree: already-member acceptance preparation and test-account guidance
+
+Rechecked the installed invitation recovery contract in local source and reran `bun run test -- tests/convex/invitations.test.ts`, with all 18 mock contracts passing, including existing-member inspection without invitation or audit changes (`convex/invitations.ts`, `tests/convex/invitations.test.ts`).
+Confirmed the existing Open workspace link targets `/app` and recorded the real-session acceptance steps in `TODO.md`, without changing application code or the backend.
+The operator provided two dedicated test accounts; a local process confirmed the four required variables are configured without displaying their values, and `AGENTS.md` plus `instructions.md` now direct agents to reuse them for authorized real authenticated tests through normal sign-in, with isolated identities and sensitive captures disabled.
+The documentation handoff passed `bun run check` with lint, both TypeScript projects and all 721 tests across 49 files, plus `bun run build`; the successful check used process-scoped workspace temporary directories after the default-directory attempt failed 12 worker-artifact setup cases with `INVALID_ARTIFACT`.
+Live verification remains unchecked and needs a valid invitation for an existing member; this documentation update did not perform a real sign-in, inspect or accept an invitation, change membership, sync a backend or deploy.
+
+### 2027-01-01 - working tree: deferred local live acceptance attempt
+
+Added a guarded interactive Chrome helper that loads the designated test credentials at runtime, submits only on an explicit sign-in command and records fixed labels, HTTP statuses and boolean observations without private captures (`tests/live/account-acceptance.mjs`).
+One normal email/password submission per configured account failed to establish a session, with HTTP 401 from the real session probe; the operator reported credential rejection for account 1, and further sign-ins are pending corrected credentials.
+Real anonymous session denial and browser return from `/app` to sign-in passed, while authenticated email, MFA, onboarding, profile and session-management flows remain unverified (`TODO.md`, `docs/WORKOS-ACCOUNT.md`).
+The final `bun run check` passed lint, both TypeScript projects and all 721 tests across 49 files; the production build and all 90 selected local Chrome regressions passed, with workspace-scoped temporary directories resolving the initial 12 artifact-test setup failures without application changes.
+The local regression results remain separate from live provider acceptance; no profile/security/team-access change, backend sync, worker, paid browser session, hosted deployment or commit occurred.
+
 ### 2027-01-01 - working tree: outcome-first run details and bounded live history check
 
 Run details now lead with the recorded outcome, unmet expectations aligned to approved steps, literal expected text and safe next guidance before technical identifiers and audit history; separate private evidence retains explicit authorized opening (`src/components/workspace/runs-section.tsx`, `src/app/workspace.css`).
@@ -567,6 +608,33 @@ Final `bun run check` passed lint, both TypeScript projects and all 721 tests ac
 Both themes passed 1440/1024/390/320px overflow, keyboard and contrast checks, fresh desktop/mobile captures received inline visual review, and the scoped Runs preview alignment instrument returned no findings; existing broad stylesheet advisories remain outside this refinement.
 Added `bun run test:live:history` for bounded user-scoped queries through the normal test-account sign-in, isolated in-memory sessions and a browser write guard; the app rejected the first account sign-in, so real authorized/nonowner reads and nonmember denials remain unverified and unchecked in `TODO.md`.
 Stopped live authentication attempts after the diagnostic rejection; no real run outcome, membership, worker, backend installation, paid execution, deployment or commit changed.
+
+### 2027-01-01 - working tree: automated rename acceptance and sign-in blocker
+
+Attempted the pending live rename/reload check separately from the operator's earlier manual rename success and kept its acceptance item unchecked (`TODO.md`, `tests/live/team-rename.mjs`, `docs/RENAME-INSTALLATION-REVIEW.md`).
+The harness now loads the designated test account privately from ignored environment files and submits the normal sign-in form once; incomplete configuration, failed authentication and additional verification stop without replay or session exports (`package.json`).
+Interactive attempts never reached a signed-in workspace, and the configured-account attempt stopped at normal sign-in before any test team creation or rename; automated persistence remains unverified until that sign-in blocker is resolved.
+All eight focused rename contracts, final `bun run check` (721 tests across 49 files) and `bun run build` passed; the successful check used workspace temporary directories after 12 default-directory artifact setup failures, and the no-approval guard still refused execution.
+Updated the acceptance notes without changing the backend, environment files, team access or application UI; no worker, paid execution, deployment or commit occurred.
+
+### 2027-01-01 - working tree: private in-app issue notifications
+
+Added a personal Notifications panel with exact-run links, explicit read/unread actions and honest newest-50 counts; the operator chose report authors, run requesters and approving teammates as recipients, deduplicated per person and run (`src/components/workspace/notifications.tsx`).
+Convex records each notification atomically with a validated terminal issue, binds access and state to the current membership, and withholds invalid related records; removed/recreated memberships cannot recover the prior inbox, and generic shared audits omit issue IDs and read values (`convex/notifications.ts`, `convex/lib/notifications.ts`, `convex/runs.ts`, `convex/schema.ts`).
+Final `bun run check` passed lint, both TypeScript projects and 739 tests across 50 files, including 18 new notification contracts and transaction rollback checks; the production build and all 90 selected synthetic Chrome regressions passed, including 19 notification scenarios.
+Browser tests caught and now guard a sibling-key collision that could retain obsolete notification content after membership loss; both-theme 1440/1024/390/320px captures passed keyboard, contrast and overflow checks and received inline Impeccable review without replacing the existing design system.
+Recorded the recipient/persistence contract and local completion in `docs/notifications.md`, `docs/ARCHITECTURE.md` and `TODO.md`, leaving installation and live acceptance unchecked; email, third-party delivery, historical backfill, backend sync, live account writes, workers, paid execution, deployment and commits remain outside this implementation.
+The isolated notification-only commit candidate additionally passed lint, both TypeScript projects and 718 tests across 49 files, plus its production build; browser evidence covers all 348 checks, with 347 passing in the full run and the remaining navigation-icon regression passing after its obsolete Workspaces expectation was corrected to Overview, without changing the application navigation.
+Prepared a compatible 44-file installation candidate from the previously approved backend source plus `348ac8c`; fresh read-only metadata confirmed the frontend-matched development backend has 53 functions and the typechecked candidate adds only the two notification functions, with no removals and unchanged environment files (`docs/NOTIFICATIONS-INSTALLATION-REVIEW.md`). Installation and live delivery remain pending approval, and no application record, membership or execution changed during this preflight.
+
+### 2027-01-01 - working tree: auth error layout and consistent titles
+
+Repaired the auth error layout with a bounded outer grid and compact spacing for shorter desktop windows, keeping the complete rejected sign-in form, recovery links and left illustration visible at 1536 by 721 (`src/app/auth/account.module.css`).
+Sign-in and create-account titles now share 32px type, weight 600 and line height 1.2 on desktop and mobile, with matching label, input and button typography documented in `DESIGN.md`.
+The final `bun run check` passed all 721 tests across 49 files, the production build passed and all 21 auth/foundation Chrome checks passed, including 64 error-state/theme/viewport combinations; the initial browser timeout was a test locator excluding the intentionally hidden mobile illustration, corrected without weakening assertions (`tests/browser/auth-ui.spec.ts`).
+Both-theme desktop/mobile public captures received inline review and the scoped layout scan returned no findings; broader detector advisories cover existing type, radius and color exceptions.
+The acceptance helper now starts at `/sign-in`, and the operator's accounts were only used for existing-account sign-in attempts; no registration was submitted, and the generic failure message does not establish invalid credentials (`tests/live/account-acceptance.mjs`, `TODO.md`, `docs/WORKOS-ACCOUNT.md`).
+Real authentication acceptance remains open; this UI repair performed no live sign-in, profile/security change, backend sync, worker or paid-browser execution, deployment or commit.
 
 ### 2027-01-01 - working tree: real history authorization acceptance
 
@@ -586,29 +654,14 @@ Final `bun run check` passed lint, both TypeScript projects and all 739 tests ac
 Marked the optional owner rename/reload item complete and updated the architecture and development notes; the isolated test team remains retained, and real nonowner rename denial is still a separate acceptance check.
 No access change, automatic cleanup, backend sync, worker, paid execution, deployment or commit was performed for this task.
 
-### 2027-01-01 - working tree: private in-app issue notifications
+### 2027-01-01 - working tree: session capture contract and portable review
 
-Added a personal Notifications panel with exact-run links, explicit read/unread actions and honest newest-50 counts; the operator chose report authors, run requesters and approving teammates as recipients, deduplicated per person and run (`src/components/workspace/notifications.tsx`).
-Convex records each notification atomically with a validated terminal issue, binds access and state to the current membership, and withholds invalid related records; removed/recreated memberships cannot recover the prior inbox, and generic shared audits omit issue IDs and read values (`convex/notifications.ts`, `convex/lib/notifications.ts`, `convex/runs.ts`, `convex/schema.ts`).
-Final `bun run check` passed lint, both TypeScript projects and 739 tests across 50 files, including 18 new notification contracts and transaction rollback checks; the production build and all 90 selected synthetic Chrome regressions passed, including 19 notification scenarios.
-Browser tests caught and now guard a sibling-key collision that could retain obsolete notification content after membership loss; both-theme 1440/1024/390/320px captures passed keyboard, contrast and overflow checks and received inline Impeccable review without replacing the existing design system.
-Recorded the recipient/persistence contract and local completion in `docs/notifications.md`, `docs/ARCHITECTURE.md` and `TODO.md`, leaving installation and live acceptance unchecked; email, third-party delivery, historical backfill, backend sync, live account writes, workers, paid execution, deployment and commits remain outside this implementation.
-The isolated notification-only commit candidate additionally passed lint, both TypeScript projects and 718 tests across 49 files, plus its production build; browser evidence covers all 348 checks, with 347 passing in the full run and the remaining navigation-icon regression passing after its obsolete Workspaces expectation was corrected to Overview, without changing the application navigation.
-
-### 2027-01-01 - working tree: delete-team confirmation layout
-
-Grouped the exact team identity, aligned wrapped checkbox text, separated the confirmation actions and corrected disabled danger-button text in dark mode (`src/components/workspace/delete-team.tsx`, `src/app/workspace.css`).
-The new synthetic regression first reproduced the missing checkbox-text gap, then passed with an 80-character team name and short portrait/landscape screens; all 83 selected Chrome checks passed, with all four layout checks passing again after retaining the existing body font size.
-Reviewed both-theme desktop/mobile renders and recorded no scoped layout-scan findings; `bun run check` passed all 816 tests across 52 files, both TypeScript projects and lint, with 361 existing generated-recorder warnings, and `bun run build` passed.
-Updated the design guidance and checklist; no real team deletion, backend sync, worker, paid execution, deployment or commit occurred.
-
-### 2027-01-01 - working tree: copy team name during deletion review
-
-Made the name below the deletion-dialog title copyable with keyboard access, temporary copy/check feedback and manual recovery when clipboard access fails (`src/components/workspace/delete-team.tsx`, `src/app/workspace.css`).
-Copying preserves the empty confirmation form, resets feedback on reopening and disables during pending deletion; all 40 synthetic deletion Chrome checks have passing evidence, including actual local clipboard contents and denied clipboard access (`tests/browser/team-delete.spec.ts`).
-Reviewed both-theme desktop/mobile renders; the scoped layout scan returned no findings, `bun run check` passed all 856 tests across 54 files, lint and both TypeScript projects, and `bun run build` passed.
-Updated the design guidance and checklist; no real team deletion, backend change, deployment or commit occurred.
-The separately isolated seven-file commit candidate passed `bun run check` (lint, both TypeScript projects and 718 tests across 49 files), `bun run build` and all 76 selected synthetic Chrome deletion/departure/settings checks, without the unrelated working-tree or staged changes.
+Selected both reporter steps and approved replay video, with an opt-in script on approved targets keeping reporter browsers installation-free; documented consent, excluded data, independent sharing review, fixed retention, deletion and separate integration gates (docs/SESSION-CAPTURE.md, TODO.md).
+Added a portable click-only capture validator and explicit review-to-plan conversion that removes unwanted steps, adds manually authored expectations and produces an inert bounded plan, with no browser, persistence or execution integration (src/lib/domain/reporter-capture.ts, tests/unit/reporter-capture.test.ts).
+Final bun run check passed lint, both TypeScript projects and all 807 tests across 51 files, including 58 capture cases, and bun run build passed.
+The initial full check had twelve artifact fixture setup failures under the default temporary path; the final run used workspace-local temporary directories and the existing required subdirectory without changing artifact tests or file guards.
+No browser behavior changed, so browser tests were not rerun; target capture, video, storage, playback, authorization integration and live verification remain unfinished.
+No target script installation, backend sync, real account/file operation, worker or paid browser execution, deployment or commit occurred.
 
 ### 2027-01-01 - working tree: local account acceptance and recovery
 
@@ -620,18 +673,21 @@ Validation passed lint, both TypeScript projects, all 881 tests across 56 files 
 Current light/dark desktop/mobile button captures received inline visual review, and the design detector reported no findings on the changed components; MFA and passkeys stay disabled and excluded by the operator, with hosted acceptance and deletion-policy review still open.
 No backend sync, new live account mutation, worker, paid execution, deployment or external reporting was performed for the two follow-up fixes; operator-reported checks remain distinct from automated execution.
 
-### 2027-01-01 - working tree: dashboard sidebar grain
+### 2027-01-01 - working tree: delete-team confirmation layout
 
-The desktop sidebar and mobile navigation drawer now reuse the auth pages' local grain texture, with isolated blending behind text and controls in both themes (`src/app/workspace.css`, `DESIGN.md`).
-All seven focused synthetic Chrome workspace checks passed, covering navigation focus, dropdowns, neutral surfaces, contrast and responsive layouts; desktop/mobile screenshots were reviewed in light and dark themes.
-`bun run check` passed lint, then stopped at an existing release-script environment type error; the frontend build compiled and stopped at the same error, while a separate test run passed 897 tests and failed 12 existing worker-artifact fixture cases.
-Recorded the validation blockers and next action in `TODO.md`; no backend, real-account or external-service operation was needed for this refinement.
+Grouped the exact team identity, aligned wrapped checkbox text, separated the confirmation actions and corrected disabled danger-button text in dark mode (`src/components/workspace/delete-team.tsx`, `src/app/workspace.css`).
+The new synthetic regression first reproduced the missing checkbox-text gap, then passed with an 80-character team name and short portrait/landscape screens; all 83 selected Chrome checks passed, with all four layout checks passing again after retaining the existing body font size.
+Reviewed both-theme desktop/mobile renders and recorded no scoped layout-scan findings; `bun run check` passed all 816 tests across 52 files, both TypeScript projects and lint, with 361 existing generated-recorder warnings, and `bun run build` passed.
+Updated the design guidance and checklist; no real team deletion, backend sync, worker, paid execution, deployment or commit occurred.
 
-### 2027-01-01 - working tree: dashboard topbar grain
+### 2027-01-01 - working tree: reporter session capture and review
 
-Extended the sidebar's shared grain layer to the dashboard topbar in both themes, keeping it behind text and controls (`src/app/workspace.css`, `DESIGN.md`).
-All five focused synthetic Chrome topbar checks passed, including notifications, keyboard search, mobile navigation and responsive bounds; desktop/mobile screenshots were reviewed in both themes and the grain rules have no scoped detector findings.
-The production build passed; check passed lint, both TypeScript projects and 897 tests, with the same 12 existing worker-artifact fixture failures in this execution environment retained as a separate checklist follow-up (`TODO.md`).
+Added the operator-selected separate recording task from a saved report, preserving manual plans and the existing workspace design; an explicitly installed small target script collects only consented supported clicks with pause/resume, stop/discard and bounded interruption handling (src/components/workspace/{capture-screen,connected-capture,report-detail,connected-reports}.tsx, src/lib/capture/, src/recorder/target-recorder.ts).
+Reporters remove unwanted selectors, add their own expectations and review an exact bounded plan before explicitly saving a private attachment; removed steps never cross the save boundary, and saving changes neither the report nor its run requests.
+The unsynced Convex extension rechecks membership, tenant relationships and admin-controlled target opt-in, atomically records private attachment, audit and fixed seven-day expiry, supports minimal reconciliation receipts and confirmed deletion, and preserves strict empty-team deletion blockers (convex/{captures,schema,teams}.ts).
+Final bun run check passed lint, both TypeScript projects and 856 tests across 54 files; bun run build passed and all 102 selected synthetic Chrome checks passed, including thirty recorder checks and the Reports, first-visit, deletion and UI-readiness regressions.
+Both-theme 1440/1024/390/320px captures received inline Impeccable review with disposition ship at local UI scope, report-entry viewport checks passed and the scoped alignment scan returned zero findings; initial focus/timing test failures were corrected and the final suite passed.
+Updated TODO.md and docs/SESSION-CAPTURE.md; full step history, independent sharing, video, playback, real target setup and live acceptance remain unfinished, and no backend sync, real account/file change, target installation, worker, paid session, deployment or commit occurred.
 
 ### 2027-01-01 - working tree: compact workspace topbar and tested search
 
@@ -643,6 +699,14 @@ Final `bun run check` passed lint, both TypeScript projects and 856 tests across
 The local detector reported no findings on the new utility components or notifications; shared stylesheet type-size advisories follow existing interface sizes, and the existing design-system files were preserved.
 Updated `TODO.md` and the workspace/notification architecture notes with actual bounds and local verification; live notification backend installation and delivery remain a separate unchecked milestone.
 No backend sync, real account operation, worker, paid browser execution, external reporting, deployment or commit was performed for this refinement.
+
+### 2027-01-01 - working tree: copy team name during deletion review
+
+Made the name below the deletion-dialog title copyable with keyboard access, temporary copy/check feedback and manual recovery when clipboard access fails (`src/components/workspace/delete-team.tsx`, `src/app/workspace.css`).
+Copying preserves the empty confirmation form, resets feedback on reopening and disables during pending deletion; all 40 synthetic deletion Chrome checks have passing evidence, including actual local clipboard contents and denied clipboard access (`tests/browser/team-delete.spec.ts`).
+Reviewed both-theme desktop/mobile renders; the scoped layout scan returned no findings, `bun run check` passed all 856 tests across 54 files, lint and both TypeScript projects, and `bun run build` passed.
+Updated the design guidance and checklist; no real team deletion, backend change, deployment or commit occurred.
+The separately isolated seven-file commit candidate passed `bun run check` (lint, both TypeScript projects and 718 tests across 49 files), `bun run build` and all 76 selected synthetic Chrome deletion/departure/settings checks, without the unrelated working-tree or staged changes.
 
 ### 2027-01-01 - working tree: mobile header and compact search shortcut
 
@@ -663,6 +727,30 @@ Final `bun run check` passed lint, both TypeScript projects and 868 tests across
 Updated the checklist and notification/workspace documentation; live notification availability remains blocked on explicit approval to install the frozen compatible backend candidate, and reloads cannot substitute for installation.
 No backend sync, real account operation, worker, paid browser execution, external reporting, deployment or commit was performed for this diagnosis and UI change.
 
+### 2027-01-01 - working tree: PlacePrep public compatibility check
+
+Inspected the operator-selected PlacePrep target without paid execution: the requested hostname returned HTTP 308 to its canonical www origin, and local Chrome loaded the homepage, TCS papers and DSA course pages with HTTP 200 and visible headings under the worker's exact-origin read-only policy.
+All three inspected pages had zero supported test hooks, blocking replay through the current runner; recorded a concrete proposed TCS navigation plan, required target hooks and the report, independent approval, worker and outcome-review journey in `docs/PLACEPREP-ACCEPTANCE.md`.
+The first Bun browser launch failed and a network-idle wait timed out; the installed Playwright-compatible runner and actual DOM-content-loaded policy completed the compatibility checks, without treating a restricted-network homepage page error as a confirmed site defect.
+Updated `TODO.md` and `docs/SESSION-CAPTURE.md`; no application source changed, and check/build suites were not rerun for this evidence-only update.
+No account sign-in, application record mutation, target installation, backend sync, worker claim, Anchor call, deployment or commit occurred; the authorized single paid allowance remains unused, and capture sharing, video and playback remain unfinished.
+
+### 2027-01-01 - working tree: dashboard sidebar grain
+
+The desktop sidebar and mobile navigation drawer now reuse the auth pages' local grain texture, with isolated blending behind text and controls in both themes (`src/app/workspace.css`, `DESIGN.md`).
+All seven focused synthetic Chrome workspace checks passed, covering navigation focus, dropdowns, neutral surfaces, contrast and responsive layouts; desktop/mobile screenshots were reviewed in light and dark themes.
+`bun run check` passed lint, then stopped at an existing release-script environment type error; the frontend build compiled and stopped at the same error, while a separate test run passed 897 tests and failed 12 existing worker-artifact fixture cases.
+Recorded the validation blockers and next action in `TODO.md`; no backend, real-account or external-service operation was needed for this refinement.
+
+### 2027-01-01 - working tree: DocManager public navigation and diagnostic cleanup
+
+Checked the operator-selected DocManager homepage, public Sign In navigation and documentation in local Chrome with the worker's exact-origin read-only policy; all three returned HTTP 200, and the login destination matched the expected Welcome back heading.
+The inspected pages lacked supported test hooks; read eight public UI source files at a fixed commit without executing repository code, then prepared an inert two-attribute patch that passed Git's apply check and a candidate plan accepted by the real portable validator (`docs/DOCMANAGER-ACCEPTANCE.md`).
+Observed repeated React error 418 events during Sign In navigation while the expected destination still rendered; recorded the undiagnosed behavior without claiming a root cause or completed ReproRelay run.
+Removed eight temporary diagnostic scripts, downloaded source snapshots and the generated public recorder bundle at the operator's request; retained the maintained recorder source/build code, ignored its regenerable output, and saved sanitized results plus the unapplied patch and plan under ignored artifacts.
+Updated the checklist and capture documentation; full application check/build suites were not rerun for this documentation, ignore-rule and generated-output cleanup, and no recorder script was installed on either target.
+No form submission, account sign-in, application record mutation, backend sync, worker claim, Anchor call, target deployment, repository commit or push occurred; the existing single paid allowance remains unused.
+
 ### 2027-01-01 - working tree: installed notifications and coordinated release checks
 
 The operator-approved frozen 44-file notification candidate passed hash and frontend/backend preflight, then completed one bounded strict development sync; fresh metadata contains 55 functions, with exactly the two notification functions added, none removed and environment files unchanged (`docs/NOTIFICATIONS-INSTALLATION-REVIEW.md`).
@@ -675,3 +763,56 @@ Final working-tree `bun run check` passed lint, both TypeScript projects and all
 The isolated task-only commit candidate passed lint, both TypeScript projects and all 771 tests across 53 files; after preserving the newer grain styling, all 55 notification/topbar Chrome checks and the production build passed.
 Production hosting, credentials, production deployment and live issue execution were not configured or performed; the release documentation makes backend rollout an operator build step, without customer setup or browser-triggered deployment.
 No account membership change, worker, paid execution, telemetry report, production deployment or push was performed for this installation and release preparation.
+
+### 2027-01-01 - working tree: dashboard topbar grain
+
+Extended the sidebar's shared grain layer to the dashboard topbar in both themes, keeping it behind text and controls (`src/app/workspace.css`, `DESIGN.md`).
+All five focused synthetic Chrome topbar checks passed, including notifications, keyboard search, mobile navigation and responsive bounds; desktop/mobile screenshots were reviewed in both themes and the grain rules have no scoped detector findings.
+The production build passed; check passed lint, both TypeScript projects and 897 tests, with the same 12 existing worker-artifact fixture failures in this execution environment retained as a separate checklist follow-up (`TODO.md`).
+
+### 2027-01-01 - working tree: discoverable Factory workflow
+
+Added a selected-team Factory sidebar and search destination connecting approved targets, reports, independent approval, worker handoff, run outcomes, inert proposals and verification through existing authorized reads and exact-request links (`src/components/workspace/{factory-section,connected-factory,navigation,workspace-screen,workspace-client}.tsx`).
+Queue windows and unknown worker availability are explicit; the view performs no writes or execution, and existing role, team, query and session boundaries hide obsolete data.
+Real-account checks exposed stale canonical URLs when workspace navigation reused Next.js internal history state; the documented native History API pattern fixed reload persistence, and a separate mobile navigation border regression was corrected.
+Final check passed lint, both TypeScript projects and 910 tests across 58 files, and the production build passed; the full Chrome suite passed 468 of 469 checks before the border correction, followed by all 101 affected final checks passing, including 30 Factory regressions.
+All seven local synthetic pipeline scenarios passed; two distinct existing accounts passed six authorized reads, three anonymous denials and six desktop/reload/mobile UI checks with zero writes, page errors or paid calls, while overlapping selected memberships leave live foreign-team denial outside this acceptance (`tests/live/factory.mjs`).
+Both-theme four-width captures and desktop/mobile first-viewport checks passed inline review with disposition ship and zero Factory-scoped detector findings; the generated public recorder bundle was removed after testing, and hosted execution, video and paid-workflow gates remain open without backend sync, access changes, deployment or commit.
+
+### 2027-01-01 - working tree: factory automation scope correction
+
+Clarified that the Factory screen completes workflow discoverability only; automatic dispatch of independently approved jobs, bounded execution and durable result recording remain an unchecked implementation milestone (`PRODUCT.md`, `TODO.md`, `docs/FACTORY-WORKSPACE.md`).
+A read-only public DocManager HTML check again returned HTTP 200 on the homepage and login page without the two required replay hooks, and a value-free readiness check confirmed configured test credentials and Anchor-key presence while execution opt-ins remain disabled.
+No paid workflow session was created or tested, and the existing single-attempt allowance remains unused; local pipeline and read-only account results do not establish paid acceptance, automated dispatch or hosted operation.
+
+### 2027-01-01 - working tree: paid DocManager attempt and duration correction
+
+Executed one operator-authorized real Anchor public-browser attempt: session creation HTTP 200, successful CDP connection and isolated context, homepage HTTP 200, then a failed immediate main-visibility assertion; one DELETE returned HTTP 200 with no automatic retry.
+The attempt lasted 8,981 ms allocated and 6,177 ms connected before cleanup, so it did not meet the requested one-minute duration and does not establish a completed stored ReproRelay workflow or automated Factory execution (`docs/DOCMANAGER-ACCEPTANCE.md`, ignored sanitized paid-attempt evidence).
+Added an explicit observation-window helper that preserves 65 seconds after an assertion failure, reports disconnection/cancellation and cleanup separately, and never replays checks; all seven timing/cleanup regressions passed (`tests/live/{docmanager-paid.mts,paid-session-lifecycle.ts}`, `tests/unit/paid-session-lifecycle.test.ts`).
+Final check passed lint, both TypeScript projects and 917 tests across 59 files, and build passed; the corrected harness passed a no-execution preflight with zero provider calls, while a second paid attempt remains approval-gated and unexecuted.
+No sign-in, form submission, application record write, screenshot, recording, session export, target deployment, backend sync or commit occurred; the disposable failed-attempt script was removed and the generated public recorder bundle is removed after validation.
+
+### 2027-01-01 - working tree: Anchor recording configuration diagnosis
+
+The operator-reported dashboard playback failure is consistent with our actual paid-session request explicitly disabling provider recording; no video was requested, and no expired or deleted media is inferred (`src/lib/integrations/anchor.ts`, ignored sanitized session result).
+After checking Anchor public recording and session-creation docs, added a per-call recording opt-in and an explicit recording flag to the separately gated public test harness, preserving worker defaults and keeping actual playback unverified (`tests/live/docmanager-paid.mts`).
+A regression first reproduced the missing opt-in, then all 18 focused lifecycle tests passed; final check passed lint, both TypeScript projects and 918 tests across 59 files, production build passed, and the recording preflight made zero provider requests.
+No additional paid session, recording, recording-link retrieval, application mutation, backend sync or deployment occurred; the generated public recorder bundle was removed after validation, and the pending additional paid approval remains required.
+
+### 2027-01-01 - working tree: preserved paid recording and failure-reporting diagnosis
+
+Executed the separately authorized additional Anchor session with recording: one create HTTP 200, 65,266 milliseconds of observation and one session-termination HTTP 200, without automatic retry or recording deletion (`tests/live/docmanager-paid.mts`).
+Preserved the actual 64.533-second H.264 MP4; full decoding and real local Chrome playback passed, while the website test failed at homepage main visibility and the video shows the target's page-load error (`docs/DOCMANAGER-ACCEPTANCE.md`).
+All 22 focused recording/adapter/lifecycle tests passed, followed by check with lint, both TypeScript projects and 922 tests across 60 files, plus the production build; these are the retained recording slice's execution results, not new runs for this documentation follow-up.
+Confirmed the diagnostic has no reload path, counts page errors and emits only a generic final failure after observation; it never created a stored run, so no in-app failure notification was produced.
+Updated acceptance records, left immediate diagnostic reporting, automatic Factory dispatch, stored-plan execution and in-app playback unchecked, and removed the regenerated public recorder bundle while preserving recorder source and the video.
+Both paid allowances are consumed; this follow-up made no paid/provider request, account or backend mutation, target installation, deployment or commit, and check/build were not repeated for documentation and generated-output cleanup.
+
+### 2027-01-01 - working tree: reviewed commits and fresh local validation
+
+Grouped matching source and regression tests into focused local commits for the guarded Entire hook, provider-session validation, team access/profile controls, reporter capture, Factory navigation, landing walkthrough and recorded diagnostics, including the operator's existing staged changes.
+Fresh validation passed lint, both TypeScript projects and 922 unit/Convex tests across 60 files, the production build, all 469 Chrome browser/HTTP checks and all seven local synthetic pipeline scenarios.
+The first sandboxed browser launcher stalled before tests started and was stopped; the separately scoped loopback/Chrome run passed, without touching the existing port-3000 application process.
+Updated DESIGN.md, PRODUCT.md, TODO.md and this log, keeping immediate sanitized diagnostic errors, explicitly bounded reload behavior, stored-run failure reporting, automatic dispatch and in-app playback unchecked.
+The generated public recorder bundle is removed after validation, and the actual recording, private session references and credentials remain outside Git; no additional paid session, live account/backend mutation, deployment, session upload or push occurred in this commit preparation.
