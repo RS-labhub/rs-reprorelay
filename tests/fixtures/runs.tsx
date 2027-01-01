@@ -8,6 +8,7 @@ import { ConnectedRuns } from "../../src/components/workspace/connected-runs";
 import { WorkspaceScreen } from "../../src/components/workspace/workspace-screen";
 import { inspectObservation, needsAttention, type RunState, type RunHistoryFilter } from "../../src/lib/domain/run-inspection";
 import type { RunHistoryData, RunInspectionData, VisibleMembership, WorkspaceState } from "../../src/components/workspace/types";
+import { observationDocument } from "./run-document";
 
 const teamId = "syntheticrunteam" as Id<"teams">;
 const baseTime = Date.UTC(2026, 11, 29, 12);
@@ -48,6 +49,10 @@ export function RunsFixture({ scenario }: { scenario: string }) {
     let detailState = scenario === "runs-detail-missing" ? "error" : scenario === "runs-detail-loading" ? "loading" : "ready";
     let executionState = scenario === "runs-handoff-denied" ? "error" : scenario === "runs-handoff-loading" ? "loading" : "ready";
     let executionBlock: string | null = scenario === "runs-handoff-viewer" ? "role" : scenario === "runs-handoff-stale" ? "approval_stale" : scenario === "runs-handoff-busy" ? "team_busy" : scenario === "runs-handoff-limit" ? "claim_limit" : scenario === "runs-handoff-invalid" ? "invalid_context" : null;
+    let memberId = "synthetic_summary_member";
+    let memberRole = scenario.includes("viewer") ? "viewer" : "owner";
+    let memberState = "ready";
+    let summaryReport = "synthetic_summary_report";
     let writes = 0;
     const listeners = new Set<() => void>();
     const cache = new Map<string, unknown>();
@@ -58,6 +63,18 @@ export function RunsFixture({ scenario }: { scenario: string }) {
         localQueryResult: () => {
           const key = `${getFunctionName(query)}:${JSON.stringify(args)}`;
           if (cache.has(key)) return cache.get(key);
+          if (getFunctionName(query) === "runs:get") {
+            const data = records.find(({ run }) => run.runId === args.runId);
+            if (detailState === "error" || !data) throw failure;
+            if (detailState === "loading") return undefined;
+            const result = observationDocument(data.run, summaryReport); cache.set(key, result); return result;
+          }
+          if (getFunctionName(query) === "teams:members") {
+            if (memberState === "error") throw failure;
+            if (memberState === "loading") return undefined;
+            const result = [{ _id: memberId, _creationTime: 1, teamId: args.teamId, subject: "user_syntheticSummary", role: memberRole }];
+            cache.set(key, result); return result;
+          }
           if (getFunctionName(query) === "runs:execution") {
             if (executionState === "error") throw failure;
             if (executionState === "loading") return undefined;
@@ -99,12 +116,12 @@ export function RunsFixture({ scenario }: { scenario: string }) {
       }),
       mutation: async () => { writes++; setMutationCount(writes); throw new Error("Synthetic read-only transport forbids writes"); },
     } as unknown as ConvexReactClient;
-    return { client, writes: () => writes, list: (state: string) => { listState = state; notify(); }, detail: (state: string) => { detailState = state; notify(); }, execution: (state: string) => { executionState = state; notify(); }, demote: () => { executionBlock = "role"; notify(); }, handoff: (status: RunState) => { const index = records.findIndex(({ run }) => run.runId === "syntheticqueued"); records[index] = record("syntheticqueued", status, { leaseUntil: Date.now() + 300_000, teamId }); notify(); }, transition: () => { const item = records[0]; item.run = { ...item.run, status: "failed", observation: { kind: "cleanup_failed", assertions: null } }; notify(); } };
+    return { client, changeSummaryReference: () => { summaryReport = "changed_summary_report"; notify(); }, replaceMember: () => { memberId = "replacement_summary_member"; notify(); }, members: (state: string) => { memberState = state; notify(); }, writes: () => writes, list: (state: string) => { listState = state; notify(); }, detail: (state: string) => { detailState = state; notify(); }, execution: (state: string) => { executionState = state; notify(); }, demote: () => { memberRole = "viewer"; executionBlock = "role"; notify(); }, handoff: (status: RunState) => { const index = records.findIndex(({ run }) => run.runId === "syntheticqueued"); records[index] = record("syntheticqueued", status, { leaseUntil: Date.now() + 300_000, teamId }); notify(); }, transition: () => { const item = records[0]; item.run = { ...item.run, status: "failed", observation: { kind: "cleanup_failed", assertions: null } }; notify(); } };
   });
   if (scenario === "runs-preview") return <><p className="supporting">Synthetic run inspection component preview. No real authentication, records, or execution.</p><main style={{ padding: 24 }}><ConvexProvider client={transport.client}><ConnectedRuns membership={memberships[0]} /></ConvexProvider></main></>;
   return <>
     <p className="supporting">Synthetic run inspection fixture. Memberships and query responses are mocked. No real authentication, records, or execution.</p>
     <ConvexProvider client={transport.client}><WorkspaceScreen key={override?.kind ?? "ready"} state={override ?? { kind: "ready", memberships }} accountName="Alex Morgan Rivera" renderSettings={(membership) => <ConnectedRuns membership={membership} />} /></ConvexProvider>
-    <aside aria-label="Synthetic run controls"><output aria-label="Run mutation count">{mutationCount}</output><button onClick={() => transport.list("error")}>Simulate history error</button><button onClick={() => transport.detail("error")}>Simulate detail error</button><button onClick={() => transport.detail("loading")}>Simulate detail loading</button><button onClick={() => { transport.list("ready"); transport.detail("ready"); }}>Restore run subscriptions</button><button onClick={() => transport.transition()}>Simulate cleanup failure transition</button><button onClick={() => { transport.demote(); setMemberships((items) => items.map((membership) => ({ ...membership, role: "viewer" }))); }}>Simulate role demotion</button><button onClick={() => setMemberships([])}>Remove all memberships</button><button onClick={() => setOverride({ kind: "signed_out" })}>Simulate session loss</button><button onClick={() => setOverride({ kind: "unavailable" })}>Simulate connection loss</button>{scenario.startsWith("runs-handoff") && <><button onClick={() => transport.execution("error")}>Simulate execution error</button><button onClick={() => transport.execution("loading")}>Simulate execution loading</button><button onClick={() => transport.execution("ready")}>Restore execution subscription</button><button onClick={() => transport.handoff("running")}>Record synthetic run claim</button><button onClick={() => transport.handoff("completed")}>Record synthetic completed result</button></>}</aside>
+    <aside aria-label="Synthetic run controls"><button onClick={() => transport.changeSummaryReference()}>Change summary report reference</button><button onClick={() => transport.replaceMember()}>Replace summary membership</button><button onClick={() => transport.members("error")}>Deny summary membership read</button><button onClick={() => transport.members("loading")}>Pause summary membership read</button><output aria-label="Run mutation count">{mutationCount}</output><button onClick={() => transport.list("error")}>Simulate history error</button><button onClick={() => transport.detail("error")}>Simulate detail error</button><button onClick={() => transport.detail("loading")}>Simulate detail loading</button><button onClick={() => { transport.list("ready"); transport.detail("ready"); }}>Restore run subscriptions</button><button onClick={() => transport.transition()}>Simulate cleanup failure transition</button><button onClick={() => { transport.demote(); setMemberships((items) => items.map((membership) => ({ ...membership, role: "viewer" }))); }}>Simulate role demotion</button><button onClick={() => setMemberships([])}>Remove all memberships</button><button onClick={() => setOverride({ kind: "signed_out" })}>Simulate session loss</button><button onClick={() => setOverride({ kind: "unavailable" })}>Simulate connection loss</button>{scenario.startsWith("runs-handoff") && <><button onClick={() => transport.execution("error")}>Simulate execution error</button><button onClick={() => transport.execution("loading")}>Simulate execution loading</button><button onClick={() => transport.execution("ready")}>Restore execution subscription</button><button onClick={() => transport.handoff("running")}>Record synthetic run claim</button><button onClick={() => transport.handoff("completed")}>Record synthetic completed result</button></>}</aside>
   </>;
 }

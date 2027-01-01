@@ -17,6 +17,7 @@ export type RunsSectionProps = {
   renderProposals?: (run: RunInspectionData["run"]) => ReactNode;
   renderVerification?: (run: RunInspectionData["run"]) => ReactNode;
   renderExecution?: (run: RunInspectionData["run"]) => ReactNode;
+  renderObservation?: (run: RunInspectionData["run"]) => ReactNode;
   relatedNavigation?: ReactNode;
 };
 const explanations: Record<RunObservationKind, string> = {
@@ -35,7 +36,7 @@ function observationTone(kind: RunObservationKind): string {
   return kind === "assertions_passed" ? "success" : kind === "assertion_mismatch" || kind === "lease_expired" ? "warning" : kind === "execution_failed" || kind === "cleanup_failed" ? "danger" : "neutral";
 }
 
-export function RunsSection({ membership, status, onStatusChange, selected, onSelect, history, detail, disabled = false, denied = false, feedback, renderEvidence, renderProposals, renderVerification, renderExecution, relatedNavigation }: RunsSectionProps) {
+export function RunsSection({ membership, status, onStatusChange, selected, onSelect, history, detail, disabled = false, denied = false, feedback, renderEvidence, renderProposals, renderVerification, renderExecution, renderObservation, relatedNavigation }: RunsSectionProps) {
   const invalidHistory = history.kind === "ready" && !validRunHistory(history.data, membership.team._id, status);
   const invalidDetail = detail.kind === "ready" && (detail.data.run.teamId !== membership.team._id || detail.data.run.runId !== selected);
   const unavailable = denied || (selected ? detail.kind === "error" || invalidDetail : history.kind === "error" || invalidHistory);
@@ -43,14 +44,14 @@ export function RunsSection({ membership, status, onStatusChange, selected, onSe
   return <TextPanel id="runs-heading" title={selected ? "Run details" : "Run history"} focusableHeading description="Track run status, assertion results and recorded events.">
     <div className="settings-toolbar">{selected ? <><p className="supporting">Opening this run does not change it. Evidence sharing, proposal review and verification each need a separate action.</p><button type="button" className="button button-secondary" disabled={disabled} onClick={() => select(undefined)}>Back to runs</button></> : <div className="field queue-filter"><label htmlFor="run-status">Run status</label><Dropdown id="run-status" value={status} disabled={disabled} onValueChange={(value) => { if (!disabled) onStatusChange(value as RunHistoryFilter); }} options={[{ value: "needs_attention", label: "Needs attention" }, ...runStates.map((value) => ({ value, label: runStateLabels[value] }))]} /></div>}</div>
     {feedback}
-    {unavailable ? <RunsUnavailable /> : selected ? detail.kind !== "ready" ? <p role="status" aria-busy="true">Loading this run and its recorded timeline…</p> : <RunDetails key={selected} data={detail.data} renderEvidence={renderEvidence} renderProposals={renderProposals} renderVerification={renderVerification} renderExecution={renderExecution} relatedNavigation={relatedNavigation} /> : history.kind !== "ready" ? <p role="status" aria-busy="true">Loading recent runs with this status…</p> : <>
+    {unavailable ? <RunsUnavailable /> : selected ? detail.kind !== "ready" ? <p role="status" aria-busy="true">Loading this run and its recorded timeline…</p> : <RunDetails key={selected} data={detail.data} renderEvidence={renderEvidence} renderProposals={renderProposals} renderVerification={renderVerification} renderExecution={renderExecution} renderObservation={renderObservation} relatedNavigation={relatedNavigation} /> : history.kind !== "ready" ? <p role="status" aria-busy="true">Loading recent runs with this status…</p> : <>
       <RunHistoryList data={history.data} onSelect={select} disabled={disabled} />
     </>}
     <p className="supporting settings-footnote">All team members can inspect runs. Opening evidence for a completed or failed run requires a separate action; it does not change the result, share a screenshot or start another run.</p>
   </TextPanel>;
 }
 
-function RunDetails({ data: { run, events, hasMoreEvents, omittedEvents }, renderEvidence, renderProposals, renderVerification, renderExecution, relatedNavigation }: { data: RunInspectionData; renderEvidence?: RunsSectionProps["renderEvidence"]; renderProposals?: RunsSectionProps["renderProposals"]; renderVerification?: RunsSectionProps["renderVerification"]; renderExecution?: RunsSectionProps["renderExecution"]; relatedNavigation?: ReactNode }) {
+function RunDetails({ data: { run, events, hasMoreEvents, omittedEvents }, renderEvidence, renderProposals, renderVerification, renderExecution, renderObservation, relatedNavigation }: { data: RunInspectionData; renderEvidence?: RunsSectionProps["renderEvidence"]; renderProposals?: RunsSectionProps["renderProposals"]; renderVerification?: RunsSectionProps["renderVerification"]; renderExecution?: RunsSectionProps["renderExecution"]; renderObservation?: RunsSectionProps["renderObservation"]; relatedNavigation?: ReactNode }) {
   const participant = participantLabels([run.requestedBy, run.approvedBy, run.claimedBy, ...events.map(event => event.actor)]);
   const unmet = run.observation.kind === "assertion_mismatch" ? run.plan?.actions.flatMap((action, index) => action.kind === "assert_text" && run.observation.assertions?.some(assertion => assertion.step === index && !assertion.passed) ? [{ ...action, step: index + 1 }] : []) ?? [] : [];
   return <>
@@ -59,6 +60,7 @@ function RunDetails({ data: { run, events, hasMoreEvents, omittedEvents }, rende
       <h3 id="run-outcome-heading">Run outcome</h3>
       <p role="status" className={`run-outcome run-outcome-${observationTone(run.observation.kind)}`}>{observationLabels[run.observation.kind]}</p>
       <p className="supporting">{explanations[run.observation.kind]}</p>
+      {(run.status === "completed" || run.status === "failed") && renderObservation?.(run)}
       {unmet.length > 0 && <><h4>Unmet expectations</h4><ol className="plan-preview-steps run-unmet-expectations" aria-label="Unmet expectations">{unmet.map(action => <li key={action.step}>
         <strong>Step {action.step}: text did not match</strong><code>{action.selector}</code>
         <div className="expected-text"><span className="supporting">Expected text (whitespace preserved)</span><pre>{action.expected}</pre></div>

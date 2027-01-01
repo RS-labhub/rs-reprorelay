@@ -15,8 +15,7 @@ const summarizeRecordedObservations = createStep({
   execute: async ({ inputData }) => summarizeRecordedRun(inputData),
 });
 
-// Deliberately not registered in the application, worker, routes or an automatic schedule.
-// Future callers must read authorized Convex records first; this workflow has no clients or tools.
+// The request adapter reads authorized Convex records first; this workflow has no clients or tools.
 export const recordedObservationWorkflow = createWorkflow({
   id: "recorded-observation",
   inputSchema: recordedRunInputSchema,

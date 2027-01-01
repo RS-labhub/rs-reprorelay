@@ -12,7 +12,7 @@ const completed = { version: 1 as const, status: "completed" as const, plan, res
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("unregistered deterministic observation workflow", () => {
+describe("deterministic observation workflow", () => {
   it("executes both real local Mastra steps with no network calls", async () => {
     const fetch = vi.fn(() => Promise.reject(new Error("NO_NETWORK_ALLOWED")));
     vi.stubGlobal("fetch", fetch);
@@ -40,8 +40,8 @@ describe("unregistered deterministic observation workflow", () => {
     await expect(run.start({ inputData: { ...completed, result: { assertions: [{ step: 1, passed: true }] } } })).rejects.toThrow();
   });
 
-  it("does not register the new workflow in the existing application Mastra instance", async () => {
+  it("registers both bounded workflows in the application Mastra instance", async () => {
     const { mastra: application } = await import("../../src/mastra");
-    expect(Object.keys(application.listWorkflows())).toEqual(["reproductionWorkflow"]);
+    expect(Object.keys(application.listWorkflows())).toEqual(["reproductionWorkflow", "recordedObservationWorkflow"]);
   });
 });

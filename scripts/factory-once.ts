@@ -4,7 +4,7 @@ import { WorkerError } from "../src/lib/domain/worker";
 
 async function main() {
   const execution = requireWorkerExecution(process.argv.slice(2), process.env);
-  const [{ mastra }, { runWithAnchor }] = await Promise.all([import("../src/mastra"), import("../src/lib/factory/browser-runner")]);
+  const [{ validateApprovedPlan }, { runWithAnchor }] = await Promise.all([import("../src/mastra/invoke"), import("../src/lib/factory/browser-runner")]);
   const client = new LocalWorkerClient(process.env.REPRORELAY_WORKER_ORIGIN);
   const controller = new AbortController();
   const interrupt = () => controller.abort();
@@ -18,12 +18,7 @@ async function main() {
       if (runId) console.log(`Exact requested run ID: ${runId}. No other queued run can be selected by this handoff.`);
     }, controller.signal, execution.runId);
     console.log(`Approved team ID (REPRORELAY_TEAM_ID): ${paired.teamId}`);
-    const status = await executeWorkerOnce(client, async (plan) => {
-      const workflow = await mastra.getWorkflow("reproductionWorkflow").createRun();
-      const planned = await workflow.start({ inputData: plan });
-      if (planned.status !== "success") throw new WorkerError("INVALID_STATE");
-      return planned.result;
-    }, (plan, outputDir, signal, cleanup, lifecycle) => runWithAnchor(plan, outputDir, signal, cleanup, lifecycle), controller.signal);
+    const status = await executeWorkerOnce(client, validateApprovedPlan, (plan, outputDir, signal, cleanup, lifecycle) => runWithAnchor(plan, outputDir, signal, cleanup, lifecycle), controller.signal);
     console.log(status === "empty" ? execution.runId ? "The selected run is unavailable or ineligible. No browser was started and no other run was selected." : "No approved, enabled run is available. No browser was started." : "Run completed. Assertion outcomes stored in Convex; screenshots remain private on this machine.");
   } finally {
     process.removeListener("SIGINT", interrupt);

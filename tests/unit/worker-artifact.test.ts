@@ -1,5 +1,4 @@
 import { mkdtemp, readFile, writeFile, mkdir, link, symlink, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ArtifactCapture, createWorkerCapture, prepareWorkerArtifact, reconcileWorkerArtifact } from "../../src/lib/factory/worker-artifact";
@@ -19,7 +18,9 @@ function fileTest(name: string, body: () => Promise<void>): void {
   }, 30_000);
 }
 async function fixture() {
-  const root = await mkdtemp(join(process.env.TEMP ? resolve(process.env.TEMP, "opencode") : tmpdir(), "reprorelay-artifact-test-"));
+  const fixtureRoot = resolve("artifacts", "worker-artifact-tests");
+  await mkdir(fixtureRoot, { recursive: true, mode: 0o700 });
+  const root = await mkdtemp(join(fixtureRoot, "capture-"));
   roots.push(root);
   const capture = await ArtifactCapture.create(root, "runfixture", plan);
   await capture.record(0, syntheticPng({ ancillary: true }));

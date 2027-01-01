@@ -14,4 +14,5 @@ export const reproductionWorkflow = createWorkflow({
   id: "reproduction-plan",
   inputSchema: planSchema,
   outputSchema: planSchema,
+  options: { validateInputs: true, autoRestartActiveRuns: false },
 }).then(validateApprovedPlan).commit();
