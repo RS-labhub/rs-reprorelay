@@ -6,9 +6,7 @@ const checkboxName = "I understand that this removes my own access to this team.
 async function open(page: Page, scenario = "leave-developer") {
   await page.goto(`${base}?scenario=${scenario}`);
   await page.getByRole("button", { name: "Open Departure engineering workspace" }).click();
-  if ((page.viewportSize()?.width ?? 1280) < 768) await page.getByRole("button", { name: "Navigation", exact: true }).click();
-  await page.getByRole("link", { name: "Access settings", exact: true }).filter({ visible: true }).click();
-  await expect(page.getByRole("heading", { name: "Access settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Team context", exact: true })).toBeVisible();
 }
 async function review(page: Page) {
   await page.getByRole("button", { name: "Leave team", exact: true }).click();
@@ -32,7 +30,7 @@ for (const role of ["viewer", "developer", "admin", "coowner"]) {
     if (role !== "coowner") await expect(page.getByRole("button", { name: "Add member", exact: true })).toHaveCount(0);
     await confirm(page);
     await expect(page.getByRole("heading", { name: "Choose an available team" })).toBeVisible();
-    await expect(page.getByRole("list", { name: "Team members" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Team actions" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Access settings", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Open Remaining workspace workspace" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Open Departure engineering workspace" })).toHaveCount(0);
@@ -51,7 +49,7 @@ test("last owner is blocked locally and a stale co-owner snapshot is denied by t
   await confirm(page);
   await expect(page.getByRole("alert")).toContainText("Keep at least one owner");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "Team members" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Team actions" })).toBeVisible();
   await expect(page.getByLabel("Departure requests", { exact: true })).toHaveText("1");
 });
 
@@ -115,7 +113,7 @@ for (const scenario of ["uncertain", "missing", "denied", "unauthenticated", "te
     await expect(page.getByRole("link", { name: "Reload workspace", exact: true })).toBeVisible();
     await expect(page.locator("#desktop-team")).toBeDisabled();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    if (["denied", "unauthenticated"].includes(scenario)) await expect(page.getByRole("list", { name: "Team members" })).toHaveCount(0);
+    if (["denied", "unauthenticated"].includes(scenario)) await expect(page.getByRole("heading", { name: "Team actions" })).toHaveCount(0);
     else await expect(page.getByRole("button", { name: "Leave team", exact: true })).toBeDisabled();
     await expect(page.locator("body")).not.toContainText("Synthetic raw provider detail");
     await expect(page.getByLabel("Departure requests", { exact: true })).toHaveText("1");
@@ -126,7 +124,7 @@ test("confirmed departure hides settings even before the membership subscription
   await open(page, "leave-delayed-reactivity");
   await confirm(page);
   await expect(page.getByRole("heading", { name: "You left this team" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Team members" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Team actions" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Leave team", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Return to workspaces" })).toHaveAttribute("href", "/app");
   await control(page, "Remove departure membership");
@@ -147,7 +145,7 @@ for (const change of ["Change departure role", "Rename departure team", "Remove 
       await expect(next.getByRole("checkbox")).not.toBeChecked();
       if (change === "Rename departure team") await expect(next).toContainText("Renamed departure team");
     }
-    if (["Lose departure session", "Lose departure connection", "Deny departure roster", "Remove departure membership"].includes(change)) await expect(page.getByRole("list", { name: "Team members" })).toHaveCount(0);
+    if (["Lose departure session", "Lose departure connection", "Deny departure roster", "Remove departure membership"].includes(change)) await expect(page.getByRole("heading", { name: "Team actions" })).toHaveCount(0);
   });
 }
 

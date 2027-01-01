@@ -17,7 +17,7 @@ const empty: never[] = [];
 
 function ConnectedWorkspace({ override }: { override?: WorkspaceState }) {
   const memberships = useQuery(api.teams.mine, {});
-  return <WorkspaceScreen key={override?.kind ?? "ready"} state={override ?? (memberships ? { kind: "ready", memberships } : { kind: "loading" })} accountName="Synthetic member" renderSettings={(membership, section, onNavigationLockChange) => section === "access" || section === "targets" ? <ConnectedSettings membership={membership} section={section} currentSubject="user_departing" onNavigationLockChange={onNavigationLockChange} /> : null} />;
+  return <WorkspaceScreen currentSubject="user_departing" key={override?.kind ?? "ready"} state={override ?? (memberships ? { kind: "ready", memberships } : { kind: "loading" })} accountName="Synthetic member" renderSettings={(membership, section, onNavigationLockChange) => section === "access" || section === "targets" ? <ConnectedSettings membership={membership} section={section} currentSubject="user_departing" onNavigationLockChange={onNavigationLockChange} /> : null} />;
 }
 
 export function TeamLeaveFixture({ scenario }: { scenario: string }) {
@@ -32,7 +32,7 @@ export function TeamLeaveFixture({ scenario }: { scenario: string }) {
       { team: { _id: otherTeamId, _creationTime: 1, name: "Remaining workspace", createdBy: "user_departing" }, role: "owner" },
     ];
     let members: TeamMembers = [
-      { _id: "synthetic_departing_member" as Id<"memberships">, _creationTime: 1, teamId, subject: "user_departing", role },
+      { _id: "synthetic_departing_member" as Id<"memberships">, _creationTime: 1, teamId, subject: "user_departing", role, profileConfirmed: true },
       { _id: "synthetic_remaining_member" as Id<"memberships">, _creationTime: 1, teamId, subject: "user_remaining", role: scenario === "leave-last-owner" ? "viewer" : "owner" },
     ];
     let queryState = scenario === "leave-loading" ? "loading" : "ready";

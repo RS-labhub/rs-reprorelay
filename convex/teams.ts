@@ -1,7 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { audit, bounded, requireIdentity, requireMembership, requirePermission } from "./lib/auth";
+import { audit, bounded, memberProfile, requireIdentity, requireMembership, requirePermission } from "./lib/auth";
 import { role } from "./validators";
 
 export const create = mutation({
@@ -11,7 +11,7 @@ export const create = mutation({
     const owned = await ctx.db.query("memberships").withIndex("by_subject_retained", (q) => q.eq("subject", identity.subject).eq("retainedForDeletion", undefined)).take(21);
     if (owned.length >= 20) throw new ConvexError("TEAM_LIMIT");
     const teamId = await ctx.db.insert("teams", { name: bounded(args.name, 80, "NAME"), createdBy: identity.subject });
-    await ctx.db.insert("memberships", { teamId, subject: identity.subject, role: "owner" });
+    await ctx.db.insert("memberships", { teamId, subject: identity.subject, role: "owner", ...memberProfile(identity) });
     await audit(ctx, teamId, identity.subject, "team.created", teamId);
     return teamId;
   },
@@ -45,8 +45,54 @@ export const mine = query({
 export const members = query({
   args: { teamId: v.id("teams") },
   handler: async (ctx, { teamId }) => {
+    const { membership, identity } = await requirePermission(ctx, teamId, "read");
+    const rows = await ctx.db.query("memberships").withIndex("by_team_subject", (q) => q.eq("teamId", teamId)).take(100);
+    return rows.map((row): Doc<"memberships"> => {
+      const { email, ...member } = row;
+      const self = member.subject === identity.subject ? memberProfile(identity) : undefined;
+      const visible = { ...member, name: self?.name ?? member.name };
+      return membership.role === "owner" ? { ...visible, email: self?.email ?? email } : visible;
+    });
+  },
+});
+
+// Older memberships lack joinedVia, but acceptance was audited after insertion.
+export const hasLegacyJoin = query({
+  args: { teamId: v.id("teams"), membershipId: v.id("memberships") },
+  returns: v.boolean(),
+  handler: async (ctx, { teamId, membershipId }): Promise<boolean> => {
     await requirePermission(ctx, teamId, "read");
-    return ctx.db.query("memberships").withIndex("by_team_subject", (q) => q.eq("teamId", teamId)).take(100);
+    const member = await ctx.db.get("memberships", membershipId);
+    if (!member || member.teamId !== teamId || member.retainedForDeletion || member.invitedBy || member.joinedVia) return false;
+    const acceptance = await ctx.db.query("events").withIndex("by_team_actor_kind", q =>
+      q.eq("teamId", teamId).eq("actor", member.subject).eq("kind", "invitation.accepted").gte("_creationTime", member._creationTime)
+    ).first();
+    return acceptance !== null;
+  },
+});
+
+export const confirmProfile = mutation({
+  args: { teamId: v.id("teams"), membershipId: v.id("memberships") },
+  returns: v.null(),
+  handler: async (ctx, { teamId, membershipId }): Promise<null> => {
+    const { identity, membership } = await requirePermission(ctx, teamId, "read");
+    if (membership._id !== membershipId) throw new ConvexError("FORBIDDEN");
+    if (!membership.profileConfirmed) {
+      await ctx.db.patch("memberships", membership._id, { profileConfirmed: true });
+      await audit(ctx, teamId, identity.subject, "membership.profile_confirmed", membership._id);
+    }
+    return null;
+  },
+});
+
+export const refreshProfile = mutation({
+  args: { teamId: v.id("teams") },
+  handler: async (ctx, { teamId }): Promise<void> => {
+    const { identity, membership } = await requirePermission(ctx, teamId, "read");
+    const profile = memberProfile(identity);
+    if (!profile.name && !profile.email) throw new ConvexError("PROFILE_UNAVAILABLE");
+    await ctx.db.patch("memberships", membership._id, profile);
+    await audit(ctx, teamId, identity.subject, "membership.profile_refreshed", identity.subject);
   },
 });
 
@@ -65,7 +111,7 @@ export const setMember = mutation({
     else {
       const members = await ctx.db.query("memberships").withIndex("by_team_subject", (q) => q.eq("teamId", args.teamId)).take(100);
       if (members.length >= 100) throw new ConvexError("MEMBER_LIMIT");
-      await ctx.db.insert("memberships", { teamId: args.teamId, subject, role: args.role });
+      await ctx.db.insert("memberships", { teamId: args.teamId, subject, role: args.role, invitedBy: identity.subject });
     }
     await audit(ctx, args.teamId, identity.subject, "membership.changed", subject);
   },

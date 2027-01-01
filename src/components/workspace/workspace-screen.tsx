@@ -11,6 +11,8 @@ import { RenameTeam } from "./rename-team";
 import { WorkspaceNavigation } from "./navigation";
 import { WorkspaceTopbar } from "./workspace-topbar";
 import { WorkspaceSearch, type SearchPage } from "./workspace-search";
+import { ProfileVisit, profileDisclosure } from "./profile-visit";
+import { ConnectedTeamActions } from "./connected-settings";
 import { OpenTargetsContext } from "./target-navigation";
 import { parseWorkspaceLocation } from "@/lib/domain/workspace-location";
 import { RecordNavigationContext, type RecordNavigation } from "./record-navigation";
@@ -55,13 +57,14 @@ function rememberLocation(id: string, section: WorkspaceSection, record?: { repo
   if (section !== "worker") url.searchParams.delete("workerRequestId");
   if (id && section === "reports" && record?.reportId) url.searchParams.set("report", record.reportId); else url.searchParams.delete("report");
   if (id && (section === "runs" || section === "queue") && record?.runId) url.searchParams.set("run", record.runId); else url.searchParams.delete("run");
-  window.history.replaceState(window.history.state, "", url);
+  if (url.href !== window.location.href) window.history.replaceState(null, "", url);
 }
 
 export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam, renderSettings, renderOverview, renderNotifications, renderSearch, renderWorker, initialLocation, initialWorkerRequestId, accountName = "Your account" }: WorkspaceScreenProps) {
   const [topbarTools, setTopbarTools] = useState<HTMLDivElement | null>(null);
   const [initial] = useState(() => initialLocation ?? readLocation());
   const [selectedId, setSelectedId] = useState(initial.team);
+  const [selectedByUser, setSelectedByUser] = useState(false);
   const [creating, setCreating] = useState(false);
   const [creationLocked, setCreationLocked] = useState(false);
   const creationLock = useRef(false);
@@ -93,6 +96,7 @@ export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam,
     if (creationLock.current || settingsLock.current) return;
     setSelectedId(id);
     setRecord({ scope: undefined, newReport: false });
+    setSelectedByUser(section !== "worker");
     setCreating(false);
     const next = selected || section === "worker" ? section : "overview";
     setSection(next);
@@ -173,20 +177,26 @@ export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam,
         {state.kind === "signed_out" && <section className="workspace-message"><Icon name="shield" /><h2>Your session needs attention</h2><p>Team data is hidden. Sign in again to confirm your access.</p><a className="button button-primary" href="/sign-in">Sign in again</a></section>}
         {(state.kind === "unavailable" || state.kind === "error") && <section className="workspace-message" role="alert"><Icon name="info" /><h2>{state.kind === "unavailable" ? "Workspace connection unavailable" : "Team data could not be loaded"}</h2><p>{state.kind === "unavailable" ? "Team data is hidden while the connection is unavailable. Check your internet connection, then reload." : "We couldn’t confirm your access. Reload to check your memberships or sign in again."} If the problem continues, ask a team owner for help.</p><a className="button button-secondary" href="/app">Reload workspace</a><p className="supporting">Reloading reads your memberships. It does not start a run.</p></section>}
         {showCreateForm && createTeam && <CreateTeamForm createTeam={createTeam} onNavigationLockChange={setNavigationLock} onCancel={() => { setCreating(false); requestAnimationFrame(() => createButton.current?.focus()); }} onCreated={(id) => { setSelectedId(id); setSection("overview"); rememberLocation(id, "overview"); setCreating(false); setAnnouncement("Team created. You are its owner."); requestAnimationFrame(() => heading.current?.focus()); }} />}
-        {state.kind === "ready" && !showCreateForm && <RecordNavigationContext.Provider value={navigation}>
+        {state.kind === "ready" && !showCreateForm && <RecordNavigationContext.Provider value={navigation}><VisitBoundary membership={section === "worker" ? undefined : selected} subject={currentSubject} selectedByUser={selectedByUser}>
           {selected && topbarTools && createPortal(<div className="topbar-team-tools" key={`tools:${scope}`}><WorkspaceSearch {...searchProps} renderRecords={renderSettings && renderSearch ? (query, onDone) => renderSearch(selected, query, onDone) : undefined} />{renderNotifications && <NotificationsSlot render={renderNotifications} membership={selected} onNavigationLockChange={setSettingsNavigationLock} />}</div>, topbarTools, `tools:${scope}`)}
           {section === "worker" && renderWorker ? <div key={`worker:${selected?.team._id ?? "none"}`} className="settings-region"><WorkerSlot render={renderWorker} memberships={memberships} onNavigationLockChange={setSettingsNavigationLock} /></div> : !memberships.length ? <section className="workspace-message"><span className="empty-symbol"><Icon name="team" width="28" height="28" /></span><h2>No teams yet</h2><p>Create a team to become its owner, or ask a team owner for a private join code or invitation link.</p><p className="supporting">Signing in does not automatically grant team access.</p></section> : !selected ? <TextPanel id="choose-team-heading" title={selectedId ? "Choose an available team" : "Choose your team"} description={selectedId ? "The selected team is no longer available to your session. Its details have been hidden." : "Only teams you belong to appear here."}>
-            <div className="team-list">{memberships.map(({ team, role }) => <div className="team-row" key={team._id}><span className="row-symbol"><Icon name="team" /></span><div className="team-row-content"><h3>{team.name}</h3><span className="role-label">{role}</span><code>{team._id}</code></div><button type="button" className="button button-secondary" onClick={() => { chooseTeam(team._id); requestAnimationFrame(() => heading.current?.focus()); }} aria-label={`Open ${team.name} workspace`}>Open workspace<Icon name="arrow" /></button></div>)}</div>
+            <p className="supporting" id="profile-disclosure">{profileDisclosure}</p>
+            <div className="team-list">{memberships.map(({ team, role }) => <div className="team-row" key={team._id}><span className="row-symbol"><Icon name="team" /></span><div className="team-row-content"><h3>{team.name}</h3><span className="role-label">{role}</span><code>{team._id}</code></div><button type="button" className="button button-secondary" onClick={() => { chooseTeam(team._id); requestAnimationFrame(() => heading.current?.focus()); }} aria-label={`Open ${team.name} workspace`} aria-describedby="profile-disclosure">Open workspace<Icon name="arrow" /></button></div>)}</div>
           </TextPanel> : section !== "overview" && section !== "worker" && renderSettings ? <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}:${section}`} className="settings-region"><OpenTargetsContext.Provider value={() => {
             if (creationLock.current || settingsLock.current || !can(selected.role, "target:manage")) return;
             openSection("targets");
-          }}><SettingsSlot render={renderSettings} membership={selected} section={section} onNavigationLockChange={setSettingsNavigationLock} /></OpenTargetsContext.Provider></div> : <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}`} className="settings-region workspace-overview">{renderOverview && <OverviewSlot render={renderOverview} membership={selected} navigation={navigation} openTargets={() => openSection("targets")} />}<TeamOverview membership={selected} settingsAvailable={Boolean(renderSettings)} renameTeam={renameTeam} locked={creationLocked || settingsLocked} onNavigationLockChange={setSettingsNavigationLock} /></div>}
-        </RecordNavigationContext.Provider>}
+          }}><SettingsSlot render={renderSettings} membership={selected} section={section} onNavigationLockChange={setSettingsNavigationLock} /></OpenTargetsContext.Provider></div> : <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}`} className="settings-region workspace-overview">{renderOverview && <OverviewSlot render={renderOverview} membership={selected} navigation={navigation} openTargets={() => openSection("targets")} />}<TeamOverview membership={selected} settingsAvailable={Boolean(renderSettings)} currentSubject={currentSubject} renameTeam={renameTeam} locked={creationLocked || settingsLocked} onNavigationLockChange={setSettingsNavigationLock} /></div>}
+        </VisitBoundary></RecordNavigationContext.Provider>}
         <footer className="workspace-footer"><Icon name="shield" /><p>Approvals stay explicit. Browser execution requires a separate, approved run.</p></footer>
       </main>
       </div>
     </div>
   );
+}
+
+function VisitBoundary({ membership, subject, selectedByUser, children }: { membership?: VisibleMembership; subject?: string; selectedByUser: boolean; children: React.ReactNode }) {
+  if (!membership || !subject || membership.team.createdBy === subject) return children;
+  return <ProfileVisit key={`${subject}:${membership.team._id}`} membership={membership} subject={subject} selectedByUser={selectedByUser}>{children}</ProfileVisit>;
 }
 
 function SettingsSlot({ render, membership, section, onNavigationLockChange }: { render: NonNullable<WorkspaceScreenProps["renderSettings"]>; membership: VisibleMembership; section: TeamSection; onNavigationLockChange: (locked: boolean) => void }) {
@@ -205,7 +215,7 @@ function WorkerSlot({ render, memberships, onNavigationLockChange }: { render: N
   return render(memberships, onNavigationLockChange);
 }
 
-function TeamOverview({ membership, settingsAvailable, renameTeam, locked, onNavigationLockChange }: { membership: VisibleMembership; settingsAvailable: boolean; renameTeam?: WorkspaceScreenProps["renameTeam"]; locked: boolean; onNavigationLockChange: (locked: boolean) => void }) {
+function TeamOverview({ membership, settingsAvailable, currentSubject, renameTeam, locked, onNavigationLockChange }: { membership: VisibleMembership; settingsAvailable: boolean; currentSubject?: string; renameTeam?: WorkspaceScreenProps["renameTeam"]; locked: boolean; onNavigationLockChange: (locked: boolean) => void }) {
   const { team, role } = membership;
   const context = <div className="team-context-content">
     <TextPanel id="team-context-heading" title="Team context" description="The team ID identifies this workspace. Sharing it won’t give anyone access.">
@@ -219,5 +229,6 @@ function TeamOverview({ membership, settingsAvailable, renameTeam, locked, onNav
   </div>;
   return <>
     {context}
+    {currentSubject && <ConnectedTeamActions membership={membership} currentSubject={currentSubject} onNavigationLockChange={onNavigationLockChange} />}
   </>;
 }

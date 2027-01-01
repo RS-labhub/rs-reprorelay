@@ -15,10 +15,10 @@ export function LeaveTeam({ teamName, teamId, lastOwner, action, leave, onLeft }
 }) {
   const [reviewing, setReviewing] = useState(false);
   const [attested, setAttested] = useState(false);
-  return <section className="invitation-controls" aria-labelledby="leave-team-heading">
-    <h3 id="leave-team-heading">Leave this team</h3>
-    <p className="supporting">Remove only your membership. The team and its reports, runs and evidence remain available to other authorized members.</p>
-    {lastOwner && <p className="supporting">You are the last owner. Grant owner access to another trusted member before leaving.</p>}
+  return <section className="team-action" aria-labelledby="leave-team-heading">
+    <div><h3 id="leave-team-heading">Leave this team</h3>
+      <p className="supporting">{lastOwner ? "You are the last owner. Make another member an owner before leaving." : "You’ll lose access to this workspace. Other members keep their access and team data."}</p>
+    </div>
     <div className="form-actions"><button type="button" className="button button-danger-outline" disabled={lastOwner || action.disabled} onClick={() => { setAttested(false); setReviewing(true); }}>Leave team</button></div>
     {reviewing && !lastOwner && !action.problem?.blocked && <ConfirmSettingsChange title="Leave this team?" confirmLabel="Confirm leaving team" pendingLabel="Leaving team…" pending={action.pending} confirmDisabled={!attested} onCancel={() => { setReviewing(false); setAttested(false); }} onConfirm={async () => {
       if (!attested) return;

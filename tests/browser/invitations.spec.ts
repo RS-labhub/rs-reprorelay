@@ -7,6 +7,24 @@ async function open(page: Page, scenario = "invitation-join") { const url = `${b
 async function review(page: Page) { await page.getByRole("button", { name: "Review invitation", exact: true }).click(); await expect(page.getByRole("heading", { name: "Invitation engineering", exact: true })).toBeFocused(); }
 async function confirmJoin(page: Page) { await page.getByRole("checkbox", { name: "I reviewed this exact team and role and want this account to join.", exact: true }).check(); await page.getByRole("button", { name: "Join this team", exact: true }).click(); }
 
+test("development effect replay preserves a private invitation link until explicit review", async ({ page }) => {
+  await page.goto(`${base}?scenario=invitation-strict#${syntheticToken}`);
+  const field = page.getByLabel("Private invitation link or code", { exact: true });
+  await expect(field).toHaveValue(syntheticToken);
+  expect(new URL(page.url()).hash).toBe("");
+  await expect(page.getByLabel("Invitation inspections", { exact: true })).toHaveText("0");
+  expect(await page.evaluate(token => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }).includes(token), syntheticToken)).toBe(false);
+  await page.evaluate(() => { window.location.hash = "b".repeat(64); });
+  await expect(field).toHaveValue("b".repeat(64));
+  await page.evaluate(() => { window.location.hash = "not-a-valid-code"; });
+  await expect(field).toHaveValue("");
+  await page.evaluate(token => { window.location.hash = token; }, syntheticToken);
+  await expect(field).toHaveValue(syntheticToken);
+  await review(page);
+  await expect(page.getByLabel("Invitation inspections", { exact: true })).toHaveText("1");
+  await expect(page.getByLabel("Invitation mutations", { exact: true })).toHaveText("0");
+});
+
 test("opening an invitation keeps explicit acceptance and sends existing members to their workspace without another join", async ({ page }) => {
   // The synthetic server has no favicon; satisfy that browser request without masking application errors.
   await page.route(`${base}favicon.ico`, route => route.fulfill({ status: 204 }));
@@ -135,7 +153,7 @@ test("owner creation defaults to viewer, requires role attestation, supports pri
 });
 test("invitation writes share access-settings locks and obsolete owner/query contexts discard links", async ({ page }) => {
   await open(page, "invitation-owner-pending"); await page.getByRole("checkbox", { name: /I authorize one recipient/ }).check(); await page.getByRole("button", { name: "Create join code", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Add member", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Members", exact: true })).toBeDisabled();
   await expect(page.getByLabel("Invitation navigation locked", { exact: true })).toHaveText("true");
   await page.getByRole("button", { name: "Demote invitation owner", exact: true }).click();
   await page.getByRole("button", { name: "Resolve invitation request", exact: true }).click();

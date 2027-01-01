@@ -6,9 +6,7 @@ const name = "Empty engineering";
 async function open(page: Page, scenario = "delete-ready") {
   await page.goto(`${base}?scenario=${scenario}`);
   await page.getByRole("button", { name: `Open ${name} workspace` }).click();
-  if ((page.viewportSize()?.width ?? 1280) < 768) await page.getByRole("button", { name: "Navigation", exact: true }).click();
-  await page.getByRole("link", { name: "Access settings", exact: true }).filter({ visible: true }).click();
-  await expect(page.getByRole("heading", { name: "Access settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Team context", exact: true })).toBeVisible();
 }
 async function review(page: Page) {
   await page.getByRole("button", { name: "Delete empty team", exact: true }).click();
@@ -26,6 +24,139 @@ async function control(page: Page, label: string) {
   await page.getByRole("button", { name: label, exact: true }).evaluate((element: HTMLButtonElement) => element.click());
 }
 
+test("legacy access uses the current account and scoped invite events, with paged history", async ({ page }) => {
+  let reads = 0;
+  await page.route("**/api/workspace/member-profile", route => {
+    reads++;
+    const membershipId = route.request().headers()["x-membership-id"];
+    const self = membershipId === "synthetic_deleting_owner";
+    return route.fulfill({ json: { membershipId, name: self ? "Robin Example" : "Casey Example", email: self ? "robin@example.test" : "casey@example.test" } });
+  });
+  await open(page, "delete-legacy");
+  await page.getByRole("link", { name: "Access settings" }).click();
+  const history = page.locator(".invitation-history");
+  await expect(history).toContainText("Created by Robin Example");
+  await expect(history).not.toContainText("user_elsewhere");
+  await expect(history.locator(".settings-row")).toHaveCount(5);
+  await history.getByText("1 of 1 joined").click();
+  await expect(history.locator("details li")).toHaveText("Casey Example");
+  await expect(history).not.toContainText(/user_/);
+  await expect(history.locator("details li")).toBeVisible();
+  await expect(history.getByRole("button", { name: /Delete unused/ })).toHaveCount(0);
+  await history.getByRole("button", { name: "Next" }).click();
+  await expect(history.locator(".settings-row")).toHaveCount(1);
+  await page.getByRole("button", { name: "Members", exact: true }).click();
+  await expect(page.getByText("Invited by Robin Example")).toBeVisible();
+  await expect(page.getByText("robin@example.test")).toBeVisible();
+  await expect(page.getByText("Casey Example", { exact: true })).toBeVisible();
+  await expect(page.getByText("casey@example.test")).toBeVisible();
+  expect(reads).toBe(2);
+  await expect(page.locator(".member-profile").first()).not.toContainText("?");
+  await page.locator(".workspace-main").screenshot({ path: ".impeccable/review/team-delete/access-legacy.png" });
+});
+
+test("member rows distinguish a WorkOS failure from a missing name without showing provider details", async ({ page }) => {
+  await page.route("**/api/workspace/member-profile", route => route.fulfill({ status: 502, body: "internal provider detail" }));
+  await open(page, "delete-legacy");
+  await page.getByRole("link", { name: "Access settings" }).click();
+  await page.getByRole("button", { name: "Members", exact: true }).click();
+  const guest = page.locator(".member-profile").nth(1);
+  await expect(guest).toContainText("We couldn’t load this profile. Reopen Access settings to try again.");
+  await expect(guest).not.toContainText(/WorkOS|user_/);
+  await expect(guest).not.toContainText("internal provider detail");
+  const errors: string[] = [];
+  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+  await page.route("**/api/workspace/member-profile", route => {
+    const membershipId = route.request().headers()["x-membership-id"];
+    const self = membershipId === "synthetic_deleting_owner";
+    return route.fulfill({ json: { membershipId, name: self ? "Robin Updated" : "Casey Example", email: self ? "robin@example.test" : "casey@example.test" } });
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(guest).toContainText("Casey Example");
+  await expect(guest).toContainText("casey@example.test");
+  await expect(page.locator(".member-heading").filter({ hasText: "Robin Updated" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("an open owner roster reacts to confirmation and drops contact details on demotion", async ({ page }) => {
+  let confirmed = false;
+  await page.route("**/api/workspace/member-profile", route => {
+    const headers = route.request().headers();
+    const membershipId = headers["x-membership-id"];
+    if (membershipId !== "synthetic_guest") return route.fulfill({ json: { membershipId, name: "Robin Example" } });
+    if (!confirmed) return route.fulfill({ status: 403 });
+    const owner = headers["x-profile-scope"] === "contact";
+    return route.fulfill({ json: { membershipId, name: "Guest Example", email: owner ? "guest@example.test" : undefined } });
+  });
+  await open(page, "delete-legacy");
+  await page.getByRole("link", { name: "Access settings" }).click();
+  await page.getByRole("button", { name: "Members", exact: true }).click();
+  const guest = page.locator(".member-profile").nth(1);
+  await expect(guest).toContainText("must open this workspace first");
+  confirmed = true;
+  await page.getByRole("button", { name: "Simulate guest opening workspace" }).click();
+  await expect(guest).toContainText("Guest Example");
+  await expect(guest).toContainText("guest@example.test");
+  await page.getByRole("button", { name: "Demote deleting owner" }).click();
+  await expect(guest).not.toContainText("guest@example.test");
+  await expect(guest).toContainText("Guest Example");
+  await expect(page.getByLabel("Profile confirmations")).toHaveText("0");
+});
+
+test("only opening the team confirms a directly added developer once", async ({ page }) => {
+  await page.goto(`${base}?scenario=delete-developer`);
+  const count = page.getByLabel("Profile confirmations");
+  await expect(page.getByText(/Opening a workspace shares/).first()).toBeVisible();
+  await expect(count).toHaveText("0");
+  await page.getByRole("button", { name: `Open ${name} workspace` }).click();
+  await expect(count).toHaveText("1");
+  await page.getByRole("link", { name: "Access settings" }).click();
+  await expect(page.getByRole("button", { name: /Share my profile|Refresh profiles/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add member" })).toHaveCount(0);
+  await page.getByRole("button", { name: "All workspaces" }).click();
+  await page.getByRole("button", { name: `Open ${name} workspace` }).click();
+  await expect(page.getByRole("heading", { name: "Team context" })).toBeVisible();
+  await expect(count).toHaveText("1");
+});
+
+test("the mobile switcher discloses sharing before selecting a team", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${base}?scenario=delete-developer`);
+  await page.getByRole("button", { name: "Navigation", exact: true }).click();
+  await page.locator("#mobile-team").click();
+  await expect(page.getByRole("listbox").getByText(/Opening a workspace shares/)).toBeVisible();
+  await expect(page.getByLabel("Profile confirmations")).toHaveText("0");
+  await page.getByRole("option").filter({ hasText: name }).click();
+  await expect(page.getByLabel("Profile confirmations")).toHaveText("1");
+});
+
+test("a team URL alone cannot confirm a direct grant", async ({ page }) => {
+  await page.goto(`${base}?scenario=delete-developer&team=synthetic_empty_deletion_team`);
+  await expect(page.getByText(/Opening a workspace shares/).first()).toBeVisible();
+  await expect(page.getByLabel("Profile confirmations")).toHaveText("0");
+  await page.getByRole("button", { name: "Open workspace", exact: true }).click();
+  await expect(page.getByLabel("Profile confirmations")).toHaveText("1");
+});
+
+test("failed confirmation is visible and does not retry on tab changes", async ({ page }) => {
+  await open(page, "delete-developer-error");
+  await expect(page.getByText(/could not confirm profile sharing/)).toBeVisible();
+  await page.getByRole("link", { name: "Access settings" }).click();
+  await expect(page.getByLabel("Profile confirmations")).toHaveText("1");
+});
+
+test("team actions belong to Overview and are absent from Access settings", async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole("button", { name: "Delete empty team" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Leave team" })).toBeDisabled();
+  await expect(page.locator(".team-actions")).toHaveAccessibleName("Team actions");
+  await page.locator(".team-actions").screenshot({ path: ".impeccable/review/team-delete/overview.png" });
+  await page.getByRole("link", { name: "Access settings", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Team invitations" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Delete empty team|Leave team/ })).toHaveCount(0);
+  await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("0");
+});
+
 test("sole owner explicitly reviews retained history, types the exact name and deletes only the bound empty team", async ({ page }) => {
   const external: string[] = [];
   page.on("request", request => { if (!request.url().startsWith(base)) external.push(request.url()); });
@@ -33,11 +164,13 @@ test("sole owner explicitly reviews retained history, types the exact name and d
   const dialog = await prepare(page);
   await expect(dialog).toContainText("synthetic_empty_deletion_team");
   await expect(dialog).toContainText("audit-only membership");
-  await expect(dialog).toContainText("does not delete other records or stored files");
+  await expect(dialog).toContainText("does not delete other records or stored files, cancel work or stop an external browser");
+  await expect(dialog).toContainText("You cannot restore the team through this app");
+  await expect(dialog).not.toContainText("this slice");
   await dialog.getByRole("button", { name: "Confirm team deletion", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Choose an available team" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Kept workspace workspace" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Team members" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Team actions" })).toHaveCount(0);
   await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("1");
   expect(JSON.parse(await page.getByLabel("Last deletion request", { exact: true }).textContent() ?? "{}")).toEqual({ function: "teams:deleteEmpty", args: { teamId: "synthetic_empty_deletion_team", expectedTeamName: name, typedTeamName: name, deletionReviewed: true } });
   expect(external).toEqual([]);
@@ -45,6 +178,7 @@ test("sole owner explicitly reviews retained history, types the exact name and d
 
 for (const role of ["viewer", "developer", "admin"]) test(`${role} has no deletion controls`, async ({ page }) => {
   await open(page, `delete-${role}`);
+  await expect(page.getByRole("button", { name: "Leave team", exact: true })).toBeEnabled();
   await expect(page.getByRole("heading", { name: "Delete an empty team", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Delete empty team", exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Deletion requests", { exact: true })).toHaveText("0");
@@ -54,7 +188,7 @@ test("non-empty and unavailable contexts block deletion without losing existing 
   for (const scenario of ["delete-blocked", "delete-loading", "delete-query-error"]) {
     await open(page, scenario);
     await expect(page.getByRole("button", { name: "Delete empty team", exact: true })).toBeDisabled();
-    await expect(page.getByRole("list", { name: "Team members" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Team actions" })).toBeVisible();
     if (scenario === "delete-blocked") {
       const blockers = page.getByRole("list", { name: "Deletion blockers" });
       await expect(blockers.getByRole("listitem")).toHaveCount(7);
@@ -181,7 +315,7 @@ test("confirmed response hides settings before a delayed active-membership updat
   await open(page, "delete-delayed");
   await confirm(page);
   await expect(page.getByRole("heading", { name: "Empty team deleted" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Team members" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Team actions" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Delete empty team", exact: true })).toHaveCount(0);
   await control(page, "Remove deleted team reactively");
   await expect(page.getByRole("heading", { name: "Choose an available team" })).toBeVisible();
@@ -248,8 +382,6 @@ test("deletion review separates wrapped attestation text and actions on short sc
       await page.setViewportSize(viewport);
       await page.goto(`${base}?scenario=delete-long-name`);
       await page.getByRole("button", { name: `Open ${longName} workspace` }).click();
-      if (viewport.width < 768) await page.getByRole("button", { name: "Navigation", exact: true }).click();
-      await page.getByRole("link", { name: "Access settings", exact: true }).filter({ visible: true }).click();
       const dialog = await review(page);
       await page.evaluate(() => document.fonts.ready);
       const layout = await dialog.evaluate(element => {

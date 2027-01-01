@@ -61,8 +61,8 @@ function Fixture() {
   const [queueRevision, setQueueRevision] = useState(0);
   const state: WorkspaceState = override ?? (scenario === "loading" ? { kind: "loading" } : scenario === "error" ? { kind: "error" } : scenario === "offline" ? { kind: "unavailable" } : scenario === "signed-out" ? { kind: "signed_out" } : { kind: "ready", memberships });
   if (scenario === "account-widgets") return <AccountWidgetsFixture />;
-  if (scenario === "account-session-guard") return <AccountSessionGuard sessionId="synthetic_session_001"><main><h1>Synthetic private account details</h1><p>Private fixture content</p></main></AccountSessionGuard>;
   if (scenario === "account-session") return <><SessionBoundary /><main><h1>Synthetic session-protected account</h1><AccountForm action="/sign-out" label="Sign out" /></main></>;
+  if (scenario === "account-session-guard") return <AccountSessionGuard sessionId="synthetic_session_001"><main><h1>Synthetic private account details</h1><p>Private fixture content</p></main></AccountSessionGuard>;
   if (scenario === "personal-settings") return <AccountShell accountName="Alex Morgan Rivera" memberships={memberships} team="synthetic_team_checkout_001">{name => <p>Synthetic {name} panel</p>}</AccountShell>;
   if (scenario.startsWith("queue-connected-")) return <ConnectedQueueFixture scenario={scenario} />;
   if (scenario.startsWith("overview")) return <OverviewFixture scenario={scenario} />;

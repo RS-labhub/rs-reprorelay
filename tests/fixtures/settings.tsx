@@ -17,7 +17,7 @@ export function SyntheticSettings({ membership, section, scenario, onNavigationL
     ...(scenario === "settings-coowners" || scenario === "settings-last-owner" ? [{ subject: "user_second", role: "owner" as const }] : []),
     ...(scenario === "settings-long" ? [{ subject: "user_" + "x".repeat(150), role: "viewer" as const }] : []),
   ];
-  const [members, setMembers] = useState<TeamMembers>(initialMembers.map((m, i) => ({ ...m, _id: `synthetic_member_${i}` as Id<"memberships">, _creationTime: 1, teamId })));
+  const [members, setMembers] = useState<TeamMembers>(initialMembers.map((m, i) => ({ ...m, ...(scenario === "settings-duplicates" ? { name: "Sam Example", email: `sam${i}@example.test` } : {}), _id: `synthetic_member_${i}` as Id<"memberships">, _creationTime: 1, teamId })));
   const [targets, setTargets] = useState<TeamTargets>(scenario === "settings-empty" ? [] : [{ _id: "synthetic_target_1" as Id<"targets">, _creationTime: 1, teamId, name: "Synthetic checkout", origin: "https://fixture.reprorelay.dev", enabled: true, createdBy: "user_owner" }]);
   async function mutate() {
     await request();

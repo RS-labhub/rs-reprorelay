@@ -22,6 +22,18 @@ async function fillTarget(page: Page, origin = "https://new.reprorelay.dev/") {
   await page.getByRole("textbox", { name: "Application origin", exact: true }).fill(origin);
 }
 
+test("owners can distinguish duplicate names before confirming a removal", async ({ page }) => {
+  await open(page, "Access settings", "settings-duplicates");
+  await expect(page.getByRole("button", { name: "Remove Sam Example (Member 1)" })).toBeDisabled();
+  await page.getByRole("button", { name: "Remove Sam Example (Member 2)" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Sam Example (Member 2)");
+  await expect(dialog).toContainText("sam1@example.test");
+  await expect(dialog).not.toContainText(/user_|sam0@example.test/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Settings requests")).toHaveText("0");
+});
+
 test("owner adds a known user with deliberate role choice, while invalid and existing IDs stay local", async ({ page }) => {
   await open(page, "Access settings");
   await page.getByRole("button", { name: "Add member", exact: true }).click();
@@ -39,17 +51,22 @@ test("owner adds a known user with deliberate role choice, while invalid and exi
   await select(page, "Role for new member", "Admin");
   await expect(page.locator("#new-role-description")).toContainText("Cannot manage membership");
   await page.getByRole("button", { name: "Grant access" }).click();
-  await expect(page.getByRole("list", { name: "Team members" }).getByRole("listitem").filter({ hasText: "user_newPerson" })).toContainText("admin");
+  const roster = page.getByRole("list", { name: "Team members" });
+  await expect(roster.getByRole("listitem").filter({ hasText: "Member 3" })).toContainText("admin");
+  await expect(roster).not.toContainText("user_newPerson");
+  await page.getByRole("button", { name: "Add member", exact: true }).click();
+  await page.getByText("Check existing member IDs").click();
+  await expect(page.getByRole("button", { name: "Copy user ID: user_newPerson" })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Team member added." })).toBeVisible();
   await expect(page.getByLabel("Settings requests")).toHaveText("1");
 });
 
 test("role and removal changes require review, safe cancellation returns focus, and the last owner is protected", async ({ page }) => {
   await open(page, "Access settings");
-  await expect(page.getByRole("combobox", { name: "Role for user_owner", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Remove user_owner", exact: true })).toBeDisabled();
-  await select(page, "Role for user_known", "Viewer");
-  const review = page.getByRole("button", { name: "Review role for user_known" });
+  await expect(page.getByRole("combobox", { name: "Role for Member 1", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Remove Member 1", exact: true })).toBeDisabled();
+  await select(page, "Role for Member 2", "Viewer");
+  const review = page.getByRole("button", { name: "Review role for Member 2" });
   await review.click();
   let dialog = page.getByRole("dialog", { name: "Change member role?" });
   await expect(dialog).toContainText("developer to viewer");
@@ -61,11 +78,13 @@ test("role and removal changes require review, safe cancellation returns focus, 
   await review.click();
   await dialog.getByRole("button", { name: "Confirm role change" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Member role updated." })).toBeVisible();
-  const row = page.getByRole("listitem").filter({ hasText: "user_known" });
+  const row = page.getByRole("listitem").filter({ hasText: "Member 2" });
   await expect(row.getByRole("combobox")).toContainText("Viewer");
-  await page.getByRole("button", { name: "Remove user_known", exact: true }).click();
+  await page.getByRole("button", { name: "Remove Member 2", exact: true }).click();
   dialog = page.getByRole("dialog", { name: "Remove team access?" });
   await expect(dialog).toContainText("lose access");
+  await expect(dialog).toContainText("Member 2");
+  await expect(dialog).not.toContainText("user_known");
   await dialog.getByRole("button", { name: "Remove access", exact: true }).click();
   await expect(row).toHaveCount(0);
   await expect(page.getByLabel("Settings requests")).toHaveText("2");
@@ -73,15 +92,15 @@ test("role and removal changes require review, safe cancellation returns focus, 
 
 test("own role changes and own removal warn explicitly and clear obsolete access", async ({ page }) => {
   await open(page, "Access settings", "settings-coowners");
-  await select(page, "Role for user_owner", "Viewer");
-  await page.getByRole("button", { name: "Review role for user_owner" }).click();
+  await select(page, "Role for Member 1", "Viewer");
+  await page.getByRole("button", { name: "Review role for Member 1" }).click();
   await expect(page.getByRole("dialog")).toContainText("You are changing your own access");
   await page.getByRole("button", { name: "Confirm role change" }).click();
-  await expect(page.getByText("Read-only access to team management.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Ask an owner to change access.", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add member", exact: true })).toHaveCount(0);
   await expect(page.locator("#desktop-team")).toBeEnabled();
   await open(page, "Access settings", "settings-coowners");
-  await page.getByRole("button", { name: "Remove user_owner", exact: true }).click();
+  await page.getByRole("button", { name: "Remove Member 1", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("This team will disappear");
   await page.getByRole("button", { name: "Remove access", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Choose an available team" })).toBeVisible();
@@ -91,20 +110,20 @@ test("own role changes and own removal warn explicitly and clear obsolete access
 
 test("stale last-owner denial remains actionable without exposing provider details", async ({ page }) => {
   await open(page, "Access settings", "settings-last-owner");
-  await select(page, "Role for user_owner", "Admin");
-  await page.getByRole("button", { name: "Review role for user_owner" }).click();
+  await select(page, "Role for Member 1", "Admin");
+  await page.getByRole("button", { name: "Review role for Member 1" }).click();
   await page.getByRole("button", { name: "Confirm role change" }).click();
   await expect(page.getByRole("alert")).toContainText("Keep at least one owner");
-  await expect(page.getByRole("combobox", { name: "Role for user_owner", exact: true })).toContainText("Admin");
-  await expect(page.getByRole("listitem").filter({ hasText: "user_owner" }).locator(".role-label")).toHaveText("owner");
+  await expect(page.getByRole("combobox", { name: "Role for Member 1", exact: true })).toContainText("Admin");
+  await expect(page.getByRole("listitem").filter({ hasText: "Member 1" }).locator(".role-label")).toHaveText("owner");
   await expect(page.locator("#desktop-team")).toBeEnabled();
 });
 
 test("existing role, removal and target confirmations still wrap focus both ways and cancel without writes", async ({ page }) => {
   for (const kind of ["role", "removal", "target"] as const) {
     await open(page, kind === "target" ? "Approved targets" : "Access settings");
-    if (kind === "role") await select(page, "Role for user_known", "Viewer");
-    const trigger = page.getByRole("button", { name: kind === "role" ? "Review role for user_known" : kind === "removal" ? "Remove user_known" : "Disable Synthetic checkout", exact: true });
+    if (kind === "role") await select(page, "Role for Member 2", "Viewer");
+    const trigger = page.getByRole("button", { name: kind === "role" ? "Review role for Member 2" : kind === "removal" ? "Remove Member 2" : "Disable Synthetic checkout", exact: true });
     await trigger.click();
     const dialog = page.getByRole("dialog");
     const cancel = dialog.getByRole("button", { name: "Keep unchanged", exact: true });
@@ -127,7 +146,8 @@ test("nonowners cannot manage access and only admins or owners see target contro
   for (const role of ["admin", "developer", "viewer"]) {
     await open(page, "Access settings", `settings-${role}`);
     await expect(page.getByRole("list", { name: "Team members" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Add member|Review role|Remove user_/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Add member|Review role|Remove Member|Copy user ID/ })).toHaveCount(0);
+    await expect(page.locator("#access-settings").locator("..")).not.toContainText(/user_|WorkOS|Convex/);
     await navigate(page, "Approved targets");
     await expect(page.getByRole("button", { name: "Register target", exact: true })).toHaveCount(role === "admin" ? 1 : 0);
     await expect(page.getByRole("button", { name: "Disable Synthetic checkout", exact: true })).toHaveCount(role === "admin" ? 1 : 0);
@@ -199,7 +219,7 @@ test("pending settings writes prevent duplicate submission, team switching, back
 test("unknown mutation results require reconciliation and denied results hide records", async ({ page }) => {
   for (const scenario of ["settings-failed", "settings-denied"]) {
     await open(page, "Access settings", scenario);
-    await page.getByRole("button", { name: "Remove user_known", exact: true }).click();
+    await page.getByRole("button", { name: "Remove Member 2", exact: true }).click();
     await page.getByRole("button", { name: "Remove access", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText(scenario === "settings-failed" ? "The change was not confirmed" : "Team settings are hidden");
     await expect(page.getByRole("link", { name: "Reload workspace" })).toBeVisible();
@@ -207,7 +227,7 @@ test("unknown mutation results require reconciliation and denied results hide re
     await expect(page.getByLabel("Settings requests")).toHaveText("1");
     await expect(page.locator("body")).not.toContainText("raw provider payload");
     if (scenario === "settings-denied") await expect(page.getByRole("list", { name: "Team members" })).toHaveCount(0);
-    else await expect(page.getByRole("button", { name: "Remove user_known", exact: true })).toBeDisabled();
+    else await expect(page.getByRole("button", { name: "Remove Member 2", exact: true })).toBeDisabled();
   }
 });
 

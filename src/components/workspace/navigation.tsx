@@ -7,6 +7,7 @@ import { Dropdown } from "@/components/ui/dropdown";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { AccountForm } from "@/app/auth/form";
 import { AccountPicture } from "@/components/account-avatar";
+import { profileDisclosure } from "./profile-visit";
 import type { VisibleMembership, WorkspaceSection } from "./types";
 
 function NavigationContent({ memberships, selectedId, onSelect, accountName, onShowWorkspaces, navigationLocked, onNavigate, section, onSection, settingsAvailable, workerAvailable }: {
@@ -30,7 +31,7 @@ function NavigationContent({ memberships, selectedId, onSelect, accountName, onS
     </div>
     <div className="team-switcher">
       <label htmlFor={onNavigate ? "mobile-team" : "desktop-team"}>Current team</label>
-      <Dropdown id={onNavigate ? "mobile-team" : "desktop-team"} value={selectedId} tone="navigation" size="compact" disabled={navigationLocked || !memberships.length} placeholder={memberships.length ? "Choose a team" : "No teams"} onValueChange={(value) => { onSelect(value); onNavigate?.(); }} options={memberships.map(({ team, role }) => ({ value: team._id, label: team.name, description: `${role[0].toUpperCase()}${role.slice(1)}` }))} />
+      <Dropdown id={onNavigate ? "mobile-team" : "desktop-team"} value={selectedId} tone="navigation" size="compact" notice={profileDisclosure} disabled={navigationLocked || !memberships.length} placeholder={memberships.length ? "Choose a team" : "No teams"} onValueChange={(value) => { onSelect(value); onNavigate?.(); }} options={memberships.map(({ team, role }) => ({ value: team._id, label: team.name, description: `${role[0].toUpperCase()}${role.slice(1)}` }))} />
     </div>
     <nav aria-label="Workspace navigation">
       {!selected && <a className="navigation-link" href="/app" aria-current={section === "overview" ? "page" : undefined} aria-disabled={navigationLocked || undefined} onClick={(event) => { event.preventDefault(); if (!navigationLocked) { onShowWorkspaces(); onNavigate?.(); } }}><Icon name="workspace" />Workspaces</a>}

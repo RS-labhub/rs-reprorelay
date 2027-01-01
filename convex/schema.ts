@@ -8,8 +8,13 @@ export default defineSchema({
     teamId: v.id("teams"), tokenHash: v.string(), role: v.union(v.literal("viewer"), v.literal("developer"), v.literal("admin")),
     issuedBy: v.string(), expiresAt: v.number(), state: v.union(v.literal("pending"), v.literal("revoked"), v.literal("accepted")),
     acceptedBy: v.optional(v.string()), closedAt: v.optional(v.number()),
+    maxUses: v.optional(v.number()), joined: v.optional(v.array(v.string())),
   }).index("by_team", ["teamId"]).index("by_hash", ["tokenHash"]),
-  memberships: defineTable({ teamId: v.id("teams"), subject: v.string(), role, retainedForDeletion: v.optional(v.literal(true)) })
+  retiredInvitationHashes: defineTable({ tokenHash: v.string() }).index("by_hash", ["tokenHash"]),
+  memberships: defineTable({ teamId: v.id("teams"), subject: v.string(), role, retainedForDeletion: v.optional(v.literal(true)),
+    name: v.optional(v.string()), email: v.optional(v.string()), invitedBy: v.optional(v.string()), joinedVia: v.optional(v.id("invitations")),
+    profileConfirmed: v.optional(v.literal(true)),
+  })
     .index("by_subject", ["subject"])
     .index("by_subject_retained", ["subject", "retainedForDeletion"])
     .index("by_team_subject", ["teamId", "subject"])
@@ -30,6 +35,7 @@ export default defineSchema({
   events: defineTable({ teamId: v.id("teams"), actor: v.string(), kind: v.string(), entityId: v.string(), at: v.number() })
     .index("by_team", ["teamId"])
     .index("by_team_kind_at", ["teamId", "kind", "at"])
+    .index("by_team_actor_kind", ["teamId", "actor", "kind"])
     .index("by_team_entity_at", ["teamId", "entityId", "at"]),
   notifications: defineTable({
     teamId: v.id("teams"), recipientMembershipId: v.id("memberships"), runId: v.id("runs"),

@@ -37,10 +37,13 @@ export function DeleteTeam({ deletion, teamId, teamName, action, onDeleted }: {
   const current = deletion.kind === "ready" && deletion.context.teamId === teamId && deletion.context.teamName === teamName;
   const eligible = current && deletion.context.canDelete && deletion.context.blockers.length === 0;
   const reset = () => { setReviewing(false); setTypedName(""); setAttested(false); };
-  return <section className="invitation-controls" aria-labelledby="delete-team-heading">
-    <h3 id="delete-team-heading">Delete an empty team</h3>
-    <p className="supporting">Only the sole current owner can close an empty workspace. Team identity, your audit-only membership and audit history are retained, not erased. There is no restore action.</p>
-    {deletion.kind === "loading" ? <p role="status" className="supporting">Checking empty-team eligibility…</p> : !current ? <p role="alert" className="supporting">We couldn’t confirm whether this team can be deleted. Check your connection and reload. If this continues, ask a team owner for help.</p> : deletion.context.blockers.length > 0 ? <><p className="supporting">Deletion is blocked by retained records. Nothing will be removed:</p><ul aria-label="Deletion blockers">{deletion.context.blockers.map(blocker => <li key={blocker}>{blockers[blocker]}</li>)}</ul><p className="supporting">Existing records must remain available. This app cannot delete a team that still contains work.</p></> : <p className="supporting">No other memberships, targets, reports, runs, evidence, proposals or invitations were found. Your access and the team’s records are checked again when you confirm.</p>}
+  return <section className="team-action" aria-labelledby="delete-team-heading">
+    <div><h3 id="delete-team-heading">Delete an empty team</h3>
+      {deletion.kind === "loading" ? <p role="status" className="supporting">Checking empty-team eligibility…</p> : !current ? <p role="alert" className="supporting">We couldn’t confirm whether this team can be deleted. Check your connection and reload. If this continues, ask a team owner for help.</p> : deletion.context.blockers.length > 0 ? <>
+        <p className="supporting">Only the sole owner of an empty team can delete it. This team still has:</p>
+        <ul className="supporting" aria-label="Deletion blockers">{deletion.context.blockers.map(blocker => <li key={blocker}>{blockers[blocker]}</li>)}</ul>
+      </> : <p className="supporting">Permanently close this workspace. The team identity and audit history will be retained.</p>}
+    </div>
     <div className="form-actions"><button type="button" className="button button-danger-outline" disabled={!eligible || action.disabled} onClick={() => { setTypedName(""); setAttested(false); setReviewing(true); }}>Delete empty team</button></div>
     {reviewing && eligible && !action.problem?.blocked && <ConfirmSettingsChange title="Delete this empty team?" confirmLabel="Confirm team deletion" pendingLabel="Deleting empty team…" pending={action.pending} confirmDisabled={!attested || typedName !== teamName || action.disabled} onCancel={reset} onConfirm={async () => {
       if (deletion.kind !== "ready" || !attested || typedName !== teamName) return;

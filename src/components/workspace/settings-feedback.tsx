@@ -10,6 +10,7 @@ const messages: Record<string, string> = {
   TEAM_DELETED: "This team is already closed for normal use. Reload your active workspaces; retained audit history is separate. No automatic retry was made.",
   LEAVE_REVIEW_REQUIRED: "Review the loss of your own team access before confirming departure.",
   TEAM_CHANGED: "This team changed after review. Reload and inspect the current team before making another change. No automatic retry was made.",
+  INVITATION_USED: "Someone joined with this invitation. It must stay in the history.",
   INVALID_INVITATION: "The invitation could not be created. Reload and inspect existing invitations before trying another link.",
   INVITATION_REVIEW_REQUIRED: "Review the exact team and invited role before confirming.",
   INVITATION_UNAVAILABLE: "This invitation is unavailable, expired, revoked or already used, or its issuing owner no longer has authority. Ask a current owner for a new link.",

@@ -18,6 +18,119 @@ async function setup() {
 }
 
 describe("owner-controlled invitation contracts", () => {
+  it("lets only the signed-in direct member confirm their own current profile without optional claims", async () => {
+    const { t, owner, recipient, teamId } = await setup();
+    const subject = "user_recipient";
+    const grant = () => owner.mutation(api.teams.setMember, { teamId, subject, role: "developer" });
+    await grant();
+    const row = async () => (await owner.query(api.teams.members, { teamId })).find(member => member.subject === subject)!;
+    const args = { teamId, membershipId: (await row())._id };
+    await expect(t.mutation(api.teams.confirmProfile, args)).rejects.toThrow();
+    await expect(owner.mutation(api.teams.confirmProfile, args)).rejects.toThrow("FORBIDDEN");
+    expect((await row()).profileConfirmed).toBeUndefined();
+    await recipient.mutation(api.teams.confirmProfile, args);
+    await recipient.mutation(api.teams.confirmProfile, args);
+    expect((await row()).profileConfirmed).toBe(true);
+    expect((await owner.query(api.teams.events, { teamId })).filter(e => e.kind === "membership.profile_confirmed")).toHaveLength(1);
+    await owner.mutation(api.teams.removeMember, { teamId, subject });
+    await grant();
+    await expect(recipient.mutation(api.teams.confirmProfile, args)).rejects.toThrow("FORBIDDEN");
+    expect((await row()).profileConfirmed).toBeUndefined();
+  });
+  it("binds legacy profile confirmation to the current membership and its team's accepted invitation", async () => {
+    const { t, owner, recipient, teamId, issue } = await setup();
+    await issue();
+    const expected = await recipient.mutation(api.invitations.inspect, { token });
+    await recipient.mutation(api.invitations.accept, { token, expected, joinReviewed: true });
+    const member = (await owner.query(api.teams.members, { teamId })).find(row => row.subject === "user_recipient")!;
+    const args = { teamId, membershipId: member._id };
+    const other = await owner.mutation(api.teams.create, { name: "Another team" });
+    await expect(t.query(api.teams.hasLegacyJoin, args)).rejects.toThrow();
+    await expect(t.withIdentity({ subject: "user_outside" }).query(api.teams.hasLegacyJoin, args)).rejects.toThrow();
+    expect(await owner.query(api.teams.hasLegacyJoin, { ...args, teamId: other })).toBe(false);
+    await t.run(async ctx => {
+      await ctx.db.patch("memberships", member._id, { invitedBy: undefined, joinedVia: undefined });
+      await ctx.db.patch("invitations", expected.invitationId, { closedAt: 1 });
+      for (let i = 0; i < 101; i++) await auth.audit(ctx, teamId, "user_owner", "membership.changed", member.subject);
+    });
+    expect(await owner.query(api.teams.hasLegacyJoin, args)).toBe(true);
+    await owner.mutation(api.teams.removeMember, { teamId, subject: member.subject });
+    expect(await owner.query(api.teams.hasLegacyJoin, args)).toBe(false);
+    const replacement = await t.run(ctx => ctx.db.insert("memberships", { teamId, subject: member.subject, role: "viewer" }));
+    expect(await owner.query(api.teams.hasLegacyJoin, { teamId, membershipId: replacement })).toBe(false);
+  });
+  it("refreshes only the signed-in membership and drops email without verified claims", async () => {
+    const { t, owner, teamId } = await setup();
+    const subject = "user_existing";
+    await owner.mutation(api.teams.setMember, { teamId, subject, role: "viewer" });
+    const email = "profile@example.test";
+    const viewer = t.withIdentity({ subject, givenName: "Jordan", familyName: "Example", email, emailVerified: true });
+    await viewer.mutation(api.teams.refreshProfile, { teamId });
+    expect(await owner.query(api.teams.members, { teamId })).toContainEqual(expect.objectContaining({ name: "Jordan Example", email, invitedBy: "user_owner" }));
+    expect(JSON.stringify(await viewer.query(api.teams.members, { teamId }))).not.toContain(email);
+    await t.withIdentity({ subject, name: "Jordan Example", email, emailVerified: false }).mutation(api.teams.refreshProfile, { teamId });
+    expect(JSON.stringify(await owner.query(api.teams.members, { teamId }))).not.toContain(email);
+    await owner.mutation(api.teams.removeMember, { teamId, subject });
+    await expect(viewer.mutation(api.teams.refreshProfile, { teamId })).rejects.toThrow("FORBIDDEN");
+  });
+  it("rolls back the unused invitation and retirement marker together on audit failure", async () => {
+    const { t, owner, teamId, issue, recipient } = await setup();
+    const { invitationId } = await issue();
+    const spy = vi.spyOn(auth, "audit").mockRejectedValue(new Error("SYNTHETIC_AUDIT_FAILURE"));
+    try {
+      await expect(owner.mutation(api.invitations.removeUnused, { teamId, invitationId, reviewed: true })).rejects.toThrow("SYNTHETIC_AUDIT_FAILURE");
+    } finally { spy.mockRestore(); }
+    expect(await t.run(ctx => ctx.db.query("retiredInvitationHashes").first())).toBeNull();
+    expect(await recipient.mutation(api.invitations.inspect, { token })).toMatchObject({ invitationId });
+  });
+  it("rejects invalid limits and forbids removing used, foreign or unauthorized invitations", async () => {
+    const { t, owner, teamId, recipient } = await setup();
+    const args = { teamId, role: "viewer" as const, grantReviewed: true, tokenHash: await digest() };
+    for (const [maxUses, expiryHours] of [[0, 1], [101, 24], [1.5, 24], [1, 0], [1, 721], [1, 1.5]]) {
+      await expect(owner.mutation(api.invitations.create, { ...args, maxUses, expiryHours })).rejects.toThrow("INVALID_INVITATION");
+    }
+    const { invitationId } = await owner.mutation(api.invitations.create, { ...args, maxUses: 2, expiryHours: 3 });
+    const removal = { teamId, invitationId, reviewed: true };
+    for (const client of [t, recipient]) await expect(client.mutation(api.invitations.removeUnused, removal)).rejects.toThrow();
+    const other = await owner.mutation(api.teams.create, { name: "Other" });
+    await expect(owner.mutation(api.invitations.removeUnused, { ...removal, teamId: other })).rejects.toThrow("NOT_FOUND");
+    await expect(owner.mutation(api.invitations.removeUnused, { ...removal, reviewed: false })).rejects.toThrow();
+    const expected = await recipient.mutation(api.invitations.inspect, { token });
+    await recipient.mutation(api.invitations.accept, { expected, token, joinReviewed: true });
+    await expect(recipient.mutation(api.invitations.removeUnused, removal)).rejects.toThrow("FORBIDDEN");
+    await expect(owner.mutation(api.invitations.removeUnused, removal)).rejects.toThrow("INVITATION_USED");
+    await owner.mutation(api.teams.removeMember, { teamId, subject: "user_recipient" });
+    await expect(recipient.mutation(api.invitations.inspect, { token })).rejects.toThrow("INVITATION_UNAVAILABLE");
+    const clients = ["user_two", "user_three"].map(subject => t.withIdentity({ subject }));
+    const outcomes = await Promise.allSettled(clients.map(client => client.mutation(api.invitations.accept, { expected, token, joinReviewed: true })));
+    expect(outcomes.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    const [record] = await owner.query(api.invitations.list, { teamId });
+    expect(record).toMatchObject({ maxUses: 2, issuedBy: "user_owner", state: "accepted" });
+    expect(record.joined).toHaveLength(2);
+    expect(record.expiresAt - record.createdAt).toBeCloseTo(10800000, -2);
+  });
+  it("audits unused removal, invalidates old links and refuses digest reuse", async () => {
+    const { owner, teamId, recipient, issue } = await setup();
+    const { invitationId } = await issue();
+    await owner.mutation(api.invitations.revoke, { teamId, invitationId });
+    await owner.mutation(api.invitations.removeUnused, { teamId, invitationId, reviewed: true });
+    expect(await owner.query(api.invitations.list, { teamId })).toEqual([]);
+    expect(await owner.query(api.teams.events, { teamId })).toContainEqual(expect.objectContaining({ kind: "invitation.deleted", entityId: invitationId }));
+    await expect(recipient.mutation(api.invitations.inspect, { token })).rejects.toThrow();
+    await expect(issue()).rejects.toThrow("INVALID_INVITATION");
+  });
+  it("exposes verified email to current owners only and binds inviter to the membership", async () => {
+    const { t, owner, teamId, issue } = await setup();
+    const member = t.withIdentity({ subject: "user_alias", name: "Casey Example", email: "casey@example.test", emailVerified: true });
+    await issue();
+    const expected = await member.mutation(api.invitations.inspect, { token });
+    await member.mutation(api.invitations.accept, { expected, token, joinReviewed: true });
+    expect(await owner.query(api.teams.members, { teamId })).toContainEqual(expect.objectContaining({ name: "Casey Example", email: "casey@example.test", invitedBy: "user_owner" }));
+    await owner.mutation(api.teams.setMember, { teamId, subject: "user_admin", role: "admin" });
+    const admin = t.withIdentity({ subject: "user_admin", role: "owner" });
+    expect(JSON.stringify(await admin.query(api.teams.members, { teamId }))).not.toContain("casey@example.test");
+    await expect(admin.mutation(api.teams.refreshProfile, { teamId: await owner.mutation(api.teams.create, { name: "Other" }) })).rejects.toThrow("FORBIDDEN");
+  });
   it("denies anonymous and nonowner creation/list/revocation, ignoring claimed roles", async () => {
     const { t, owner, teamId, issue } = await setup();
     const invitation = await issue();

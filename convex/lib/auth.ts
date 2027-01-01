@@ -5,6 +5,16 @@ import type { Doc } from "../_generated/dataModel";
 import type { UserIdentity } from "convex/server";
 import { can, type Permission } from "../../src/lib/domain/permissions";
 
+export function memberProfile(identity: UserIdentity): { name?: string; email?: string } {
+  const clean = (value: unknown) => typeof value === "string" ? value.trim() : "";
+  const name = clean(identity.name) || [clean(identity.givenName), clean(identity.familyName)].filter(Boolean).join(" ");
+  const email = clean(identity.email);
+  return {
+    name: name && name.length <= 120 && !name.includes("@") ? name : undefined,
+    email: identity.emailVerified === true && email.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(email) ? email : undefined,
+  };
+}
+
 export async function requireIdentity(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) throw new ConvexError("UNAUTHENTICATED");

@@ -18,6 +18,7 @@ export type DropdownProps = {
   onValueChange: (value: string) => void;
   options: readonly DropdownOption[];
   placeholder?: string;
+  notice?: string;
   disabled?: boolean;
   required?: boolean;
   name?: string;
@@ -27,7 +28,7 @@ export type DropdownProps = {
   "aria-invalid"?: boolean;
 };
 
-export function Dropdown({ id, value, onValueChange, options, placeholder = "Select an option", disabled, required, name, tone = "default", size = "default", ...accessibility }: DropdownProps) {
+export function Dropdown({ id, value, onValueChange, options, notice, placeholder = "Select an option", disabled, required, name, tone = "default", size = "default", ...accessibility }: DropdownProps) {
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const attachTrigger = useCallback((node: HTMLButtonElement | null) => {
     // A native modal dialog makes body portals inert. Keep its popup in the dialog.
@@ -46,6 +47,7 @@ export function Dropdown({ id, value, onValueChange, options, placeholder = "Sel
       }}>
         <Select.ScrollUpButton className="dropdown-scroll"><Icon name="chevronUp" /></Select.ScrollUpButton>
         <Select.Viewport className="dropdown-viewport">
+          {notice && <p className="dropdown-notice">{notice}</p>}
           {options.map((option) => <Select.Item key={option.value} value={option.value} textValue={option.label} disabled={option.disabled} className="dropdown-option">
             <span className="dropdown-option-icon"><Select.ItemIndicator><Icon name="check" /></Select.ItemIndicator></span>
             <span className="dropdown-option-content">

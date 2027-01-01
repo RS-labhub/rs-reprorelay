@@ -58,6 +58,32 @@ test("the real application route never serves member content to anonymous users"
   expect(body).not.toContain("Team context");
 });
 
+test("the shipped shell switches membership context, shows full IDs, and resets clipboard feedback", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const external: string[] = [];
+  page.on("request", (request) => { if (!request.url().startsWith(base)) external.push(request.url()); });
+  await page.goto(base);
+  await expect(page.getByRole("heading", { name: "Choose your team" })).toBeVisible();
+  await choose(page);
+  await expect(page.getByRole("heading", { name: "Checkout engineering", exact: true })).toBeVisible();
+  await expect(page.getByText("synthetic_team_checkout_001", { exact: true })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Manage team access/ })).toContainText("Not granted");
+  await page.getByRole("button", { name: "Copy team ID", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Team ID copied." })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("synthetic_team_checkout_001");
+  await choose(page, "synthetic_team_platform_002");
+  await expect(page.getByRole("heading", { name: "Platform reliability", exact: true })).toBeVisible();
+  await expect(page.getByText("synthetic_team_checkout_001", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Team ID copied.", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("row", { name: /Manage team access/ })).toContainText("Allowed");
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.fonts.check('400 13px "Commit Mono"') && document.fonts.check('600 18px "Hanken Grotesk"'))).toBe(true);
+  expect(await page.locator("h1").evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Hanken Grotesk");
+  expect(await page.locator("code").first().evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Commit Mono");
+  expect(external).toEqual([]);
+  await expect(page.getByRole("link", { name: /Reports|Targets|Access settings|Evidence/ })).toHaveCount(0);
+});
+
 test("overview guidance and permissions follow the current team role", async ({ page }) => {
   for (const [role, guidance] of [
     ["owner", "Invite people to your team"],
@@ -85,30 +111,19 @@ test("overview guidance and permissions follow the current team role", async ({ 
   await expect(page.getByRole("button", { name: "Invite people" })).toHaveCount(0);
 });
 
-test("the shipped shell switches membership context, shows full IDs, and resets clipboard feedback", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  const external: string[] = [];
-  page.on("request", (request) => { if (!request.url().startsWith(base)) external.push(request.url()); });
+test("copying a team ID changes only the icon for at most two seconds", async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} } }));
   await page.goto(base);
-  await expect(page.getByRole("heading", { name: "Choose your team" })).toBeVisible();
   await choose(page);
-  await expect(page.getByRole("heading", { name: "Checkout engineering", exact: true })).toBeVisible();
-  await expect(page.getByText("synthetic_team_checkout_001", { exact: true })).toBeVisible();
-  await expect(page.getByRole("row", { name: /Manage team access/ })).toContainText("Not granted");
-  await page.getByRole("button", { name: "Copy team ID", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Team ID copied." })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("synthetic_team_checkout_001");
-  await choose(page, "synthetic_team_platform_002");
-  await expect(page.getByRole("heading", { name: "Platform reliability", exact: true })).toBeVisible();
-  await expect(page.getByText("synthetic_team_checkout_001", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Team ID copied.", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("row", { name: /Manage team access/ })).toContainText("Allowed");
-  await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.fonts.check('400 13px "Commit Mono"') && document.fonts.check('600 18px "Hanken Grotesk"'))).toBe(true);
-  expect(await page.locator("h1").evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Hanken Grotesk");
-  expect(await page.locator("code").first().evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Commit Mono");
-  expect(external).toEqual([]);
-  await expect(page.getByRole("link", { name: /Reports|Targets|Access settings|Evidence/ })).toHaveCount(0);
+  const button = page.getByRole("button", { name: "Copy team ID" });
+  const size = await button.boundingBox();
+  await button.click();
+  await expect(button).toHaveAttribute("data-copied", "true");
+  await expect(page.getByText("Team ID copied.")).toHaveClass("sr-only");
+  expect(await button.boundingBox()).toEqual(size);
+  await page.clock.fastForward(2000);
+  await expect(button).toHaveAttribute("data-copied", "false");
 });
 
 test("clipboard denial keeps the team ID selectable and gives a manual alternative", async ({ page }) => {
@@ -147,7 +162,7 @@ test("pending creation blocks duplicate submission and uncertain failure does no
   await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "All workspaces", exact: true })).toBeDisabled();
   await expect(page.locator("#desktop-team")).toBeDisabled();
-  await page.locator(".desktop-navigation .brand").dispatchEvent("click");
+  await page.locator(".desktop-navigation").getByRole("link", { name: "Workspaces", exact: true }).dispatchEvent("click");
   await expect(page.getByRole("button", { name: "Creating team…" })).toBeDisabled();
   await expect(page.getByLabel("Create requests")).toHaveText("1");
   await page.getByRole("button", { name: "Resolve creation" }).click();
@@ -159,7 +174,7 @@ test("pending creation blocks duplicate submission and uncertain failure does no
   await expect(page.getByRole("alert")).toContainText("Team creation was not confirmed");
   await expect(page.getByRole("button", { name: "Check team list before retrying" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "All workspaces", exact: true })).toBeDisabled();
-  await page.locator(".desktop-navigation .brand").dispatchEvent("click");
+  await page.locator(".desktop-navigation").getByRole("link", { name: "Workspaces", exact: true }).dispatchEvent("click");
   await expect(page.getByRole("alert")).toContainText("Team creation was not confirmed");
   await expect(page.getByRole("link", { name: "Reload workspace" })).toBeVisible();
   await expect(page.locator("body")).not.toContainText("raw provider payload");
@@ -287,6 +302,7 @@ test("keyboard navigation, mobile drawer focus, long names, and reduced motion r
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(base);
+  await expect(page.getByRole("button", { name: "Create team", exact: true })).toHaveCSS("transition-duration", "0s");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to workspace" })).toBeFocused();
   await page.getByRole("button", { name: "Navigation", exact: true }).click();
