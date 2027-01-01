@@ -7,6 +7,7 @@ import { buildPlan, planSchema, safePath, validateResult, type ReproductionPlan,
 import { bounded, BROWSER_BUDGET_MS } from "../domain/worker";
 import type { Browser } from "playwright";
 import { createWorkerCapture, type ArtifactCapture } from "./worker-artifact";
+import { assertReplayRecorderAvailable, PrivateReplayVideo, type ReplayVideoSink } from "./worker-video";
 import type { SessionLifecycle } from "../domain/session-recovery";
 
 /** Local mode is fixture-only; it cannot be selected through a Convex report or target. */
@@ -73,8 +74,10 @@ async function abortable<T>(start: () => Promise<T>, signal: AbortSignal, dispos
   });
 }
 
-export async function runWithAnchor(input: ReproductionPlan, outputDir: string, externalSignal?: AbortSignal, onCleanup?: () => Promise<void>, lifecycle?: SessionLifecycle): Promise<RunResult> {
+export async function runWithAnchor(input: ReproductionPlan, outputDir: string, externalSignal?: AbortSignal, onCleanup?: () => Promise<void>, lifecycle?: SessionLifecycle, recording?: ReplayVideoSink): Promise<RunResult> {
   if (process.env.REPRORELAY_ENABLE_ANCHOR !== "true") throw new Error("Anchor execution is disabled; explicit operator opt-in is required");
+  if (recording && process.env.REPRORELAY_ENABLE_REPLAY_VIDEO !== "true") throw new Error("Replay recording is disabled");
+  if (recording) assertReplayRecorderAvailable();
   const signal = AbortSignal.any([AbortSignal.timeout(BROWSER_BUDGET_MS), ...(externalSignal ? [externalSignal] : [])]);
   const plan = buildPlan(input);
   await abortable(() => checkPublicDns(plan.origin), signal);
@@ -82,19 +85,38 @@ export async function runWithAnchor(input: ReproductionPlan, outputDir: string, 
   const session = await abortable(() => anchor.createSession(plan.origin, signal, { lifecycle }), signal, async late => { await anchor.endSession(late.id); await lifecycle?.closed(); });
   let browser: Browser | undefined;
   let context: BrowserContext | undefined;
+  let recorder: PrivateReplayVideo | undefined;
+  let result: RunResult;
+  let clip: ArrayBuffer | undefined;
   try {
+  try {
+    if (recording) recorder = await PrivateReplayVideo.create();
     browser = await abortable(() => chromium.connectOverCDP(session.cdpUrl, { timeout: 15000 }), signal, (late) => late.close());
     const connected = browser;
-    context = await abortable(() => connected.newContext({ serviceWorkers: "block", acceptDownloads: false }), signal, (late) => late.close());
+    context = await abortable(() => connected.newContext({ serviceWorkers: "block", acceptDownloads: false, ...recorder?.options() }), signal, (late) => late.close());
     const active = context;
-    return await abortable(() => executeInContext(active, plan, outputDir), signal);
+    recorder?.observe(active);
+    result = await abortable(() => executeInContext(active, plan, outputDir), signal);
   } finally {
+    // A progress-write failure must never skip transport or paid-session cleanup.
     try { await onCleanup?.(); } finally {
+    try {
+      if (recorder && context) {
+        await bounded(context.close(), 5000, "RECONCILE_REQUIRED");
+        clip = await recorder.bytes();
+      }
+    } finally {
     // Browser transport teardown gets one shared five-second budget; vendor cleanup has an independent deadline.
     await bounded(Promise.allSettled([context?.close(), browser?.close()]), 5000, "RECONCILE_REQUIRED").catch(() => {});
     // A cleanup failure overrides the result: don't label an open paid session as success.
     try { await bounded(anchor.endSession(session.id), 15_000, "RECONCILE_REQUIRED"); await lifecycle?.closed(); }
     catch { throw new AnchorError("cleanup_failed"); }
     }
+    }
+  }
+  if (recording) { if (!clip) throw new AnchorError("execution_failed"); await recording.save(clip); }
+  return result;
+  } finally {
+    if (recorder) { try { await recorder.dispose(); } catch { throw new AnchorError("cleanup_failed"); } }
   }
 }

@@ -10,9 +10,14 @@ export interface WorkerTeam { id: string; name: string; role: Role }
 export interface WorkerSession { subject: string; sessionId: string; accessToken: string; expiresAt: number }
 export interface WorkerBackend {
   teams(token: string): Promise<WorkerTeam[]>;
-  claim(token: string, teamId: string, runId?: string, workerId?: string): Promise<WorkerRun | null>;
+  claim(token: string, teamId: string, runId?: string, workerId?: string, recordingSupported?: boolean): Promise<WorkerRun | null>;
   complete(token: string, runId: string, result: RunResult, workerId?: string): Promise<void>;
   fail(token: string, runId: string, code: WorkerFailure, workerId?: string): Promise<void>;
+  video?: {
+    begin(token: string, teamId: string, runId: string): Promise<string>;
+    append(token: string, teamId: string, videoId: string, index: number, bytes: ArrayBuffer): Promise<void>;
+    finish(token: string, teamId: string, videoId: string): Promise<void>;
+  };
   session?(token: string, runId: string, update: SessionUpdate, workerId?: string): Promise<void>;
   dispatch?: {
     register(token: string, teamId: string, policy: DispatchPolicy, expiresAt: number): Promise<string>;
@@ -30,6 +35,7 @@ interface Pair {
 }
 interface Grant {
   session: WorkerSession; teamId: string; expiresAt: number; runId?: string;
+  video?: { id?: string; index: number; state: "starting" | "uploading" | "busy" | "finished" | "uncertain" };
   dispatch?: DispatchPolicy; workerId?: string; claims?: number;
   sessionPhase?: "creating" | "active" | "closed" | "uncertain"; sessionBusy?: boolean;
   state: "ready" | "claiming" | "claimed" | "reporting" | "uncertain"; run?: WorkerRun;
@@ -183,21 +189,24 @@ export class WorkerBroker {
     for (const [key, grant] of this.#grants) if (grant.session.sessionId === sessionId) this.#grants.delete(key);
   }
 
-  async claim(secret: string): Promise<WorkerRun | null> {
+  async claim(secret: string, recordingSupported = false): Promise<WorkerRun | null> {
     const { key, grant } = this.#grant(secret);
     if (grant.state !== "ready") throw new WorkerError("INVALID_STATE");
+    if (recordingSupported && (grant.dispatch || !grant.runId || !this.backend.video)) throw new WorkerError("INVALID_REQUEST");
+    if (recordingSupported && grant.expiresAt - this.now() < MIN_WORKER_LIFETIME_MS + 60_000) throw new WorkerError("REAUTH_REQUIRED");
     if (grant.dispatch && (!grant.workerId || (grant.claims ?? 0) >= grant.dispatch.maxRuns)) throw new WorkerError("INVALID_STATE");
     if (grant.expiresAt - this.now() < MIN_WORKER_LIFETIME_MS) throw new WorkerError("REAUTH_REQUIRED");
     grant.state = "claiming";
     try {
-      const claim = grant.workerId ? this.backend.claim(grant.session.accessToken, grant.teamId, undefined, grant.workerId) : grant.runId === undefined ? this.backend.claim(grant.session.accessToken, grant.teamId) : this.backend.claim(grant.session.accessToken, grant.teamId, grant.runId);
+      const claim = recordingSupported ? this.backend.claim(grant.session.accessToken, grant.teamId, grant.runId, undefined, true) : grant.workerId ? this.backend.claim(grant.session.accessToken, grant.teamId, undefined, grant.workerId) : grant.runId === undefined ? this.backend.claim(grant.session.accessToken, grant.teamId) : this.backend.claim(grant.session.accessToken, grant.teamId, grant.runId);
       const value = await bounded(claim, REPORT_BUDGET_MS, "RECONCILE_REQUIRED");
       if (this.#grants.get(key) !== grant || grant.expiresAt <= this.now() || grant.state !== "claiming") throw new WorkerError("RECONCILE_REQUIRED");
       if (!value) { if (grant.dispatch) grant.state = "ready"; else this.#close(key); return null; }
       const run = workerRunSchema.parse(value);
+      if (run.recordVideo && !recordingSupported) throw new WorkerError("RECONCILE_REQUIRED");
       if (grant.runId !== undefined && run.id !== grant.runId) throw new WorkerError("RECONCILE_REQUIRED");
       run.plan = buildPlan(run.plan);
-      if (Math.min(run.leaseUntil, grant.expiresAt) - this.now() < MIN_WORKER_LIFETIME_MS - REPORT_BUDGET_MS) throw new WorkerError("RECONCILE_REQUIRED");
+      if (Math.min(run.leaseUntil, grant.expiresAt) - this.now() < MIN_WORKER_LIFETIME_MS - REPORT_BUDGET_MS + (run.recordVideo ? 60_000 : 0)) throw new WorkerError("RECONCILE_REQUIRED");
       grant.run = run;
       grant.sessionPhase = undefined;
       grant.claims = (grant.claims ?? 0) + 1;
@@ -257,6 +266,31 @@ export class WorkerBroker {
     finally { grant.sessionBusy = false; }
   }
 
+  async videoOperation(secret: string, operation: "begin" | "append" | "finish", bytes?: ArrayBuffer): Promise<void> {
+    const { grant } = this.#grant(secret);
+    if (grant.state !== "claimed" || !grant.run?.recordVideo || !grant.runId || grant.dispatch || !this.backend.video || grant.run.leaseUntil <= this.now()) throw new WorkerError("INVALID_STATE");
+    if (grant.sessionBusy || grant.sessionPhase && grant.sessionPhase !== "closed") throw new WorkerError("INVALID_STATE");
+    const backend = this.backend.video;
+    if (operation === "begin") {
+      if (grant.video) throw new WorkerError("INVALID_STATE");
+      grant.video = { index: 0, state: "starting" };
+    } else if (!grant.video?.id || grant.video.state !== "uploading") throw new WorkerError("INVALID_STATE");
+    const video = grant.video!;
+    video.state = "busy";
+    try {
+      if (operation === "begin") {
+        const id = await bounded(backend.begin(grant.session.accessToken, grant.teamId, grant.run.id), REPORT_BUDGET_MS, "RECONCILE_REQUIRED");
+        if (!teamIdSchema.safeParse(id).success) throw new WorkerError("RECONCILE_REQUIRED");
+        video.id = id;
+      } else if (operation === "append") {
+        if (!bytes || !bytes.byteLength || bytes.byteLength > 512 * 1024 || video.index >= 50) throw new WorkerError("INVALID_REQUEST");
+        await bounded(backend.append(grant.session.accessToken, grant.teamId, video.id!, video.index, bytes), REPORT_BUDGET_MS, "RECONCILE_REQUIRED");
+        video.index++;
+      } else await bounded(backend.finish(grant.session.accessToken, grant.teamId, video.id!), REPORT_BUDGET_MS, "RECONCILE_REQUIRED");
+      this.#grant(secret);
+      video.state = operation === "finish" ? "finished" : "uploading";
+    } catch { video.state = "uncertain"; throw new WorkerError("RECONCILE_REQUIRED"); }
+  }
 
   async startDispatch(secret: string): Promise<void> {
     const { grant } = this.#grant(secret);

@@ -20,7 +20,7 @@ export function SyntheticQueue({ membership, scenario, targetEnabled, runPresent
     const invalid = scenario === "queue-invalid";
     const plan = invalid ? null : entry.plan ? { ...entry.plan, actions: entry.plan.actions.map((step) => step.kind === "assert_text" ? { ...step, expected: `$${78 + revision}` } : step) } : null;
     const approvalBlock = invalid ? "invalid_context" : !manager ? "role" : entry.status === "queued" ? "already_approved" : entry.requestedByCurrentUser ? "self" : !target?.enabled ? "target_disabled" : null;
-    return { ...entry, teamId: scenario === "queue-wrong-team" ? "synthetic_foreign_team" as Id<"teams"> : entry.teamId, report: invalid ? null : entry.report, target: invalid ? null : target, plan, canApprove: approvalBlock === null, canCancel: manager, approvalBlock };
+    return { ...entry, ...(scenario === "queue-video" ? { recordVideo: true as const } : {}), teamId: scenario === "queue-wrong-team" ? "synthetic_foreign_team" as Id<"teams"> : entry.teamId, report: invalid ? null : entry.report, target: invalid ? null : target, plan, canApprove: approvalBlock === null, canCancel: manager, approvalBlock };
   });
   if (scenario === "queue-unavailable") return <ApprovalQueueUnavailable />;
   async function decide(decision: "approve" | "cancel", runId: ApprovalQueueEntry["runId"]) {

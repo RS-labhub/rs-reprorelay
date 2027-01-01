@@ -31,3 +31,6 @@ Acceptance includes current team authorization, independent sharing, missing/uns
 **FORM:** seed: none (pinned), user selected "Use a separate recorder screen linked from the report"; extend the current workspace's task forms without replacing its visual system.
 
 **FINISH:** "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"
+
+The later replay-video extension keeps this pinned Operate design: separate unchecked consent in plan entry, explicit recording approval in the queue, and private native-video playback in Run details only for validated actual WebM.
+Whole-clip review has three attestations and final sharing confirmation; missing, denied, expired, deleted, disconnected and ambiguous states discard the player and obsolete review, with responsive and keyboard acceptance recorded in docs/REPLAY-VIDEO.md.

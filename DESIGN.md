@@ -448,3 +448,9 @@ The automatic-dispatch extension retains the incumbent Factory panels, structure
 Its execution panel distinguishes recorded worker state, heartbeat age, access deadline and last reported stage, with direct inspection actions rather than simulated progress or an execution button in the overview.
 Worker pairing discloses the exact session allowance before the existing unchecked attestation and explicit access approval.
 Inline review of synthetic desktop and narrow-screen light/dark captures found the dispatch rows legible and within the document width; the local browser checks cover keyboard exact-run navigation and both-theme layouts without a new visual direction or independent-review claim.
+
+
+
+The private replay-video extension keeps the same Operate surface, neutral tokens and structured rows, with initially unchecked recording consent in plan entry and a separate recording approval in the existing queue.
+Run details uses native video controls only for actual validated WebM, an explicit open/review action, three whole-clip sharing attestations and the existing consequence dialog for sharing or deletion.
+The player receives keyboard focus on opening, has a visible focus ring and is removed on connection/access/record changes or expiry; reporter-step attachments retain ordered review without a player.

@@ -30,6 +30,7 @@ import type * as lib_verification from "../lib/verification.js";
 import type * as notifications from "../notifications.js";
 import type * as proposals from "../proposals.js";
 import type * as recovery from "../recovery.js";
+import type * as replayVideos from "../replayVideos.js";
 import type * as reports from "../reports.js";
 import type * as runs from "../runs.js";
 import type * as targets from "../targets.js";
@@ -63,6 +64,7 @@ declare const fullApi: ApiFromModules<{
   notifications: typeof notifications;
   proposals: typeof proposals;
   recovery: typeof recovery;
+  replayVideos: typeof replayVideos;
   reports: typeof reports;
   runs: typeof runs;
   targets: typeof targets;

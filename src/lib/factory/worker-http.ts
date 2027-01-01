@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { VIDEO_CHUNK_BYTES } from "../domain/replay-video";
 import { resultSchema } from "../domain/plan";
 import { sessionUpdateSchema } from "../domain/session-recovery";
 import { dispatchPolicySchema, executionStageSchema } from "../domain/dispatch";
@@ -72,12 +73,33 @@ async function json(request: Request): Promise<unknown> {
   } finally { void reader.cancel().catch(() => {}); }
 }
 
+async function videoChunk(request: Request): Promise<ArrayBuffer> {
+  if (request.headers.get("content-type") !== "application/octet-stream" || !request.body) throw new WorkerError("INVALID_REQUEST");
+  const reader = request.body.getReader();
+  try {
+    return await bounded((async () => {
+      const parts: Uint8Array[] = []; let size = 0;
+      while (true) {
+        const { value, done } = await reader.read(); if (done) break;
+        size += value.byteLength; if (size > VIDEO_CHUNK_BYTES) throw new WorkerError("INVALID_REQUEST"); parts.push(value);
+      }
+      if (!size) throw new WorkerError("INVALID_REQUEST");
+      return Uint8Array.from(Buffer.concat(parts)).buffer;
+    })(), 5000, "INVALID_REQUEST");
+  } finally { void reader.cancel().catch(() => {}); }
+}
+
 export async function handleWorkerCli(request: Request, action: string, broker: WorkerBroker, env: Environment = process.env): Promise<Response> {
   try {
     guardWorkerRequest(request, "cli", env);
     if (request.method !== "POST") throw new WorkerError("INVALID_REQUEST");
     if (new URL(request.url).search) throw new WorkerError("INVALID_REQUEST");
     const secret = credential(request);
+    if (action === "video-chunk") {
+      if (env.REPRORELAY_ENABLE_REPLAY_VIDEO !== "true" || env.REPRORELAY_ENABLE_ANCHOR !== "true") throw new WorkerError("DISABLED");
+      await broker.videoOperation(secret, "append", await videoChunk(request));
+      return response({ ok: true });
+    }
     const body = await json(request);
     switch (action) {
       case "pair": { const scope = pairSchema.parse(body); return response(broker.create(secret, scope.runId, scope.dispatch), 201); }
@@ -88,9 +110,16 @@ export async function handleWorkerCli(request: Request, action: string, broker: 
       }
       case "cancel": broker.cancel(requestSchema.parse(body).requestId, secret); break;
       case "claim": {
-        emptySchema.parse(body);
+        const { recordVideo } = z.object({ recordVideo: z.literal(true).optional() }).strict().parse(body);
         if (env.REPRORELAY_ENABLE_ANCHOR !== "true") throw new WorkerError("DISABLED");
-        return response({ run: await broker.claim(secret) });
+        if (recordVideo && env.REPRORELAY_ENABLE_REPLAY_VIDEO !== "true") throw new WorkerError("DISABLED");
+        return response({ run: await broker.claim(secret, recordVideo) });
+      }
+      case "video-begin":
+      case "video-finish": {
+        emptySchema.parse(body);
+        if (env.REPRORELAY_ENABLE_REPLAY_VIDEO !== "true" || env.REPRORELAY_ENABLE_ANCHOR !== "true") throw new WorkerError("DISABLED");
+        await broker.videoOperation(secret, action === "video-begin" ? "begin" : "finish"); break;
       }
       case "session": await broker.session(secret, z.object({ update: sessionUpdateSchema }).strict().parse(body).update); break;
       case "complete": await broker.complete(secret, z.object({ result: resultSchema }).strict().parse(body).result); break;

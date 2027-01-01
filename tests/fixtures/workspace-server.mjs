@@ -14,6 +14,7 @@ const assets = new Map([
   ["/workspace.js", [join(outdir, "workspace.js"), "text/javascript"]],
   ["/invitation-strict.js", [join(strictOutdir, "invitation-strict.js"), "text/javascript"]],
   ["/workspace.css", ["src/app/workspace.css", "text/css"]],
+  ["/synthetic-video-metadata.json", ["artifacts/replay-video/synthetic/metadata.json", "application/json"]],
   ["/vendor/radix.css", ["node_modules/@radix-ui/themes/styles.css", "text/css"]],
   ["/account-widgets.css", ["src/app/account/widgets.css", "text/css"]],
   ["/reprorelay-mark.svg", ["public/reprorelay-mark.svg", "image/svg+xml"]],

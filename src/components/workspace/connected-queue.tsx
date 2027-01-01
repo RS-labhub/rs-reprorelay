@@ -21,5 +21,5 @@ function QueueData({ membership, onNavigationLockChange }: { membership: Visible
   const approve = useMutation(api.runs.approve);
   const cancel = useMutation(api.runs.cancel);
   if (result.status === "error") return <ApprovalQueueUnavailable />;
-  return <ApprovalQueue membership={membership} data={result.status === "success" ? result.data : undefined} onNavigationLockChange={onNavigationLockChange} actions={{ approve: (runId) => approve({ runId }), cancel: (runId) => cancel({ runId }) }} />;
+  return <ApprovalQueue membership={membership} data={result.status === "success" ? result.data : undefined} onNavigationLockChange={onNavigationLockChange} actions={{ approve: (runId, approveVideo) => approve({ runId, ...(approveVideo ? { approveVideo } : {}) }), cancel: (runId) => cancel({ runId }) }} />;
 }

@@ -39,6 +39,8 @@ const messages: Record<string, string> = {
   TARGET_DISABLED: "The report's target is unavailable or disabled. An admin must review it before requesting or approving a plan.",
   INVALID_STATE: "This run changed state. Reload and inspect the current queue before making another decision. No automatic retry was made.",
   INDEPENDENT_APPROVAL_REQUIRED: "A different admin or owner must approve this run. Reload and confirm the requester and your current session.",
+  VIDEO_APPROVAL_REQUIRED: "Review the private replay recording choice and explicitly approve it with this exact plan.",
+  VIDEO_CONSENT_REQUIRED: "Choose private replay recording and confirm that the target is authorized and safe to record.",
 };
 
 export function useSettingsAction(onNavigationLockChange?: (locked: boolean) => void, scope = "Team settings", overrideMessages: Readonly<Record<string, string>> = {}) {

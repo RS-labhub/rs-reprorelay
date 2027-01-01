@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { z } from "zod";
 import type { RunResult } from "../domain/plan";
+import { validateReplayWebm, VIDEO_CHUNK_BYTES } from "../domain/replay-video";
 import { sessionUpdateSchema, type SessionUpdate } from "../domain/session-recovery";
 import { dispatchPolicySchema, type DispatchPolicy, type ExecutionStage } from "../domain/dispatch";
 import { CAPABILITY_TTL_MS, localWorkerOrigin, MIN_WORKER_LIFETIME_MS, PAIRING_TTL_MS, REPORT_BUDGET_MS, teamIdSchema, WorkerError, workerErrorCodes, workerIdSchema, workerRunSchema, workerSecretSchema, type WorkerFailure, type WorkerRun } from "../domain/worker";
@@ -19,7 +20,7 @@ export class LocalWorkerClient {
   #attemptedPair = false;
   #runId?: string;
   #dispatch?: DispatchPolicy;
-  constructor(origin: string | undefined, private readonly http: typeof fetch = fetch) { this.#origin = localWorkerOrigin(origin); }
+  constructor(origin: string | undefined, private readonly http: typeof fetch = fetch, private readonly recordingEnabled = false) { this.#origin = localWorkerOrigin(origin); }
   toJSON(): Record<string, never> { return {}; }
 
   async #post(action: string, secret: string, body: unknown, signal?: AbortSignal): Promise<{ status: number; value: unknown }> {
@@ -58,6 +59,7 @@ export class LocalWorkerClient {
 
   async pair(notify: (notice: PairingNotice) => void, signal?: AbortSignal, runId?: string, dispatch?: DispatchPolicy): Promise<{ teamId: string; expiresAt: number; runId?: string; dispatch?: DispatchPolicy }> {
     if (this.#attemptedPair) throw new WorkerError("INVALID_STATE");
+    if (this.recordingEnabled && (!runId || dispatch)) throw new WorkerError("INVALID_REQUEST");
     if (runId !== undefined && !teamIdSchema.safeParse(runId).success) throw new WorkerError("INVALID_REQUEST");
     if (dispatch !== undefined && (!dispatchPolicySchema.safeParse(dispatch).success || runId !== undefined)) throw new WorkerError("INVALID_REQUEST");
     this.#attemptedPair = true;
@@ -106,12 +108,28 @@ export class LocalWorkerClient {
   }
   async claim(): Promise<WorkerRun | null> {
     if (this.#expiresAt - Date.now() < MIN_WORKER_LIFETIME_MS) throw new WorkerError("REAUTH_REQUIRED");
-    const { value } = await this.#post("claim", this.#credential(), {});
+    const { value } = await this.#post("claim", this.#credential(), this.recordingEnabled ? { recordVideo: true } : {});
     const parsed = z.object({ run: workerRunSchema.nullable() }).strict().safeParse(value);
     if (!parsed.success || (parsed.data.run && this.#runId !== undefined && parsed.data.run.id !== this.#runId)) throw new WorkerError("RECONCILE_REQUIRED");
     return parsed.data.run;
   }
-
+  async uploadVideo(bytes: ArrayBuffer): Promise<void> {
+    if (!this.recordingEnabled || !this.#runId) throw new WorkerError("DISABLED");
+    const signal = AbortSignal.timeout(60_000);
+    validateReplayWebm(bytes);
+    await this.#post("video-begin", this.#credential(), {}, signal);
+    for (let offset = 0; offset < bytes.byteLength; offset += VIDEO_CHUNK_BYTES) {
+      signal.throwIfAborted();
+      // A lost reply stops the sequence. No duplicate chunk, new upload or replay is attempted.
+      let response: Response;
+      try {
+        response = await this.http(`${this.#origin}/api/worker/video-chunk`, { method: "POST", redirect: "error", credentials: "omit", cache: "no-store", headers: { Authorization: `Bearer ${this.#credential()}`, "Content-Type": "application/octet-stream" }, body: bytes.slice(offset, offset + VIDEO_CHUNK_BYTES), signal: AbortSignal.any([signal, AbortSignal.timeout(REPORT_BUDGET_MS + 2000)]) });
+        if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== "application/json") throw new Error();
+        await response.body?.cancel();
+      } catch { throw new WorkerError("RECONCILE_REQUIRED"); }
+    }
+    await this.#post("video-finish", this.#credential(), {}, signal);
+  }
   async complete(result: RunResult): Promise<void> { await this.#acknowledge("complete", { result }); }
   async fail(failureCode: WorkerFailure): Promise<void> { await this.#acknowledge("fail", { failureCode }); }
   async session(update: SessionUpdate): Promise<void> { await this.#acknowledge("session", { update: sessionUpdateSchema.parse(update) }); }

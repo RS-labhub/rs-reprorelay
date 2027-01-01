@@ -34,6 +34,7 @@ export default defineSchema({
   runs: defineTable({
     teamId: v.id("teams"), reportId: v.id("reports"), targetId: v.id("targets"),
     plan, status: runStatus, requestedBy: v.string(), captureId: v.optional(v.id("captures")),
+    recordVideo: v.optional(v.literal(true)), videoApproved: v.optional(v.literal(true)),
     approvedBy: v.optional(v.string()), approvedAt: v.optional(v.number()),
     claimedBy: v.optional(v.string()), leaseUntil: v.optional(v.number()),
     spendingReservation: v.optional(v.object({ currency: v.literal("USD"), amountMicros: v.number(), profile: v.literal("anchor-session-v1"), pricingExpiresAt: v.number(), reservedAt: v.number() })),
@@ -78,6 +79,15 @@ export default defineSchema({
     reviewedBy: v.optional(v.string()), reviewedAt: v.optional(v.number()),
     deletedAt: v.optional(v.number()), deletionReason: v.optional(v.union(v.literal("manual"), v.literal("expired"))),
   }).index("by_team_run", ["teamId", "runId"]).index("by_team_expiry", ["teamId", "expiresAt"]),
+  replayVideos: defineTable({
+    teamId: v.id("teams"), reportId: v.id("reports"), targetId: v.id("targets"), runId: v.id("runs"),
+    uploadedBy: v.string(), uploaderMembershipId: v.id("memberships"), createdAt: v.number(), expiresAt: v.number(), ingestUntil: v.number(),
+    state: v.union(v.literal("ingesting"), v.literal("quarantined"), v.literal("shared"), v.literal("deleted")),
+    chunkCount: v.number(), byteLength: v.number(), digest: v.optional(v.string()), width: v.optional(v.number()), height: v.optional(v.number()), durationMs: v.optional(v.number()),
+    reviewedBy: v.optional(v.string()), sharedAt: v.optional(v.number()), deletedAt: v.optional(v.number()), deletionReason: v.optional(v.union(v.literal("manual"), v.literal("expired"), v.literal("invalid"), v.literal("abandoned"))),
+  }).index("by_team", ["teamId"]).index("by_team_run", ["teamId", "runId"]).index("by_team_report", ["teamId", "reportId"]),
+  replayVideoChunks: defineTable({ videoId: v.id("replayVideos"), index: v.number(), storageId: v.id("_storage"), byteLength: v.number() }).index("by_video_index", ["videoId", "index"]),
+  replayVideoReviews: defineTable({ videoId: v.id("replayVideos"), membershipId: v.id("memberships"), digest: v.string(), startedAt: v.number(), deliveredThrough: v.number() }).index("by_video_member", ["videoId", "membershipId"]),
   patchProposals: defineTable({
     teamId: v.id("teams"), runId: v.id("runs"), proposedBy: v.string(),
     baseCommit: v.string(), summary: v.string(), diff: v.string(),

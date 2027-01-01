@@ -30,6 +30,7 @@ async function runClaimBlock(ctx: QueryCtx | MutationCtx, run: Doc<"runs">, now:
   if (!report || !target || report.teamId !== run.teamId || target.teamId !== run.teamId || report.targetId !== target._id || run.plan.origin !== target.origin) return "invalid_context";
   try { buildPlan(run.plan); await validateVerification(ctx, run); } catch { return "invalid_context"; }
   if (!target.enabled) return "target_disabled";
+  if (run.recordVideo && !run.videoApproved) return "invalid_context";
   if (!run.approvedBy?.trim() || run.approvedBy === run.requestedBy) return "approver_unavailable";
   const approvedAt = run.approvedAt;
   if (typeof approvedAt !== "number" || !Number.isSafeInteger(approvedAt) || approvedAt < 0 || approvedAt > now || now - approvedAt > APPROVAL_FRESHNESS_MS) return "approval_stale";
@@ -82,13 +83,14 @@ async function enabledTarget(ctx: MutationCtx, targetId: Id<"targets">, teamId: 
 }
 
 export const request = mutation({
-  args: { reportId: v.id("reports"), path: v.string(), actions: v.array(action), captureId: v.optional(v.id("captures")) },
+  args: { reportId: v.id("reports"), path: v.string(), actions: v.array(action), captureId: v.optional(v.id("captures")), recordVideo: v.optional(v.boolean()), videoSafeTarget: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const report = await ctx.db.get("reports", args.reportId);
     if (!report) throw new ConvexError("NOT_FOUND");
     const { identity } = await requirePermission(ctx, report.teamId, "report:write");
     const target = await enabledTarget(ctx, report.targetId, report.teamId);
     const plan = buildPlan({ version: 1, origin: target.origin, path: args.path, actions: args.actions });
+    if ((args.recordVideo || args.videoSafeTarget) && !(args.recordVideo && args.videoSafeTarget)) throw new ConvexError("VIDEO_CONSENT_REQUIRED");
     if (args.captureId) {
       const capture = await ctx.db.get("captures", args.captureId);
       if (!capture || capture.teamId !== report.teamId || capture.reportId !== report._id || capture.targetId !== target._id) throw new ConvexError("NOT_FOUND");
@@ -96,30 +98,31 @@ export const request = mutation({
       if (capture.state !== "shared") throw new ConvexError("CAPTURE_NOT_SHARED");
       if (!sameCapturePlan(plan, source)) throw new ConvexError("CAPTURE_CHANGED");
     }
-    const id = await ctx.db.insert("runs", { teamId: report.teamId, reportId: report._id, targetId: target._id, plan, status: "awaiting_approval", requestedBy: identity.subject, ...(args.captureId ? { captureId: args.captureId } : {}) });
+    const id = await ctx.db.insert("runs", { teamId: report.teamId, reportId: report._id, targetId: target._id, plan, status: "awaiting_approval", requestedBy: identity.subject, ...(args.captureId ? { captureId: args.captureId } : {}), ...(args.recordVideo ? { recordVideo: true as const } : {}) });
     await audit(ctx, report.teamId, identity.subject, "run.requested", id);
     return id;
   },
 });
 
 export const approve = mutation({
-  args: { runId: v.id("runs") },
-  handler: async (ctx, { runId }) => {
+  args: { runId: v.id("runs"), approveVideo: v.optional(v.boolean()) },
+  handler: async (ctx, { runId, approveVideo }) => {
     const run = await ctx.db.get("runs", runId);
     if (!run) throw new ConvexError("NOT_FOUND");
     const { identity } = await requirePermission(ctx, run.teamId, "run:approve");
     if (run.status !== "awaiting_approval") throw new ConvexError("INVALID_STATE");
     if (run.requestedBy === identity.subject) throw new ConvexError("INDEPENDENT_APPROVAL_REQUIRED");
+    if (Boolean(run.recordVideo) !== Boolean(approveVideo)) throw new ConvexError("VIDEO_APPROVAL_REQUIRED");
     await enabledTarget(ctx, run.targetId, run.teamId);
     await validateVerification(ctx, run);
-    await ctx.db.patch("runs", runId, { status: "queued", approvedBy: identity.subject, approvedAt: Date.now() });
+    await ctx.db.patch("runs", runId, { status: "queued", approvedBy: identity.subject, approvedAt: Date.now(), ...(run.recordVideo ? { videoApproved: true as const } : {}) });
     await audit(ctx, run.teamId, identity.subject, "run.approved", runId);
   },
 });
 
 export const claimNext = mutation({
-  args: { teamId: v.id("teams"), runId: v.optional(v.id("runs")), workerId: v.optional(v.id("workers")) },
-  handler: async (ctx, { teamId, runId, workerId }): Promise<ClaimedRun | null> => {
+  args: { teamId: v.id("teams"), runId: v.optional(v.id("runs")), workerId: v.optional(v.id("workers")), recordingSupported: v.optional(v.boolean()) },
+  handler: async (ctx, { teamId, runId, workerId, recordingSupported }): Promise<ClaimedRun | null> => {
     const { identity } = await requirePermission(ctx, teamId, "run:execute");
     const now = Date.now();
     const worker = workerId ? await claimWorker(ctx, workerId, teamId) : null;
@@ -134,6 +137,7 @@ export const claimNext = mutation({
     // Exact selection never falls back to a different run, even outside the generic queue window.
     const candidates = selected ? [selected] : await ctx.db.query("runs").withIndex("by_team_status", q => q.eq("teamId", teamId).eq("status", "queued")).take(20);
     for (const run of candidates) {
+      if (run.recordVideo && (!recordingSupported || !runId)) continue;
       if (await runClaimBlock(ctx, run, now)) continue;
       // Keep reservations after every outcome, including uncertain execution. No refunds or resets.
       const spendingReservation = admission.reservation;
@@ -236,6 +240,7 @@ type QueueEntry = {
   approvedBy: string | null;
   approvedAt: number | null;
   verificationSourceRunId?: Id<"runs">;
+  recordVideo?: true;
   report: { title: string; description: string } | null;
   target: { name: string; origin: string; enabled: boolean } | null;
   plan: Doc<"runs">["plan"] | null;
@@ -261,6 +266,7 @@ async function queueEntry(ctx: QueryCtx, run: Doc<"runs">, status: QueueStatus, 
     target: plan && target ? { name: target.name, origin: target.origin, enabled: target.enabled } : null,
     plan, canApprove: approvalBlock === null, canCancel: canManage, approvalBlock,
     ...(run.verification && plan ? { verificationSourceRunId: run.verification.sourceRunId } : {}),
+    ...(run.recordVideo ? { recordVideo: true as const } : {}),
   };
 }
 
@@ -288,6 +294,7 @@ export const queue = query({
 });
 
 type InspectedRun = {
+  recordVideo?: true;
   runId: Id<"runs">; teamId: Id<"teams">; status: Doc<"runs">["status"];
   requestedAt: number; requestedBy: string; approvedBy: string | null; approvedAt: number | null;
   claimedBy: string | null; leaseUntil: number | null; completedAt: number | null;
@@ -309,6 +316,7 @@ async function inspectRecord(ctx: QueryCtx, run: Doc<"runs">): Promise<Inspected
   }
   return {
     runId: run._id, teamId: run.teamId, status: run.status, requestedAt: run._creationTime, requestedBy: run.requestedBy,
+    ...(run.recordVideo ? { recordVideo: true as const } : {}),
     approvedBy: run.approvedBy ?? null, approvedAt: run.approvedAt ?? null, claimedBy: run.claimedBy ?? null,
     leaseUntil: run.leaseUntil ?? null, completedAt: run.completedAt ?? null,
     ...(plan && run.progress ? { progress: run.progress } : {}),

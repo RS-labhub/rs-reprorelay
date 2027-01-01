@@ -161,7 +161,7 @@ export const events = query({
 
 type DeletionBlocker = "members" | "targets" | "reports" | "runs" | "evidence" | "proposals" | "invitations" | "captures" | "workers";
 async function deletionBlockers(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">, membershipId: Id<"memberships">): Promise<DeletionBlocker[]> {
-  const [members, target, report, run, evidence, proposal, invitation, capture, worker] = await Promise.all([
+  const [members, target, report, run, evidence, proposal, invitation, capture, worker, video] = await Promise.all([
     ctx.db.query("memberships").withIndex("by_team_subject", q => q.eq("teamId", teamId)).take(2),
     ctx.db.query("targets").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
     ctx.db.query("reports").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
@@ -171,13 +171,14 @@ async function deletionBlockers(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">
     ctx.db.query("invitations").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
     ctx.db.query("captures").withIndex("by_team_report", q => q.eq("teamId", teamId)).first(),
     ctx.db.query("workers").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
+    ctx.db.query("replayVideos").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
   ]);
   const blockers: DeletionBlocker[] = [];
   if (members.length !== 1 || members[0]._id !== membershipId) blockers.push("members");
   if (target) blockers.push("targets");
   if (report) blockers.push("reports");
   if (run) blockers.push("runs");
-  if (evidence) blockers.push("evidence");
+  if (evidence || video) blockers.push("evidence");
   if (proposal) blockers.push("proposals");
   if (invitation) blockers.push("invitations");
   if (capture) blockers.push("captures");
