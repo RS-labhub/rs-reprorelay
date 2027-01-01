@@ -441,16 +441,16 @@ Do not use tiny uppercase monospace labels as the product's personality.
 Do not claim connection, reproduction, success, or verification without evidence, expose credentials, or let polish imply that unfinished functionality exists.
 Test keyboard navigation, focus, narrow screens, long names, empty teams, denied permissions, expired requests, and reduced motion at the relevant implemented scope.
 
+The existing execution handoff also explains unavailable pricing or balance and exhaustion of the shared lifetime $5 USD team allowance, withholding execution controls in each case.
+This copy-only refinement keeps the approved Evidence Workspace layout, typography, colors and controls, with both budget blockers checked at 320px in light and dark themes.
+
 The worker screenshot authorization page at `/app/artifact` inherits the same Evidence Workspace panels, neutral theme tokens, Hanken Grotesk/Commit Mono and existing consequence-confirmation dialog.
 It presents the public comparison phrase and exact team/run/step/fingerprint, an unchecked quarantine acknowledgment and a separate confirmation; reconciliation explicitly authorizes metadata only, and uncertain writes remove further actions until status is reloaded.
 
 The automatic-dispatch extension retains the incumbent Factory panels, structured rows, typography and neutral palette.
 Its execution panel distinguishes recorded worker state, heartbeat age, access deadline and last reported stage, with direct inspection actions rather than simulated progress or an execution button in the overview.
 Worker pairing discloses the exact session allowance before the existing unchecked attestation and explicit access approval.
-Inline review of synthetic desktop and narrow-screen light/dark captures found the dispatch rows legible and within the document width; the local browser checks cover keyboard exact-run navigation and both-theme layouts without a new visual direction or independent-review claim.
-
-
-
 The private replay-video extension keeps the same Operate surface, neutral tokens and structured rows, with initially unchecked recording consent in plan entry and a separate recording approval in the existing queue.
 Run details uses native video controls only for actual validated WebM, an explicit open/review action, three whole-clip sharing attestations and the existing consequence dialog for sharing or deletion.
 The player receives keyboard focus on opening, has a visible focus ring and is removed on connection/access/record changes or expiry; reporter-step attachments retain ordered review without a player.
+Inline review of synthetic desktop and narrow-screen light/dark captures found the dispatch rows legible and within the document width; the local browser checks cover keyboard exact-run navigation and both-theme layouts without a new visual direction or independent-review claim.
