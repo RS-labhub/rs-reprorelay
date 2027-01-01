@@ -1,4 +1,6 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runEntireCodexHook } from "../../src/lib/integrations/entire-codex";
 
@@ -7,6 +9,28 @@ function nativeCommand(event: string | undefined): string[] {
 }
 
 describe("opt-in Entire capture for Codex", () => {
+  it.each([".", "src"])("runs the consolidated entry point without recording from %s", directory => {
+    const result = spawnSync("bun", ["run", "--silent", "entire:codex-hook", ...nativeCommand("session-start")], {
+      cwd: resolve(directory),
+      env: { ...process.env, REPRORELAY_ENTIRE_CODEX_CAPTURE: "" },
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe("");
+  });
+
+  it("validates arguments when the consolidated entry point is invoked directly", () => {
+    const result = spawnSync("bun", ["run", "--silent", "entire:codex-hook", ...nativeCommand("invalid")], {
+      env: { ...process.env, REPRORELAY_ENTIRE_CODEX_CAPTURE: "1" },
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("Entire capture could not process this hook.");
+  });
+
   it.each([undefined, "", "0", "false", "true"])("does not invoke Entire without explicit opt-in (%s)", capture => {
     const execute = vi.fn(() => ({ status: 0 }));
     const environment = { NODE_ENV: "test" as const, ...(capture === undefined ? {} : { REPRORELAY_ENTIRE_CODEX_CAPTURE: capture }) };

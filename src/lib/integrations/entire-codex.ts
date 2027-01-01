@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 type HookProcess = (
   command: string,
@@ -31,4 +33,12 @@ export function runEntireCodexHook(
   } catch {
     return 1;
   }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const status = runEntireCodexHook(process.argv.slice(2));
+  if (status !== 0) {
+    console.error("Entire capture could not process this hook. Check the Entire installation and local hook approval.");
+  }
+  process.exitCode = status;
 }

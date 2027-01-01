@@ -10,7 +10,7 @@
     "dev": "next dev --hostname 127.0.0.1",
     "codex:tracked": "REPRORELAY_ENTIRE_CODEX_CAPTURE=1 codex --no-daemon",
     "opencode:tracked": "REPRORELAY_ENTIRE_OPENCODE_CAPTURE=1 opencode --standalone",
-    "entire:codex-hook": "bun $npm_package_json/../scripts/entire-codex-hook.ts",
+    "entire:codex-hook": "bun $npm_package_json/../src/lib/integrations/entire-codex.ts",
     "build": "bun scripts/build-frontend.ts",
     "start": "next start --hostname 127.0.0.1",
     "convex:dev": "convex dev",
