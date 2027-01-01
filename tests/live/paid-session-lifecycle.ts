@@ -1,6 +1,11 @@
 import { performance } from "node:perf_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 
+export type ObservationFailure = {
+  stage: "checks" | "observation" | "cleanup";
+  reason: "check_failed" | "observation_interrupted" | "cancelled" | "cleanup_failed";
+};
+
 type ObservationOptions = {
   check: () => Promise<void>;
   heartbeat: () => Promise<void>;
@@ -8,6 +13,7 @@ type ObservationOptions = {
   minimumMs?: number;
   signal?: AbortSignal;
   onTick?: (elapsedMs: number) => void;
+  onFailure?: (failure: ObservationFailure) => void;
   now?: () => number;
   wait?: (ms: number, signal?: AbortSignal) => Promise<void>;
 };
@@ -20,9 +26,13 @@ export async function observePaidSession(options: ObservationOptions) {
   const wait = options.wait ?? (async (ms: number, signal?: AbortSignal) => { await delay(ms, undefined, { signal }); });
   const startedAt = now();
   const result = { checksPassed: false, observationComplete: false, durationMs: 0, minimumDurationMet: false, cleanupConfirmed: false };
+  const report = (failure: ObservationFailure) => {
+    try { options.onFailure?.(failure); }
+    catch { /* A diagnostic sink cannot skip observation or cleanup. */ }
+  };
   try {
     try { options.signal?.throwIfAborted(); await options.check(); result.checksPassed = true; }
-    catch { /* Preserve a failed assertion without turning it into success or replaying it. */ }
+    catch { report({ stage: "checks", reason: options.signal?.aborted ? "cancelled" : "check_failed" }); }
     try {
       while (now() - startedAt < minimumMs) {
         options.signal?.throwIfAborted();
@@ -34,12 +44,12 @@ export async function observePaidSession(options: ObservationOptions) {
       options.signal?.throwIfAborted();
       await options.heartbeat();
       result.observationComplete = true;
-    } catch { /* An interrupted or disconnected browser cannot establish the requested duration. */ }
+    } catch { report({ stage: "observation", reason: options.signal?.aborted ? "cancelled" : "observation_interrupted" }); }
   } finally {
     result.durationMs = Math.floor(now() - startedAt);
     result.minimumDurationMet = result.observationComplete && result.durationMs >= minimumMs;
     try { await options.close(); result.cleanupConfirmed = true; }
-    catch { /* Cleanup failure is reported separately from assertion and duration outcomes. */ }
+    catch { report({ stage: "cleanup", reason: "cleanup_failed" }); }
   }
   return result;
 }

@@ -5,6 +5,7 @@ import { AnchorBrowser } from "../../src/lib/integrations/anchor";
 import { checkPublicDns, requestAllowed } from "../../src/lib/integrations/network-policy";
 import { observePaidSession } from "./paid-session-lifecycle";
 import { downloadAnchorRecording } from "./anchor-recording-download";
+import { SessionDiagnostics, checkDocManagerPage, watchDiagnosticPageErrors } from "./docmanager-diagnostics";
 
 const origin = "https://docmanager.rohansrma.me";
 const directory = "artifacts/paid-docmanager-60s";
@@ -28,10 +29,12 @@ const summary = {
   createHttpStatus: null as number | null,
   deleteAttempts: 0,
   deleteHttpStatus: null as number | null,
-  checks: [] as Array<{ name: string; passed: boolean }>,
+  checks: [] as ReturnType<SessionDiagnostics["snapshot"]>["checks"],
+  failures: [] as ReturnType<SessionDiagnostics["snapshot"]>["failures"],
   connected: false,
   createdAt: null as string | null,
   durationMs: 0,
+  observationComplete: false,
   minimumDurationMet: false,
   cleanupConfirmed: false,
   pageErrors: 0,
@@ -47,10 +50,10 @@ const summary = {
   recordingBytes: 0,
   automaticRetry: false,
 };
-function check(name: string, passed: boolean) {
-  summary.checks.push({ name, passed });
-  if (!passed) throw new Error("ASSERTION_FAILED");
-}
+const diagnostics = new SessionDiagnostics(event => {
+  Object.assign(summary, diagnostics.snapshot());
+  console.log(JSON.stringify({ progress: "diagnostic failure", ...event }));
+});
 const providerHttp: typeof fetch = async (input, init) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
   const create = init?.method === "POST" && url.pathname === "/v1/sessions";
@@ -89,63 +92,51 @@ async function run() {
     signal,
     check: async () => {
       stage = "connect isolated cloud browser";
-      browser = await chromium.connectOverCDP(session.cdpUrl, { timeout: 15_000 });
-      summary.connected = true;
-      context = await browser.newContext({ serviceWorkers: "block", acceptDownloads: false, viewport: { width: 1440, height: 900 } });
-      context.setDefaultTimeout(10_000); context.setDefaultNavigationTimeout(20_000);
-      await context.route("**/*", route => {
-        const request = route.request();
-        if (requestAllowed(request.url(), request.method(), origin)) return route.continue();
-        if (["GET", "HEAD"].includes(request.method())) summary.blockedCrossOrigin++; else summary.blockedNonRead++;
-        return route.abort("blockedbyclient");
+      await diagnostics.check("browser_setup", async () => {
+        browser = await chromium.connectOverCDP(session.cdpUrl, { timeout: 15_000 });
+        summary.connected = true;
+        context = await browser.newContext({ serviceWorkers: "block", acceptDownloads: false, viewport: { width: 1440, height: 900 } });
+        context.setDefaultTimeout(10_000); context.setDefaultNavigationTimeout(20_000);
+        await context.route("**/*", route => {
+          const request = route.request();
+          if (requestAllowed(request.url(), request.method(), origin)) return route.continue();
+          if (["GET", "HEAD"].includes(request.method())) summary.blockedCrossOrigin++; else summary.blockedNonRead++;
+          return route.abort("blockedbyclient");
+        });
+        await context.routeWebSocket("**/*", socket => socket.close());
+        context.on("page", child => {
+          child.on("download", download => { void download.cancel(); });
+          child.on("popup", popup => { void popup.close(); });
+          child.on("dialog", dialog => { void dialog.dismiss(); });
+          watchDiagnosticPageErrors(child, diagnostics);
+        });
+        page = await context.newPage();
+        await page.bringToFront();
+        return true;
       });
-      await context.routeWebSocket("**/*", socket => socket.close());
-      context.on("page", child => {
-        child.on("download", download => { void download.cancel(); });
-        child.on("popup", popup => { void popup.close(); });
-        child.on("dialog", dialog => { void dialog.dismiss(); });
-        child.on("pageerror", error => { summary.pageErrors++; if (/Minified React error #418/.test(error.message)) summary.hydrationErrors++; });
-      });
-      page = await context.newPage();
-      await page.bringToFront();
-      stage = "public homepage";
-      const response = await page.goto(origin, { waitUntil: "domcontentloaded" });
-      check("homepage HTTP 200", response?.status() === 200);
-      await page.getByRole("main").waitFor({ state: "visible", timeout: 20_000 });
-      check("homepage main visible", true);
-      check("homepage exact origin", new URL(page.url()).origin === origin);
-      stage = "public Sign In navigation";
-      const links = page.getByRole("main").getByRole("link", { name: "Sign In", exact: true });
-      check("preflight-matched pair of Sign In links", await links.count() === 2);
-      check("first Sign In href is login", await links.nth(0).getAttribute("href") === "/login");
-      await links.nth(0).click();
-      await page.waitForURL(url => url.origin === origin && url.pathname === "/login");
-      const login = page.getByRole("heading", { name: "Welcome back", exact: true });
-      await login.waitFor({ state: "visible" });
-      check("login Welcome back heading", (await login.innerText()).trim() === "Welcome back");
-      stage = "public documentation";
-      const docs = await page.goto(`${origin}/docs`, { waitUntil: "domcontentloaded" });
-      check("docs HTTP 200", docs?.status() === 200);
-      const overview = page.getByRole("heading", { name: "Overview", exact: true });
-      await overview.waitFor({ state: "visible" });
-      check("docs Overview heading", (await overview.innerText()).trim() === "Overview");
+      if (!page) throw new Error("BROWSER_UNAVAILABLE");
+      await checkDocManagerPage(page, origin, diagnostics);
       stage = "public navigation completed";
     },
     heartbeat: async () => {
+      diagnostics.observing();
       if (!page || page.isClosed()) throw new Error("BROWSER_UNAVAILABLE");
       await page.title();
     },
+    onFailure: failure => diagnostics.reportLifecycleFailure(failure),
     onTick: elapsedMs => console.log(JSON.stringify({ progress: "paid observation active", elapsedSeconds: Math.floor(elapsedMs / 1000) })),
     close: async () => {
       await Promise.race([Promise.allSettled([context?.close(), browser?.close()]), new Promise(resolve => setTimeout(resolve, 5000))]);
       await anchor.endSession(session.id);
     },
   });
+  Object.assign(summary, diagnostics.snapshot());
   summary.durationMs = outcome.durationMs;
+  summary.observationComplete = outcome.observationComplete;
   summary.minimumDurationMet = outcome.minimumDurationMet;
   summary.cleanupConfirmed = outcome.cleanupConfirmed;
-  summary.result = !outcome.cleanupConfirmed ? "cleanup failed" : !outcome.minimumDurationMet ? "duration not verified" : outcome.checksPassed ? "passed" : "assertion failed";
-  summary.stage = stage;
+  summary.result = !outcome.cleanupConfirmed ? "cleanup failed" : !outcome.minimumDurationMet ? "duration not verified" : !outcome.checksPassed ? "diagnostic checks failed" : summary.pageErrors > 0 ? "JavaScript errors observed" : "passed";
+  summary.stage = summary.failures[0]?.stage ?? stage;
   // Ending the browser session stops usage; no recording DELETE endpoint is called.
   // Keep the reference private so read-only retrieval can be continued without another paid browser.
   await writeFile(`${directory}/operator-session-reference.json`, JSON.stringify({ sessionId: session.id }) + "\n", { mode: 0o600, flag: "wx" });

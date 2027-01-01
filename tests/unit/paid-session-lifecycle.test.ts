@@ -78,4 +78,28 @@ describe("explicit paid-session observation duration", () => {
     expect(check).not.toHaveBeenCalled();
     expect(f.options.close).not.toHaveBeenCalled();
   });
+
+  it("reports lifecycle failures immediately even if the reporting callback fails", async () => {
+    const f = fixture();
+    const onFailure = vi.fn(() => { throw new Error("Synthetic failed diagnostic sink"); });
+    const wait = vi.fn(async (ms: number) => {
+      expect(onFailure).toHaveBeenCalledWith({ stage: "checks", reason: "check_failed" });
+      await f.options.wait(ms);
+    });
+    const result = await observePaidSession({ ...f.options, wait, onFailure, check: async () => { throw new Error("Synthetic private payload"); } });
+    expect(result).toMatchObject({ checksPassed: false, durationMs: 65000, minimumDurationMet: true, cleanupConfirmed: true });
+    expect(onFailure).toHaveBeenCalledTimes(1);
+    expect(f.options.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not claim the requested duration when the final heartbeat fails", async () => {
+    const f = fixture();
+    const onFailure = vi.fn();
+    const result = await observePaidSession({ ...f.options, onFailure,
+      check: async () => { f.advance(65000); },
+      heartbeat: async () => { throw new Error("Synthetic final disconnect"); },
+    });
+    expect(result).toMatchObject({ checksPassed: true, durationMs: 65000, observationComplete: false, minimumDurationMet: false, cleanupConfirmed: true });
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith({ stage: "observation", reason: "observation_interrupted" });
+  });
 });

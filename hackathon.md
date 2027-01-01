@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T14:02:05Z
+- **Last updated:** 2027-01-01T14:04:56Z
 
 ## Partner evidence
 
@@ -841,3 +841,12 @@ Added the no-spend workflow-readiness command, shared bounded page inspector and
 Fresh pinned-source patch checking and two public HTML GETs confirmed a compatible proposal and still-missing hooks; this task's live Bun/Chrome launch failed before navigation or sign-in, leaving live identity and executor readiness unverified.
 All 13 synthetic Chrome readiness checks, three policy regressions and the prior production build passed; commit preparation repeated focused lint and the three policy tests successfully, while the earlier full check retained one existing Entire timeout that passed in isolation.
 TODO 196 remains unchecked pending authorized hook installation, rendered-target and team/executor readiness, independent stored-plan approval and fresh paid authorization; no paid session, target installation, application mutation, backend sync, credential export or push is included.
+
+### 2027-01-01 - working tree: immediate sanitized diagnostic failures
+
+Public-browser diagnostics now emit a fixed failed-check name and stage immediately, distinguish HTTP responses from client rendering, count JavaScript errors without raw payloads and retain the original failure through continued observation or interruption (`tests/live/{docmanager-diagnostics.ts,docmanager-paid.mts,paid-session-lifecycle.ts}`).
+The first JavaScript error emits immediately while repeated events remain aggregate counts; page errors prevent an overall pass, and reporting failures cannot skip the requested observation or cleanup.
+Local Chrome exercised an actual content timeout after HTTP 200, uncaught JavaScript errors, closed-page interruption, non-200 transport and successful navigation; all five targeted regressions passed, with only the recording-window clock simulated (`tests/browser/docmanager-diagnostics.spec.ts`).
+This task's full check passed lint, both TypeScript projects and 1,049 tests across 67 files; 54 focused tests, the separate `.mts` harness type check, zero-provider-call recording preflight and final production build also passed after concurrent fixture type errors and shared build locks were resolved.
+Marked the immediate-reporting TODO item complete and documented local scope; no paid session, live target request, stored run, notification, backend sync, deployment, external report or commit was performed.
+The isolated reporting-only commit candidate additionally passed lint, both TypeScript projects and 931 tests across 61 files, its production build, all five targeted Chrome regressions and the separate `.mts` harness type check.
