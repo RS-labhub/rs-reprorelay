@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T14:04:56Z
+- **Last updated:** 2027-01-01T14:01:23Z
 
 ## Partner evidence
 
@@ -850,3 +850,14 @@ Local Chrome exercised an actual content timeout after HTTP 200, uncaught JavaSc
 This task's full check passed lint, both TypeScript projects and 1,049 tests across 67 files; 54 focused tests, the separate `.mts` harness type check, zero-provider-call recording preflight and final production build also passed after concurrent fixture type errors and shared build locks were resolved.
 Marked the immediate-reporting TODO item complete and documented local scope; no paid session, live target request, stored run, notification, backend sync, deployment, external report or commit was performed.
 The isolated reporting-only commit candidate additionally passed lint, both TypeScript projects and 931 tests across 61 files, its production build, all five targeted Chrome regressions and the separate `.mts` harness type check.
+
+### 2027-01-01 - working tree: private reporter-step session history
+
+Added report-linked session history with explicit audited step loading, independent sharing of the exact reviewed plan, fixed seven-day retention, early deletion and resulting-run links (`convex/{captures,schema,runs}.ts`, `convex/lib/captures.ts`, `src/components/workspace/{capture-history,connected-capture-history,report-detail,connected-reports}.tsx`).
+Shared attachments can produce only an explicitly confirmed immutable run request that still needs normal independent approval; attachment expiry/deletion preserves existing run plans, and both actions disclose that consequence.
+Final `bun run check` passed lint, both TypeScript projects and 1,052 tests across 67 files, including 29 capture backend contracts; `bun run build` passed, and all 32 history, 30 recorder and 16 report Chrome checks passed across focused synthetic runs.
+Sixteen light/dark review/sharing captures at 1440/1024/390/320px passed overflow/page-error checks and inline Impeccable review after checkbox spacing and following-section separation fixes; the incumbent design system and existing unrelated advisories were preserved.
+Updated TODO.md with the completed reporter-step subtask, keeping actual video storage/playback and real installation/acceptance unchecked; the existing paid diagnostic MP4 remains unrelated evidence (`docs/SESSION-CAPTURE.md`).
+The initial browser fixture invocation stalled in the sandbox and was stopped; the same scoped loopback/Chrome checks passed with process access, an initial build waited on a concurrent build lock, and follow-up lint caught and corrected JSX apostrophe escaping before the final passing check/build.
+No real-account/application mutation, backend sync, target installation, worker, paid session, deployment, commit, push or external report occurred for this slice.
+For the separately requested local commit, an isolated baseline-plus-history commit candidate also passed lint, both TypeScript projects, all 936 unit/Convex tests across 60 files, its production build and all 32 history Chrome checks, excluding unrelated pending source changes.

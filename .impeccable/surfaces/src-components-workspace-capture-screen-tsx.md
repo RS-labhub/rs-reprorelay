@@ -14,6 +14,10 @@ Inherit DESIGN.md, the current workspace shell, shared controls, Hanken Grotesk,
 Keep the saved report and manual plan editor intact.
 Acceptance: current team permissions and target opt-in, explicit workspace and target-tab consent, visible lifecycle, removable steps, manually authored expectations, exact prepared preview, private attachment, interruption disposal, safe pending/uncertain results and no automatic replay.
 
+The local session-history extension lives inside the existing saved report, above manual plan entry, rather than adding a new page or visual direction.
+It uses structured metadata rows, explicit step loading, inline ordered review and the existing sharing/deletion confirmation dialog; it renders no video controls for reporter steps.
+Acceptance includes current team authorization, independent sharing, missing/unshared/expired/deleted states, uncertain-action locks and disclosed run-snapshot retention.
+
 ## Direction contract
 
 **THESIS:** A focused recording task makes collection, review and private saving explicit while the saved report remains unchanged.

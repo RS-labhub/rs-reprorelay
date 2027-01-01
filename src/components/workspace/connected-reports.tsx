@@ -7,6 +7,7 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { ReportsSection, type ReportActionState } from "./reports-section";
 import { ReportDetail } from "./report-detail";
 import { ConnectedCapture } from "./connected-capture";
+import { ConnectedCaptureHistory } from "./connected-capture-history";
 import type { TeamTargets, VisibleMembership } from "./types";
 
 class ReportsBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -30,5 +31,5 @@ function ReportsData({ membership, onNavigationLockChange }: { membership: Visib
 function ReportData({ membership, targets, reportId, action }: { membership: VisibleMembership; targets: TeamTargets; reportId: Id<"reports">; action: ReportActionState }) {
   const data = useQuery(api.reports.get, { reportId });
   const requestPlan = useMutation(api.runs.request);
-  return <ReportDetail membership={membership} expectedReportId={reportId} targets={targets} data={data} action={action} requestPlan={(input) => requestPlan(input)} renderCapture={(onBack) => <ConnectedCapture teamId={membership.team._id} reportId={reportId} reportTitle={data?.report.title ?? "Saved report"} action={action} onBack={onBack} />} />;
+  return <ReportDetail membership={membership} expectedReportId={reportId} targets={targets} data={data} action={action} requestPlan={(input) => requestPlan(input)} sessionHistory={<ConnectedCaptureHistory membership={membership} reportId={reportId} action={action} />} renderCapture={(onBack) => <ConnectedCapture teamId={membership.team._id} reportId={reportId} reportTitle={data?.report.title ?? "Saved report"} action={action} onBack={onBack} />} />;
 }

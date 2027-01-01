@@ -25,6 +25,173 @@ async function setup() {
 }
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
+describe("private session history and independent sharing", () => {
+  async function saved() {
+    const s = await setup(); await s.enable();
+    const receipt = await s.developer.mutation(api.captures.save, s.args);
+    const key = { teamId: s.teamId, reportId: s.reportId, captureId: receipt.captureId };
+    const share = { ...key, reviewedPlan, reviewedForSensitiveData: true, shareWithTeam: true };
+    return { ...s, receipt, key, share };
+  }
+  it("denies anonymous and outsider history and content reads despite forged claims", async () => {
+    const s = await saved();
+    for (const [client, code] of [[s.t, "UNAUTHENTICATED"], [s.outsider, "FORBIDDEN"]] as const) {
+      await expect(client.query(api.captures.history, { teamId: s.teamId, reportId: s.reportId })).rejects.toThrow(code);
+      await expect(client.mutation(api.captures.read, s.key)).rejects.toThrow(code);
+      await expect(client.mutation(api.captures.reviewAndShare, s.share)).rejects.toThrow(code);
+    }
+    expect((await s.viewer.query(api.captures.history, { teamId: s.teamId, reportId: s.reportId })).entries).toEqual([]);
+    await expect(s.viewer.mutation(api.captures.read, s.key)).rejects.toThrow("FORBIDDEN");
+  });
+  it("does not leak quarantined content in metadata, ordinary report reads or other developers' history", async () => {
+    const s = await saved();
+    await s.owner.mutation(api.teams.setMember, { teamId: s.teamId, subject: "user_peer", role: "developer" });
+    const peer = s.t.withIdentity({ subject: "user_peer" });
+    expect((await peer.query(api.captures.history, { teamId: s.teamId, reportId: s.reportId })).entries).toEqual([]);
+    await expect(peer.mutation(api.captures.read, s.key)).rejects.toThrow("FORBIDDEN");
+    const history = await s.owner.query(api.captures.history, { teamId: s.teamId, reportId: s.reportId });
+    expect(history.entries).toHaveLength(1);
+    expect(JSON.stringify(history)).not.toContain("menu-toggle");
+    expect(JSON.stringify(await s.owner.query(api.reports.get, { reportId: s.reportId }))).not.toContain("menu-toggle");
+    expect((await s.developer.mutation(api.captures.read, s.key)).plan).toEqual(reviewedPlan);
+    const reads = await s.t.run((ctx) => ctx.db.query("events").withIndex("by_team_entity_at", q => q.eq("teamId", s.teamId).eq("entityId", s.receipt.captureId)).collect());
+    expect(reads.filter(e => e.kind === "capture.read")).toHaveLength(1);
+  });
+  it("requires a different current admin or owner and an exact explicitly reviewed plan to share", async () => {
+    const s = await saved();
+    for (const client of [s.developer, s.viewer]) await expect(client.mutation(api.captures.reviewAndShare, s.share)).rejects.toThrow("FORBIDDEN");
+    await s.owner.mutation(api.teams.setMember, { teamId: s.teamId, subject: "user_developer", role: "admin" });
+    await expect(s.developer.mutation(api.captures.reviewAndShare, s.share)).rejects.toThrow("INDEPENDENT_REVIEW_REQUIRED");
+    await expect(s.owner.mutation(api.captures.reviewAndShare, { ...s.share, shareWithTeam: false })).rejects.toThrow("INVALID_CAPTURE_REVIEW");
+    await expect(s.owner.mutation(api.captures.reviewAndShare, { ...s.share, reviewedForSensitiveData: false })).rejects.toThrow("INVALID_CAPTURE_REVIEW");
+    await expect(s.owner.mutation(api.captures.reviewAndShare, { ...s.share, reviewedPlan: { ...reviewedPlan, path: "/different" } })).rejects.toThrow("CAPTURE_CHANGED");
+  });
+  it("shares the immutable reviewed plan without extending retention or requesting a run", async () => {
+    const s = await saved();
+    await s.owner.mutation(api.captures.reviewAndShare, s.share);
+    const entry = (await s.viewer.query(api.captures.history, { teamId: s.teamId, reportId: s.reportId })).entries[0];
+    expect(entry).toMatchObject({ state: "shared", canRead: true, canReview: false, canDelete: false, expiresAt: s.receipt.expiresAt });
+    expect((await s.viewer.mutation(api.captures.read, s.key)).plan).toEqual(reviewedPlan);
+    expect(await s.t.run(ctx => ctx.db.query("runs").collect())).toEqual([]);
+    await expect(s.owner.mutation(api.captures.reviewAndShare, s.share)).rejects.toThrow("CAPTURE_CHANGED");
+  });
+  it("refuses foreign team, report and target relationships for history, reading and sharing", async () => {
+    const s = await saved();
+    const otherTeam = await s.owner.mutation(api.teams.create, { name: "Other history team" });
+    const otherReport = await s.developer.mutation(api.reports.create, { teamId: s.teamId, targetId: s.targetId, title: "Another report", description: "Synthetic context" });
+    await expect(s.owner.query(api.captures.history, { teamId: otherTeam, reportId: s.reportId })).rejects.toThrow("NOT_FOUND");
+    for (const key of [{ ...s.key, teamId: otherTeam }, { ...s.key, reportId: otherReport }]) {
+      await expect(s.owner.mutation(api.captures.read, key)).rejects.toThrow("NOT_FOUND");
+      await expect(s.owner.mutation(api.captures.reviewAndShare, { ...s.share, ...key })).rejects.toThrow("NOT_FOUND");
+    }
+    await s.t.run(ctx => ctx.db.patch("targets", s.targetId, { teamId: otherTeam }));
+    await expect(s.owner.mutation(api.captures.read, s.key)).rejects.toThrow("NOT_FOUND");
+  });
+  it("denies revoked memberships and does not restore private uploader access or self-review after rejoining", async () => {
+    const s = await saved();
+    await s.owner.mutation(api.teams.removeMember, { teamId: s.teamId, subject: "user_developer" });
+    await expect(s.developer.mutation(api.captures.read, s.key)).rejects.toThrow("FORBIDDEN");
+    await s.owner.mutation(api.teams.setMember, { teamId: s.teamId, subject: "user_developer", role: "developer" });
+    await expect(s.developer.mutation(api.captures.read, s.key)).rejects.toThrow("FORBIDDEN");
+    await s.owner.mutation(api.teams.setMember, { teamId: s.teamId, subject: "user_developer", role: "admin" });
+    await expect(s.developer.mutation(api.captures.reviewAndShare, s.share)).rejects.toThrow("INDEPENDENT_REVIEW_REQUIRED");
+  });
+  it("fails closed for legacy uploads whose uploader identity can no longer be confirmed", async () => {
+    const s = await saved();
+    await s.t.run(ctx => ctx.db.patch("captures", s.receipt.captureId, { uploadedBy: undefined }));
+    await s.owner.mutation(api.teams.removeMember, { teamId: s.teamId, subject: "user_developer" });
+    await expect(s.owner.mutation(api.captures.reviewAndShare, s.share)).rejects.toThrow("CAPTURE_UNAVAILABLE");
+  });
+  it("denies reads and sharing at the exact deadline even before scheduled cleanup", async () => {
+    const s = await saved();
+    vi.spyOn(Date, "now").mockReturnValue(s.receipt.expiresAt);
+    await expect(s.owner.mutation(api.captures.read, s.key)).rejects.toThrow("CAPTURE_EXPIRED");
+    await expect(s.owner.mutation(api.captures.reviewAndShare, s.share)).rejects.toThrow("CAPTURE_EXPIRED");
+  });
+  it("expires shared plans and allows early deletion of shared plans with minimal history", async () => {
+    const s = await saved();
+    await s.owner.mutation(api.captures.reviewAndShare, s.share);
+    await s.developer.mutation(api.captures.remove, { teamId: s.teamId, captureId: s.receipt.captureId, reviewedDeletion: true });
+    expect((await s.viewer.query(api.captures.history, { teamId: s.teamId, reportId: s.reportId })).entries[0]).toMatchObject({ state: "deleted", canRead: false });
+    await expect(s.viewer.mutation(api.captures.read, s.key)).rejects.toThrow("CAPTURE_UNAVAILABLE");
+    const record = await s.t.run(ctx => ctx.db.get("captures", s.receipt.captureId));
+    expect(record).not.toHaveProperty("plan");
+    const next = await s.developer.mutation(api.captures.save, { ...s.args, requestId: "second_capture" });
+    await s.owner.mutation(api.captures.reviewAndShare, { ...s.share, captureId: next.captureId });
+    vi.spyOn(Date, "now").mockReturnValue(next.expiresAt);
+    await s.t.mutation(internal.captures.expire, { captureId: next.captureId });
+    expect(await s.t.run(ctx => ctx.db.get("captures", next.captureId))).toMatchObject({ state: "deleted", deletionReason: "expired" });
+  });
+  it("creates an explicitly requested, linked immutable run snapshot only from shared live content", async () => {
+    const s = await saved();
+    const args = { reportId: s.reportId, captureId: s.receipt.captureId, path: reviewedPlan.path, actions: reviewedPlan.actions };
+    await expect(s.developer.mutation(api.runs.request, args)).rejects.toThrow("CAPTURE_NOT_SHARED");
+    await s.owner.mutation(api.captures.reviewAndShare, s.share);
+    await expect(s.viewer.mutation(api.runs.request, args)).rejects.toThrow("FORBIDDEN");
+    await expect(s.developer.mutation(api.runs.request, { ...args, path: "/forged" })).rejects.toThrow("CAPTURE_CHANGED");
+    const runId = await s.developer.mutation(api.runs.request, args);
+    const run = await s.developer.query(api.runs.get, { runId });
+    expect(run).toMatchObject({ captureId: s.receipt.captureId, plan: reviewedPlan, status: "awaiting_approval" });
+    expect((await s.viewer.query(api.captures.history, { teamId: s.teamId, reportId: s.reportId })).entries[0].linkedRuns).toEqual([{ runId, status: "awaiting_approval" }]);
+    await expect(s.developer.mutation(api.runs.approve, { runId })).rejects.toThrow("FORBIDDEN");
+    await s.developer.mutation(api.captures.remove, { teamId: s.teamId, captureId: s.receipt.captureId, reviewedDeletion: true });
+    expect((await s.viewer.query(api.captures.history, { teamId: s.teamId, reportId: s.reportId })).entries[0].linkedRuns).toEqual([{ runId, status: "awaiting_approval" }]);
+    expect((await s.developer.query(api.runs.get, { runId })).plan).toEqual(reviewedPlan);
+    await expect(s.developer.mutation(api.runs.request, args)).rejects.toThrow("CAPTURE_UNAVAILABLE");
+  });
+  it("rejects foreign capture links and expired sources without inserting a run", async () => {
+    const s = await saved();
+    await s.owner.mutation(api.captures.reviewAndShare, s.share);
+    const reportId = await s.developer.mutation(api.reports.create, { teamId: s.teamId, targetId: s.targetId, title: "Other report", description: "Synthetic" });
+    const args = { reportId, captureId: s.receipt.captureId, path: reviewedPlan.path, actions: reviewedPlan.actions };
+    await expect(s.developer.mutation(api.runs.request, args)).rejects.toThrow("NOT_FOUND");
+    vi.spyOn(Date, "now").mockReturnValue(s.receipt.expiresAt);
+    await expect(s.developer.mutation(api.runs.request, { ...args, reportId: s.reportId })).rejects.toThrow("CAPTURE_EXPIRED");
+    expect(await s.t.run(ctx => ctx.db.query("runs").collect())).toEqual([]);
+  });
+  it("rolls back sharing and audited delivery if auditing fails", async () => {
+    const s = await saved();
+    vi.spyOn(auth, "audit").mockRejectedValueOnce(new Error("Synthetic audit failure"));
+    await expect(s.owner.mutation(api.captures.reviewAndShare, s.share)).rejects.toThrow();
+    expect((await s.t.run(ctx => ctx.db.get("captures", s.receipt.captureId)))?.state).toBe("quarantined");
+    vi.spyOn(auth, "audit").mockRejectedValueOnce(new Error("Synthetic audit failure"));
+    await expect(s.owner.mutation(api.captures.read, s.key)).rejects.toThrow();
+  });
+  it("bounds history and related runs while withholding invalid relationships", async () => {
+    const s = await saved();
+    await s.owner.mutation(api.captures.reviewAndShare, s.share);
+    for (let i = 0; i < 12; i++) await s.developer.mutation(api.runs.request, { reportId: s.reportId, captureId: s.receipt.captureId, path: reviewedPlan.path, actions: reviewedPlan.actions });
+    const first = (await s.owner.query(api.captures.history, { teamId: s.teamId, reportId: s.reportId })).entries[0];
+    expect(first.linkedRuns).toHaveLength(10);
+    expect(first.hasMoreRuns).toBe(true);
+    const runId = first.linkedRuns[0].runId;
+    await s.t.run(ctx => ctx.db.patch("runs", runId, { plan: { ...reviewedPlan, path: "/wrong" } }));
+    const changed = (await s.owner.query(api.captures.history, { teamId: s.teamId, reportId: s.reportId })).entries[0];
+    expect(changed.omittedRuns).toBe(true);
+    expect(changed.linkedRuns.some(run => run.runId === runId)).toBe(false);
+    await s.t.run(async ctx => {
+      const record = await ctx.db.get("captures", s.receipt.captureId);
+      if (!record) throw new Error("Missing synthetic capture");
+      const { _id, _creationTime, ...fields } = record;
+      expect(_id).toBeDefined(); expect(_creationTime).toBeDefined();
+      for (let i = 0; i < 21; i++) await ctx.db.insert("captures", { ...fields, requestId: "synthetic_cap_" + i });
+    });
+    const history = await s.owner.query(api.captures.history, { teamId: s.teamId, reportId: s.reportId });
+    expect(history.entries).toHaveLength(20);
+    expect(history.hasMore).toBe(true);
+    expect(JSON.stringify(history)).not.toContain("menu-toggle");
+  });
+  it("keeps history readable after capture opt-out but blocks new requests on a disabled target", async () => {
+    const s = await saved();
+    await s.owner.mutation(api.captures.reviewAndShare, s.share);
+    await s.owner.mutation(api.captures.configureTarget, { teamId: s.teamId, targetId: s.targetId, enabled: false, installedAndAuthorized: false });
+    expect((await s.viewer.mutation(api.captures.read, s.key)).plan).toEqual(reviewedPlan);
+    await s.owner.mutation(api.targets.setEnabled, { targetId: s.targetId, enabled: false });
+    expect((await s.viewer.query(api.captures.history, { teamId: s.teamId, reportId: s.reportId })).entries[0].canRequest).toBe(false);
+    await expect(s.developer.mutation(api.runs.request, { reportId: s.reportId, captureId: s.receipt.captureId, path: reviewedPlan.path, actions: reviewedPlan.actions })).rejects.toThrow("TARGET_DISABLED");
+  });
+});
+
 describe("reporter capture authorization", () => {
   it("denies anonymous, outsider and viewer context and writes despite forged role claims", async () => {
     const s = await setup();

@@ -10,6 +10,7 @@ import { themeBootstrap } from "../../src/lib/ui/theme";
 import { SyntheticSettings } from "./settings";
 import { SyntheticReports } from "./reports";
 import { CaptureFixture } from "./capture";
+import { CaptureHistoryFixture } from "./capture-history";
 import { SyntheticQueue } from "./approval-queue";
 import { ConnectedQueueFixture } from "./connected-queue";
 import { WorkerPairingFixture } from "./worker-pairing";
@@ -66,6 +67,7 @@ function Fixture() {
   if (scenario === "account-session") return <><SessionBoundary /><main><h1>Synthetic session-protected account</h1><AccountForm action="/sign-out" label="Sign out" /></main></>;
   if (scenario === "account-session-guard") return <AccountSessionGuard sessionId="synthetic_session_001"><main><h1>Synthetic private account details</h1><p>Private fixture content</p></main></AccountSessionGuard>;
   if (scenario === "personal-settings") return <AccountShell accountName="Alex Morgan Rivera" memberships={memberships} team="synthetic_team_checkout_001">{name => <p>Synthetic {name} panel</p>}</AccountShell>;
+  if (scenario.startsWith("session-")) return <CaptureHistoryFixture scenario={scenario} />;
   if (scenario.startsWith("capture")) return <CaptureFixture scenario={scenario} />;
   if (scenario.startsWith("factory")) return <FactoryFixture scenario={scenario} />;
   if (scenario.startsWith("queue-connected-")) return <ConnectedQueueFixture scenario={scenario} />;

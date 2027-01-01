@@ -27,17 +27,18 @@ export default defineSchema({
   captures: defineTable({
     teamId: v.id("teams"), reportId: v.id("reports"), targetId: v.id("targets"),
     uploaderMembershipId: v.id("memberships"), requestId: v.string(), createdAt: v.number(),
-    state: v.union(v.literal("quarantined"), v.literal("deleted")), plan: v.optional(plan),
+    state: v.union(v.literal("quarantined"), v.literal("shared"), v.literal("deleted")), plan: v.optional(plan),
+    uploadedBy: v.optional(v.string()), reviewedBy: v.optional(v.string()), sharedAt: v.optional(v.number()),
     expiresAt: v.number(), deletedAt: v.optional(v.number()), deletionReason: v.optional(v.union(v.literal("manual"), v.literal("expired"))),
   }).index("by_team_report", ["teamId", "reportId"]).index("by_team_request", ["teamId", "requestId"]),
   runs: defineTable({
     teamId: v.id("teams"), reportId: v.id("reports"), targetId: v.id("targets"),
-    plan, status: runStatus, requestedBy: v.string(),
+    plan, status: runStatus, requestedBy: v.string(), captureId: v.optional(v.id("captures")),
     approvedBy: v.optional(v.string()), approvedAt: v.optional(v.number()),
     claimedBy: v.optional(v.string()), leaseUntil: v.optional(v.number()),
     completedAt: v.optional(v.number()), result: v.optional(runResult), failureCode: v.optional(failureCode),
     verification: v.optional(v.object({ sourceRunId: v.id("runs"), source: verificationSource })),
-  }).index("by_team_status", ["teamId", "status"]).index("by_report", ["reportId"]).index("by_team_source", ["teamId", "verification.sourceRunId"]),
+  }).index("by_team_status", ["teamId", "status"]).index("by_report", ["reportId"]).index("by_team_source", ["teamId", "verification.sourceRunId"]).index("by_team_capture", ["teamId", "captureId"]),
   events: defineTable({ teamId: v.id("teams"), actor: v.string(), kind: v.string(), entityId: v.string(), at: v.number() })
     .index("by_team", ["teamId"])
     .index("by_team_kind_at", ["teamId", "kind", "at"])

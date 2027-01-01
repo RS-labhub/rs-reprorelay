@@ -8,6 +8,7 @@ import { can } from "../src/lib/domain/permissions";
 import { inspectObservation, lifecycleEvents, needsAttention, type RunEventKind, type RunObservation, type RunHistoryFilter } from "../src/lib/domain/run-inspection";
 import { validateVerification } from "./lib/verification";
 import { notifyRunIssue } from "./lib/notifications";
+import { liveCapturePlan, sameCapturePlan } from "./lib/captures";
 
 const LEASE_MS = 5 * 60 * 1000;
 const CLAIM_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -22,14 +23,21 @@ async function enabledTarget(ctx: MutationCtx, targetId: Id<"targets">, teamId: 
 }
 
 export const request = mutation({
-  args: { reportId: v.id("reports"), path: v.string(), actions: v.array(action) },
+  args: { reportId: v.id("reports"), path: v.string(), actions: v.array(action), captureId: v.optional(v.id("captures")) },
   handler: async (ctx, args) => {
     const report = await ctx.db.get("reports", args.reportId);
     if (!report) throw new ConvexError("NOT_FOUND");
     const { identity } = await requirePermission(ctx, report.teamId, "report:write");
     const target = await enabledTarget(ctx, report.targetId, report.teamId);
     const plan = buildPlan({ version: 1, origin: target.origin, path: args.path, actions: args.actions });
-    const id = await ctx.db.insert("runs", { teamId: report.teamId, reportId: report._id, targetId: target._id, plan, status: "awaiting_approval", requestedBy: identity.subject });
+    if (args.captureId) {
+      const capture = await ctx.db.get("captures", args.captureId);
+      if (!capture || capture.teamId !== report.teamId || capture.reportId !== report._id || capture.targetId !== target._id) throw new ConvexError("NOT_FOUND");
+      const source = liveCapturePlan(capture, target.origin);
+      if (capture.state !== "shared") throw new ConvexError("CAPTURE_NOT_SHARED");
+      if (!sameCapturePlan(plan, source)) throw new ConvexError("CAPTURE_CHANGED");
+    }
+    const id = await ctx.db.insert("runs", { teamId: report.teamId, reportId: report._id, targetId: target._id, plan, status: "awaiting_approval", requestedBy: identity.subject, ...(args.captureId ? { captureId: args.captureId } : {}) });
     await audit(ctx, report.teamId, identity.subject, "run.requested", id);
     return id;
   },

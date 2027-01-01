@@ -794,6 +794,13 @@ body:has(.settings-dialog[open]) { overflow: hidden; }
 .capture-screen, .capture-setup, .capture-review, .capture-status, .capture-saved { display: grid; gap: 20px; min-width: 0; }
 .capture-screen { padding-block: 24px; }
 .capture-screen p { max-width: 75ch; }
+.capture-history, .session-record, .session-steps, .session-links { display: grid; gap: 20px; min-width: 0; }
+.capture-history p, .session-record p { max-width: 75ch; }
+.capture-history h4 { margin: 0; font-size: 15px; }
+.capture-history .settings-toolbar, .capture-history .form-actions { margin-block: 0; }
+.capture-history + .settings-permission { margin-top: 24px; }
+.session-record > .button { justify-self: start; }
+.session-links { border-top: 1px solid var(--border); padding-top: 20px; }
 .capture-screen h4 { margin: 0; font-size: 15px; }
 .capture-announcement:empty { display: none; }
 .capture-installation { border-top: 1px solid var(--border); padding-top: 20px; min-width: 0; }
