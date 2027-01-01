@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T09:56:13Z
+- **Last updated:** 2027-01-01T11:36:13Z
 
 ## Partner evidence
 
@@ -632,3 +632,46 @@ Recorded the validation blockers and next action in `TODO.md`; no backend, real-
 Extended the sidebar's shared grain layer to the dashboard topbar in both themes, keeping it behind text and controls (`src/app/workspace.css`, `DESIGN.md`).
 All five focused synthetic Chrome topbar checks passed, including notifications, keyboard search, mobile navigation and responsive bounds; desktop/mobile screenshots were reviewed in both themes and the grain rules have no scoped detector findings.
 The production build passed; check passed lint, both TypeScript projects and 897 tests, with the same 12 existing worker-artifact fixture failures in this execution environment retained as a separate checklist follow-up (`TODO.md`).
+
+### 2027-01-01 - working tree: compact workspace topbar and tested search
+
+Moved the selected-team Notifications control out of Overview content into a compact topbar bell beside workspace search, retaining the existing neutral design and profile/navigation boundaries (`src/components/workspace/{workspace-topbar,workspace-search,notifications,workspace-screen,workspace-client}.tsx`, `src/components/workspace/toolbar-popover.ts`, `src/app/workspace.css`).
+Search opens existing authorized workspace pages, reports and exact runs, with on-demand bounded subscriptions, explicit history limits, current-team/filter validation, sanitized failures and removal of obsolete results; native popovers keep dismissal, focus, mobile scrolling and explicit read/unread behavior without shifting the overview.
+Added 25 synthetic topbar Chrome tests and updated existing notification expectations, covering keyboard navigation, exact records, query failures, cross-team and wrong-status data, context loss, pending/uncertain locks, both themes and desktop through 320px widths (`tests/browser/workspace-topbar.spec.ts`, `tests/browser/notifications.spec.ts`, `tests/fixtures/notifications.tsx`).
+All 90 selected browser checks across topbar, notifications, Overview, first-visit navigation, Runs and navigation icons passed; final visual refinement bounded long title previews while preserving literal accessible text, then all 44 topbar/notification checks passed again.
+Final `bun run check` passed lint, both TypeScript projects and 856 tests across 54 files; `bun run build` passed, and 24 refreshed both-theme topbar captures received inline Impeccable review with disposition ship.
+The local detector reported no findings on the new utility components or notifications; shared stylesheet type-size advisories follow existing interface sizes, and the existing design-system files were preserved.
+Updated `TODO.md` and the workspace/notification architecture notes with actual bounds and local verification; live notification backend installation and delivery remain a separate unchecked milestone.
+No backend sync, real account operation, worker, paid browser execution, external reporting, deployment or commit was performed for this refinement.
+
+### 2027-01-01 - working tree: mobile header and compact search shortcut
+
+Refined the requested topbar so mobile has one sticky row with the brand, notification bell and navigation menu, with search hidden below 768px; desktop search is capped at 288px and includes a platform-specific Cmd/Ctrl+X hint (`src/components/workspace/{workspace-topbar,workspace-search,workspace-screen}.tsx`, `src/app/workspace.css`).
+The shortcut opens desktop search from outside editable controls, preserving normal Cut handling in editors and respecting active dialogs and navigation locks; moving into mobile clears search without remounting notification controllers or releasing pending/uncertain read-state locks.
+Added six browser regressions and extended visual coverage to the 767/768px boundary, bell/menu order, no mobile search and compact desktop dimensions; all 70 selected synthetic Chrome checks across topbar, notifications, Overview and navigation icons passed (`tests/browser/workspace-topbar.spec.ts`).
+Final `bun run check` passed lint, both TypeScript projects and all 856 tests across 54 files, and the final production build passed; 30 current light/dark captures received inline Impeccable review with disposition ship.
+The local detector reported no findings on changed topbar component files; existing shared-style advisories and the established design-system files were preserved, and the workspace/notification documentation and checklist now reflect the responsive behavior.
+No backend sync, real account operation, worker, paid browser execution, external reporting, deployment or commit was performed for this refinement.
+
+### 2027-01-01 - working tree: notification setup diagnosis and narrower mobile panel
+
+A fresh read-only function inventory confirmed the frontend-matched development backend still lacks the two notification functions; the reviewed 44-file candidate remains intact, its backend TypeScript passed again, and its inventory adds only those two functions without removals (`docs/NOTIFICATIONS-INSTALLATION-REVIEW.md`).
+The notification UI now distinguishes exact missing setup, structured access denial and unknown failures without printing provider details or exposing previous issue rows; a recovered read restores only current authorized results (`src/lib/ui/notification-problem.ts`, `src/components/workspace/notifications.tsx`).
+Reduced mobile notifications to a 320px cap with 24px side clearance, compared with 440px on desktop; the shared positioning hook reads responsive CSS sizing so the smaller panel remains aligned and inside the viewport (`src/components/workspace/toolbar-popover.ts`, `src/app/workspace.css`).
+Added 12 classifier unit cases and five browser cases for missing/setup and access errors, read recovery and relative mobile width; all 55 selected notification/topbar checks have passing evidence after two focused follow-ups for an overbroad test locator and an initial page-navigation timeout (`tests/unit/notification-problem.test.ts`, `tests/browser/notifications.spec.ts`, `tests/browser/workspace-topbar.spec.ts`).
+Final `bun run check` passed lint, both TypeScript projects and 868 tests across 55 files; the production build passed, both-theme desktop/mobile captures received inline Impeccable review, and the detector reported no findings on the notification components or helper.
+Updated the checklist and notification/workspace documentation; live notification availability remains blocked on explicit approval to install the frozen compatible backend candidate, and reloads cannot substitute for installation.
+No backend sync, real account operation, worker, paid browser execution, external reporting, deployment or commit was performed for this diagnosis and UI change.
+
+### 2027-01-01 - working tree: installed notifications and coordinated release checks
+
+The operator-approved frozen 44-file notification candidate passed hash and frontend/backend preflight, then completed one bounded strict development sync; fresh metadata contains 55 functions, with exactly the two notification functions added, none removed and environment files unchanged (`docs/NOTIFICATIONS-INSTALLATION-REVIEW.md`).
+Real acceptance used the existing configured accounts through normal sign-in and confirmed two distinct identities, three authorized personal inbox reads including a nonowner, a foreign-team denial, anonymous denial and both desktop/reload/mobile UI checks, with zero page errors and zero attempted application writes (`tests/live/notifications.mjs`, `bun run test:live:notifications`).
+Both real inboxes were empty; installation and live access now pass, while live delivery, deduplication, exact-run issue inspection and persisted read/unread mutations remain separate unverified outcomes without an actual authorized issue-producing run.
+Added a coordinated release build that checks the selected backend, builds the frontend with its URL, installs matching Convex functions/schema/indexes and verifies public notification contracts before the host publishes; missing functions, validator drift, mismatched targets or failed deployment stop the command (`scripts/{build-frontend,release-build}.ts`, `src/lib/release/`, `docs/RELEASING.md`).
+Recognized hosting environments reject frontend-only builds; normal local/CI checks remain available, and explicit approved release configuration plus server-only deployment credentials are required before any release call.
+Readiness and orchestration unit tests cover installation gaps, changed authorization-relevant arguments, backend mismatch, deploy failure, no retry and no provider call without approval; the real no-approval release command and hosted-frontend-only guard both stopped before a provider call (`tests/unit/{notification-readiness,coordinated-release}.test.ts`).
+Final working-tree `bun run check` passed lint, both TypeScript projects and all 909 tests across 58 files, and `bun run build` passed; a TypeScript environment-type error in the new release wrapper was corrected before these final passes.
+The isolated task-only commit candidate passed lint, both TypeScript projects and all 771 tests across 53 files; after preserving the newer grain styling, all 55 notification/topbar Chrome checks and the production build passed.
+Production hosting, credentials, production deployment and live issue execution were not configured or performed; the release documentation makes backend rollout an operator build step, without customer setup or browser-triggered deployment.
+No account membership change, worker, paid execution, telemetry report, production deployment or push was performed for this installation and release preparation.

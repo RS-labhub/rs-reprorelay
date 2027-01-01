@@ -43,6 +43,7 @@ export type WorkspaceScreenProps = {
   renderSettings?: (membership: VisibleMembership, section: TeamSection, onNavigationLockChange: (locked: boolean) => void) => ReactNode;
   renderOverview?: (membership: VisibleMembership, navigation: RecordNavigation, openTargets: () => void) => ReactNode;
   renderNotifications?: (membership: VisibleMembership, onNavigationLockChange: (locked: boolean) => void) => ReactNode;
+  renderSearch?: (membership: VisibleMembership, query: string, onDone: () => void) => ReactNode;
   initialWorkerRequestId?: string;
   renderWorker?: (memberships: VisibleMembership[], onNavigationLockChange: (locked: boolean) => void) => ReactNode;
 };

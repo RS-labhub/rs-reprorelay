@@ -28,9 +28,18 @@ Run and team deletion policy remains separate; missing, invalid or foreign relat
 
 ## Presentation and bounds
 
-An inline Notifications panel is available throughout the selected-team workspace and opens the existing exact-run view.
+The shared workspace topbar provides a compact notification bell throughout the selected-team workspace, opening a native popover with the existing exact-run view and explicit read/unread actions.
+On mobile, the bell sits directly before the navigation menu in a single header row without search; resizing preserves the notification controller and pending/uncertain write locks.
+The notification panel is capped at 320px below 768px, with at least 24px side clearance, compared with a 440px desktop cap; positioning reads the same CSS sizing values so the smaller panel stays anchored and inside the viewport.
+An exact missing notification-query function produces setup guidance rather than an access/connection diagnosis; structured membership/session denials and unknown read failures retain separate sanitized recovery messages and never expose cached items or raw provider diagnostics.
+Opening the popover does not move the overview; Escape, outside click and an explicit close control dismiss it, and an unread badge describes only the newest-50 window through the bell description.
+Long titles use a bounded preview while their full literal text remains accessible and available in run details.
 It shows the latest 50 stored notifications for the current membership and discloses when older or inaccessible entries were omitted.
 Unread counts describe only displayed entries, never the whole inbox or team.
 Read state persists across reloads and devices through Convex, without browser storage or optimistic success claims.
 Pending or uncertain state changes prevent duplicate submissions and workspace navigation; failures are sanitized and are never automatically replayed by application code.
-Email, third-party delivery, browser push, historical backfill, backend installation, live account writes and actual run execution are outside this implementation scope.
+The separately approved development installation on 2027-01-01 added both notification functions through one frozen-candidate sync, preserving all 53 existing functions and the environment files.
+Two distinct real test accounts passed three authorized personal inbox reads, including a nonowner read, one foreign-team denial, anonymous denial and both desktop/reload/mobile UI checks, with zero page errors and zero attempted application writes (`tests/live/notifications.mjs`).
+Both inboxes were empty, so actual recipient delivery, deduplication and persisted read/unread changes remain unverified against the live backend; local Convex contracts cover those behaviors synthetically.
+Hosted releases use the coordinated frontend/backend build and notification contract gate in `docs/RELEASING.md`, keeping backend installation out of the customer flow.
+Email, third-party delivery, browser push, historical backfill, live account writes and actual run execution remain outside this verified scope.

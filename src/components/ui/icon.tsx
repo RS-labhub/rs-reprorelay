@@ -7,6 +7,8 @@ const paths = {
   history: <><path d="M3 11a9 9 0 1 1 2.3 7.1M3 4v7h7" /><path d="M12 7v5l3 2" /></>,
   refresh: <><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></>,
+  bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></>,
   pencil: <><path d="m15 4 5 5M4 20l5-1L20 8a3.5 3.5 0 0 0-5-5L4 14Z" /><path d="m4 14 5 5" /></>,
   arrow: <path d="m9 5 7 7-7 7M4 12h12" />,
   arrowLeft: <path d="m11 5-7 7 7 7M4 12h16" />,

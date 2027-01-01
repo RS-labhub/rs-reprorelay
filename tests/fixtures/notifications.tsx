@@ -5,9 +5,10 @@ import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
 import type { Id } from "../../convex/_generated/dataModel";
 import { ConnectedNotifications } from "../../src/components/workspace/notifications";
+import { ConnectedSearchResults } from "../../src/components/workspace/workspace-search";
 import { WorkspaceScreen } from "../../src/components/workspace/workspace-screen";
 import { useRecordNavigation } from "../../src/components/workspace/record-navigation";
-import type { NotificationData, VisibleMembership, WorkspaceState } from "../../src/components/workspace/types";
+import type { NotificationData, RunHistoryData, TeamReports, VisibleMembership, WorkspaceState } from "../../src/components/workspace/types";
 
 const teamId = "synthetic_notification_team" as Id<"teams">;
 const otherTeamId = "synthetic_notification_other" as Id<"teams">;
@@ -15,7 +16,7 @@ const membership: VisibleMembership = { team: { _id: teamId, _creationTime: 1, n
 
 function RunDestination() {
   const navigation = useRecordNavigation();
-  return <p role="status">Exact synthetic run: {navigation?.runId ?? "none"}</p>;
+  return <><p role="status">Exact synthetic run: {navigation?.runId ?? "none"}</p><p role="status">Exact synthetic report: {navigation?.reportId ?? "none"}</p></>;
 }
 
 export function NotificationsFixture({ scenario }: { scenario: string }) {
@@ -23,12 +24,14 @@ export function NotificationsFixture({ scenario }: { scenario: string }) {
   const [subject, setSubject] = useState("user_synthetic");
   const [role, setRole] = useState<VisibleMembership["role"]>(scenario.includes("viewer") ? "viewer" : "developer");
   const [transport] = useState(() => {
-    let mode = scenario.includes("loading") ? "loading" : scenario === "notifications-error" ? "error" : "ready";
+    let mode = scenario.includes("loading") ? "loading" : scenario === "notifications-error" ? "error" : scenario === "notifications-missing" ? "missing" : scenario === "notifications-read-denied" ? "denied" : scenario === "notifications-read-unauthenticated" ? "unauthenticated" : "ready";
     let writes = 0;
+    let searchMode = scenario.includes("search-loading") ? "loading" : scenario.includes("search-error") ? "error" : "ready";
+    const searchQueries = new Set<string>();
     let lastFunction = "";
     let release: (() => void) | undefined;
     const listeners = new Set<() => void>();
-    const cache = new Map<string, NotificationData>();
+    const cache = new Map<string, unknown>();
     const entries: NotificationData["entries"] = scenario.includes("empty") ? [] : ["assertion_mismatch", "execution_failed", "cleanup_failed", "lease_expired"].map((kind, index) => ({
       id: `synthetic_notification_${index}` as Id<"notifications">, runId: `synthetic_issue_run_${index}` as Id<"runs">, kind: kind as NotificationData["entries"][number]["kind"],
       reportTitle: index === 0 && scenario.includes("long") ? "Synthetic navigation panel <script>literal text</script> with an extremely long report title and Unbroken".concat("Panel".repeat(60)) : `Synthetic panel issue ${index + 1}`,
@@ -36,9 +39,25 @@ export function NotificationsFixture({ scenario }: { scenario: string }) {
     }));
     const publish = () => { cache.clear(); for (const listener of listeners) listener(); };
     const client = {
-      watchQuery: (reference: Parameters<typeof getFunctionName>[0], args: { teamId: Id<"teams"> }) => ({
+      watchQuery: (reference: Parameters<typeof getFunctionName>[0], args: { teamId: Id<"teams">; status?: RunHistoryData["status"] }) => ({
         localQueryResult: () => {
-          if (getFunctionName(reference) !== "notifications:list") throw new Error("Unexpected synthetic notification query");
+          const name = getFunctionName(reference);
+          if (name === "reports:list" || name === "runs:history") {
+            const key = `${name}:${args.teamId}:${args.status ?? ""}`;
+            searchQueries.add(key);
+            if (searchMode === "error") throw new Error("Synthetic secret search provider payload");
+            if (searchMode === "loading") return undefined;
+            if (!cache.has(key)) {
+              const reports: TeamReports = args.teamId !== teamId || scenario.includes("search-empty") ? [] : Array.from({ length: 8 }, (_, index) => ({ _id: `synthetic_search_report_${index}` as Id<"reports">, _creationTime: index + 1, teamId: scenario.includes("search-foreign-report") ? otherTeamId : teamId, targetId: "synthetic_search_target" as Id<"targets">, title: index === 0 && scenario.includes("long") ? "Synthetic panel <script>literal search</script> ".concat("Unbroken".repeat(45)) : `Synthetic panel report ${index + 1}`, description: "Synthetic report", createdBy: "user_synthetic" }));
+              const history: RunHistoryData = { teamId: scenario.includes("search-foreign-run") ? otherTeamId : args.teamId, status: args.status!, hasMore: true, entries: args.teamId !== teamId || scenario.includes("search-empty") ? [] : [{ runId: `synthetic_search_run_${args.status}` as Id<"runs">, teamId: args.teamId, status: args.status as RunHistoryData["entries"][number]["status"], reportTitle: `Synthetic panel run ${args.status}`, targetName: "Synthetic navigation app", targetOrigin: "https://example.test", requestedAt: Date.UTC(2027, 0, 1) + (args.status === "running" ? 100 : 0), completedAt: null, observationKind: "not_recorded" }] };
+              if (scenario.includes("search-wrong-status")) { history.status = "completed"; history.entries = history.entries.map(entry => ({ ...entry, status: "completed" })); }
+              cache.set(key, name === "reports:list" ? reports : history);
+            }
+            return cache.get(key);
+          }
+          if (name !== "notifications:list") throw new Error("Unexpected synthetic notification query");
+          if (mode === "missing") throw new Error("Could not find public function for 'notifications:list'. Synthetic private notification diagnostic.");
+          if (mode === "denied" || mode === "unauthenticated") throw new ConvexError(mode === "denied" ? "FORBIDDEN" : "UNAUTHENTICATED");
           if (mode === "error") throw new Error("Synthetic raw provider details must remain private");
           if (mode === "loading") return undefined;
           if (!cache.has(args.teamId)) cache.set(args.teamId, { teamId: scenario === "notifications-foreign" ? otherTeamId : args.teamId, entries: args.teamId === teamId ? entries.map(item => ({ ...item })) : [], hasMore: scenario.includes("partial"), omitted: scenario.includes("omitted") });
@@ -57,14 +76,16 @@ export function NotificationsFixture({ scenario }: { scenario: string }) {
         item.read = args.read; publish(); return null;
       },
     } as unknown as ConvexReactClient;
-    return { client, count: () => writes, last: () => lastFunction, release: () => release?.(), change: (value: string) => { mode = value; publish(); } };
+    return { client, count: () => writes, searches: () => searchQueries.size, last: () => lastFunction, release: () => release?.(), change: (value: string) => { mode = value; publish(); }, failSearch: () => { searchMode = "error"; publish(); } };
   });
   const [, refresh] = useState(0);
   const state: WorkspaceState = access === "removed" ? { kind: "ready", memberships: [] } : access === "offline" ? { kind: "unavailable" } : access === "signed_out" ? { kind: "signed_out" } : { kind: "ready", memberships: [{ ...membership, role }, { team: { ...membership.team, _id: otherTeamId, name: "Synthetic other team" }, role: "viewer" }] };
   return <ConvexProvider client={transport.client}>
     <div className="fixture-controls" aria-label="Synthetic notification controls">
+      <button onClick={() => transport.change("missing")}>Simulate missing notification function</button><button onClick={() => transport.change("ready")}>Restore notification reads</button>
+      <button onClick={() => transport.failSearch()}>Fail search query</button><output aria-label="Search query count">{transport.searches()}</output>
       <button onClick={() => setAccess("removed")}>Remove membership</button><button onClick={() => setAccess("offline")}>Lose connection</button><button onClick={() => setAccess("signed_out")}>End session</button><button onClick={() => setRole("viewer")}>Become viewer</button><button onClick={() => setSubject("user_other")}>Change account</button><button onClick={() => transport.change("error")}>Fail notification query</button><button onClick={() => { transport.release(); refresh(value => value + 1); }}>Resolve notification save</button><button onClick={() => refresh(value => value + 1)}>Inspect write count</button><output aria-label="Notification writes">{transport.count()}</output><output aria-label="Last notification write">{transport.last()}</output>
     </div>
-    <WorkspaceScreen currentSubject={subject} state={state} initialLocation={{ team: teamId, section: "overview" }} renderNotifications={(member, lock) => <ConnectedNotifications membership={member} onNavigationLockChange={lock} />} renderSettings={() => <RunDestination />} />
+    <WorkspaceScreen currentSubject={subject} state={state} initialLocation={{ team: teamId, section: "overview" }} renderSearch={(member, query, onDone) => <ConnectedSearchResults membership={member} query={query} onDone={onDone} />} renderNotifications={(member, lock) => <ConnectedNotifications membership={member} onNavigationLockChange={lock} />} renderSettings={() => <RunDestination />} />
   </ConvexProvider>;
 }

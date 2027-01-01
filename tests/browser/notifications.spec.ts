@@ -17,6 +17,8 @@ test("private notifications show distinct issues and open the exact run without 
   await inbox.getByRole("link", { name: "Inspect run for Synthetic panel issue 2" }).click();
   await expect(page).toHaveURL(/tab=runs&run=synthetic_issue_run_1/);
   await expect(page.getByText("Exact synthetic run: synthetic_issue_run_1", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "Notifications", exact: true }).click();
   await expect(inbox.getByText("3 unread in latest 50", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Inspect write count" }).click();
   await expect(page.getByLabel("Notification writes", { exact: true })).toHaveText("0");
@@ -36,7 +38,7 @@ test("viewers can explicitly mark their own items read and unread", async ({ pag
   await expect(page.getByLabel("Last notification write")).toHaveText("notifications:setRead");
 });
 
-for (const [scenario, message] of [["notifications-empty", "No issue notifications yet."], ["notifications-empty-partial", "Older notifications are outside this window"], ["notifications-empty-omitted", "Some entries are unavailable"], ["notifications-loading", "Loading your notifications"], ["notifications-error", "Notifications are hidden"], ["notifications-foreign", "Notifications are hidden"]]) {
+for (const [scenario, message] of [["notifications-empty", "No issue notifications yet."], ["notifications-empty-partial", "Older notifications are outside this window"], ["notifications-empty-omitted", "Some entries are unavailable"], ["notifications-loading", "Loading your notifications"], ["notifications-error", "Notifications could not be loaded"], ["notifications-foreign", "Notifications are hidden"]]) {
   test(`notification state ${scenario} gives honest context`, async ({ page }) => {
     await open(page, scenario);
     const inbox = page.getByRole("region", { name: "Your notifications", exact: true });
@@ -76,6 +78,67 @@ test("switching teams clears the prior inbox and its expanded state", async ({ p
   await expect(page.getByRole("listitem")).toHaveCount(0);
 });
 
+test("missing notification functions identify setup without inventing an access or connection failure", async ({ page }) => {
+  await open(page, "notifications-missing");
+  const inbox = page.getByRole("region", { name: "Your notifications", exact: true });
+  await expect(inbox.getByRole("status").first()).toHaveText("Notification setup required");
+  await expect(inbox.getByRole("alert")).toHaveText("Notifications are not set up yet. Ask your workspace operator to finish setup. Reloading will not complete setup.");
+  await expect(inbox.getByRole("listitem")).toHaveCount(0);
+  await expect(inbox.getByText("0 unread in latest 50", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Synthetic private notification diagnostic|Could not find public function/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Inspect write count" }).click();
+  await expect(page.getByLabel("Notification writes", { exact: true })).toHaveText("0");
+});
+
+for (const scenario of ["notifications-read-denied", "notifications-read-unauthenticated"]) {
+  test(`${scenario} retains access recovery without suggesting setup`, async ({ page }) => {
+    await open(page, scenario);
+    const inbox = page.getByRole("region", { name: "Your notifications", exact: true });
+    await expect(inbox.getByRole("alert")).toContainText("your access could not be confirmed");
+    await expect(inbox.getByRole("alert")).toContainText("check your membership");
+    await expect(inbox.getByText("Notification setup required", { exact: true })).toHaveCount(0);
+    await expect(inbox.getByRole("listitem")).toHaveCount(0);
+  });
+}
+
+test("a missing function hides previous notifications and a recovered read restores only current items", async ({ page }) => {
+  await open(page);
+  const inbox = page.getByRole("region", { name: "Your notifications", exact: true });
+  await expect(inbox.getByRole("listitem")).toHaveCount(4);
+  await page.getByRole("button", { name: "Simulate missing notification function" }).evaluate((element: HTMLButtonElement) => element.click());
+  await expect(inbox.getByRole("alert")).toContainText("not set up yet");
+  await expect(inbox.getByRole("listitem")).toHaveCount(0);
+  await expect(inbox.getByRole("link", { name: /Inspect run for/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Restore notification reads" }).evaluate((element: HTMLButtonElement) => element.click());
+  await expect(inbox.getByRole("alert")).toHaveCount(0);
+  await expect(inbox.getByRole("listitem")).toHaveCount(4);
+  await expect(inbox.getByText("3 unread in latest 50", { exact: true })).toBeVisible();
+});
+
+test("mobile notifications are narrower than desktop and remain aligned inside the viewport", async ({ page }) => {
+  await mkdir("artifacts/notification-setup-review", { recursive: true });
+  let desktopWidth = 0;
+  for (const width of [1440, 767, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${base}?scenario=notifications-missing`);
+    await page.addStyleTag({ content: ".fixture-controls { display: none; }" });
+    await page.getByRole("button", { name: "Notifications", exact: true }).click();
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+      const bounds = (await page.locator(".notification-content").boundingBox())!;
+      if (width === 1440) { desktopWidth = bounds.width; expect(desktopWidth).toBe(440); }
+      else {
+        expect(bounds.width).toBeLessThan(desktopWidth);
+        expect(bounds.width).toBeLessThanOrEqual(320);
+        expect(bounds.x).toBeGreaterThanOrEqual(24);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 24);
+      }
+      await expect(page.locator(".notification-content").getByRole("alert")).toContainText("not set up yet");
+      await page.screenshot({ path: `artifacts/notification-setup-review/${theme}-${width}.png`, fullPage: true, animations: "disabled" });
+    }
+  }
+});
+
 test("pending saves lock navigation, cannot submit twice and discard late success after access loss", async ({ page }) => {
   await open(page, "notifications-pending");
   const mark = page.getByRole("button", { name: "Mark Synthetic panel issue 1 read", exact: true });
@@ -102,7 +165,10 @@ for (const kind of ["denied", "uncertain"]) {
     await page.getByRole("button", { name: "Inspect write count" }).click();
     await expect(page.getByLabel("Notification writes", { exact: true })).toHaveText("1");
     if (kind === "denied") await expect(page.getByRole("heading", { name: "Synthetic panel issue 1", exact: true })).toHaveCount(0);
-    else await expect(page.getByRole("button", { name: "Mark Synthetic panel issue 1 read", exact: true })).toBeDisabled();
+    else {
+      await page.getByRole("button", { name: "Notifications", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Mark Synthetic panel issue 1 read", exact: true })).toBeDisabled();
+    }
   });
 }
 
@@ -117,7 +183,7 @@ test("both themes preserve keyboard access, literal text, contrast and narrow la
       await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
       const toggle = page.getByRole("button", { name: "Notifications", exact: true });
       await toggle.focus(); await page.keyboard.press("Enter");
-      await expect(toggle).toBeFocused();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
       const inbox = page.getByRole("region", { name: "Your notifications", exact: true });
       await expect(inbox.getByRole("heading", { level: 3 }).first()).toContainText("<script>literal text</script>");
       await expect(inbox.locator("script")).toHaveCount(0);
