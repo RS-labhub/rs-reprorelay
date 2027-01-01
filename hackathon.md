@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T12:53:02Z
+- **Last updated:** 2027-01-01T13:38:41Z
 
 ## Partner evidence
 
@@ -816,3 +816,11 @@ Fresh validation passed lint, both TypeScript projects and 922 unit/Convex tests
 The first sandboxed browser launcher stalled before tests started and was stopped; the separately scoped loopback/Chrome run passed, without touching the existing port-3000 application process.
 Updated DESIGN.md, PRODUCT.md, TODO.md and this log, keeping immediate sanitized diagnostic errors, explicitly bounded reload behavior, stored-run failure reporting, automatic dispatch and in-app playback unchecked.
 The generated public recorder bundle is removed after validation, and the actual recording, private session references and credentials remain outside Git; no additional paid session, live account/backend mutation, deployment, session upload or push occurred in this commit preparation.
+
+### 2027-01-01 - working tree: recorder installation review and Edge acceptance
+
+Prepared an inert two-file DocManager installation proposal with a public synthetic click fixture and target-hosted HTTPS recorder, without changing target authentication or publishing files (`docs/CAPTURE-LIVE-ACCEPTANCE.md`).
+The sanitized read-only preflight confirmed local app health, the matching development backend and all five original capture functions absent; a frozen committed backend preserves all 55 installed function contracts and adds exactly those five functions (`tests/live/capture-preflight.ts`).
+All 107 original focused capture contracts, all 30 synthetic Microsoft Edge recorder checks, focused lint/strict TypeScript and the frozen backend's Convex typecheck passed; the target patch passed applicability checking, and representative synthetic desktop/mobile renders were reviewed.
+Repository-wide check and build stopped on concurrent unfinished diagnostic, capture-history and worker TypeScript changes; those edits were preserved, and this evidence does not complete live recorder acceptance.
+Updated TODO 201 with the remaining approval and execution scope; no sign-in, application write, backend sync, target installation/publication, worker, paid browser, commit or push occurred.

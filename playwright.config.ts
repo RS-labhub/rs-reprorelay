@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: "tests/browser",
   fullyParallel: true,
   timeout: 30000,
-  use: { headless: true, channel: process.env.REPRORELAY_BROWSER_CHANNEL === "chrome" ? "chrome" : undefined },
+  use: { headless: true, channel: ["chrome", "msedge"].includes(process.env.REPRORELAY_BROWSER_CHANNEL ?? "") ? process.env.REPRORELAY_BROWSER_CHANNEL : undefined },
   webServer: [
     { command: "node scripts/fixture-server.mjs", url: "http://127.0.0.1:3100/buggy", reuseExistingServer: false },
     { command: "bun run start --port 3101", url: "http://127.0.0.1:3101/api/health", reuseExistingServer: false, env: { REPRORELAY_ENABLE_WORKER_BROKER: "false", REPRORELAY_ENABLE_ANCHOR: "false" } },
