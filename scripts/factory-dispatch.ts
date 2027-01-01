@@ -14,13 +14,8 @@ async function main() {
       console.log(`Open Worker pairing: ${approvalUrl}`);
       console.log(`Review automatic dispatch for at most ${policy.maxRuns} paid browser sessions, each capped at three minutes, within this session's ten-minute maximum access window. Only independently approved plans in the explicitly selected team are eligible.`);
     }, controller.signal, undefined, policy);
-    const [{ mastra }, { runWithAnchor }] = await Promise.all([import("../src/mastra"), import("../src/lib/factory/browser-runner")]);
-    const count = await dispatchApprovedRuns(client, policy, paired.expiresAt, async plan => {
-      const workflow = await mastra.getWorkflow("reproductionWorkflow").createRun();
-      const planned = await workflow.start({ inputData: plan });
-      if (planned.status !== "success") throw new WorkerError("INVALID_STATE");
-      return planned.result;
-    }, (plan, outputDir, signal, cleanup, lifecycle) => runWithAnchor(plan, outputDir, signal, cleanup, lifecycle), controller.signal);
+    const [{ validateApprovedPlan }, { runWithAnchor }] = await Promise.all([import("../src/mastra/invoke"), import("../src/lib/factory/browser-runner")]);
+    const count = await dispatchApprovedRuns(client, policy, paired.expiresAt, validateApprovedPlan, (plan, outputDir, signal, cleanup, lifecycle) => runWithAnchor(plan, outputDir, signal, cleanup, lifecycle), controller.signal);
     console.log(`Dispatch stopped after ${count} confirmed completed runs. Inspect recorded outcomes in Factory or Runs.`);
   } finally {
     process.removeListener("SIGINT", interrupt); process.removeListener("SIGTERM", interrupt);

@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { VIDEO_CHUNK_BYTES } from "../domain/replay-video";
 import { resultSchema } from "../domain/plan";
 import { sessionUpdateSchema } from "../domain/session-recovery";
 import { dispatchPolicySchema, executionStageSchema } from "../domain/dispatch";
 import { bounded, localWorkerOrigin, teamIdSchema, WorkerError, workerFailureSchema, workerIdSchema, workerSecretSchema } from "../domain/worker";
 import type { WorkerBroker, WorkerSession } from "./worker-broker";
+import { VIDEO_CHUNK_BYTES } from "../domain/replay-video";
 
 type Environment = Record<string, string | undefined>;
 const emptySchema = z.object({}).strict();
@@ -121,7 +121,6 @@ export async function handleWorkerCli(request: Request, action: string, broker: 
         if (env.REPRORELAY_ENABLE_REPLAY_VIDEO !== "true" || env.REPRORELAY_ENABLE_ANCHOR !== "true") throw new WorkerError("DISABLED");
         await broker.videoOperation(secret, action === "video-begin" ? "begin" : "finish"); break;
       }
-      case "session": await broker.session(secret, z.object({ update: sessionUpdateSchema }).strict().parse(body).update); break;
       case "complete": await broker.complete(secret, z.object({ result: resultSchema }).strict().parse(body).result); break;
       case "session": await broker.session(secret, z.object({ update: sessionUpdateSchema }).strict().parse(body).update); break;
       case "dispatch": emptySchema.parse(body); if (env.REPRORELAY_ENABLE_ANCHOR !== "true") throw new WorkerError("DISABLED"); await broker.startDispatch(secret); break;

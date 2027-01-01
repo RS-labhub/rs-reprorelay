@@ -29,6 +29,7 @@
     "check": "bun run lint && bun run typecheck && bun run test",
     "connections": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/check-connections.ts",
     "factory:once": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/factory-once.ts",
+    "factory:dispatch": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/factory-dispatch.ts",
     "test:browser": "playwright test",
     "test:live:rename": "node --env-file-if-exists=.env --env-file-if-exists=.env.local tests/live/team-rename.mjs",
     "test:live:history": "node --env-file-if-exists=.env --env-file-if-exists=.env.local tests/live/run-history.mjs",
@@ -38,7 +39,6 @@
     "test:live:notifications:delivery": "bun tests/live/notifications.mjs --delivery",
     "test:live:workflow-readiness": "bun tests/live/workflow-readiness.ts",
     "test:pipeline": "vitest run --config vitest.pipeline.config.ts",
-    "factory:dispatch": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/factory-dispatch.ts",
     "artifact:deliver": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/artifact-deliver.ts"
   },
   "dependencies": {
