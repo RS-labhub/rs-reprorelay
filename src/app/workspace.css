@@ -784,6 +784,14 @@ body:has(.settings-dialog[open]) { overflow: hidden; }
 .plan-announcement:empty { display: none; }
 .plan-editor-form { margin-top: 20px; }
 .plan-editor-form > fieldset > .field { max-width: 680px; }
+.capture-screen, .capture-setup, .capture-review, .capture-status, .capture-saved { display: grid; gap: 20px; min-width: 0; }
+.capture-screen { padding-block: 24px; }
+.capture-screen p { max-width: 75ch; }
+.capture-screen h4 { margin: 0; font-size: 15px; }
+.capture-announcement:empty { display: none; }
+.capture-installation { border-top: 1px solid var(--border); padding-top: 20px; min-width: 0; }
+.capture-installation > :not(summary) { margin-top: 16px; }
+.capture-installation pre { margin-inline: 0; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 var(--font-technical); background: var(--surface-subtle); border: 1px solid var(--border); border-radius: var(--radius-control); padding: 12px; }
 .plan-editor-steps, .plan-preview-steps, .stored-plans { list-style: none; margin: 0; padding: 0; }
 .plan-editor-step { display: grid; gap: 20px; padding-block: 24px; border-top: 1px solid var(--border); }
 .plan-step-toolbar, .plan-order-actions, .plan-editor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }

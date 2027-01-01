@@ -13,6 +13,7 @@ import type {
   FilterApi,
   FunctionReference,
 } from "convex/server";
+import type * as captures from "../captures.js";
 import type * as evidence from "../evidence.js";
 import type * as invitations from "../invitations.js";
 import type * as lib_auth from "../lib/auth.js";
@@ -36,6 +37,7 @@ import type * as verification from "../verification.js";
  * ```
  */
 declare const fullApi: ApiFromModules<{
+  captures: typeof captures;
   evidence: typeof evidence;
   invitations: typeof invitations;
   "lib/auth": typeof lib_auth;

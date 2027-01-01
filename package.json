@@ -12,6 +12,8 @@
     "opencode:tracked": "REPRORELAY_ENTIRE_OPENCODE_CAPTURE=1 opencode --standalone",
     "entire:codex-hook": "bun $npm_package_json/../src/lib/integrations/entire-codex.ts",
     "build": "bun scripts/build-frontend.ts",
+    "release:build": "bun scripts/release-build.ts",
+    "recorder:build": "bun scripts/build-recorder.mjs",
     "start": "next start --hostname 127.0.0.1",
     "convex:dev": "convex dev",
     "convex:local": "convex deployment select local && convex dev",
@@ -27,9 +29,8 @@
     "test:browser": "playwright test",
     "test:live:rename": "node --env-file-if-exists=.env --env-file-if-exists=.env.local tests/live/team-rename.mjs",
     "test:live:history": "node --env-file-if-exists=.env --env-file-if-exists=.env.local tests/live/run-history.mjs",
-    "test:pipeline": "vitest run --config vitest.pipeline.config.ts",
-    "release:build": "bun scripts/release-build.ts",
-    "test:live:notifications": "node --env-file-if-exists=.env --env-file-if-exists=.env.local tests/live/notifications.mjs"
+    "test:live:notifications": "node --env-file-if-exists=.env --env-file-if-exists=.env.local tests/live/notifications.mjs",
+    "test:pipeline": "vitest run --config vitest.pipeline.config.ts"
   },
   "dependencies": {
     "@mastra/core": "^1.91.0",

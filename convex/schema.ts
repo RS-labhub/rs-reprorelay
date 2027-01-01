@@ -19,11 +19,17 @@ export default defineSchema({
     .index("by_subject_retained", ["subject", "retainedForDeletion"])
     .index("by_team_subject", ["teamId", "subject"])
     .index("by_team_role", ["teamId", "role"]),
-  targets: defineTable({ teamId: v.id("teams"), name: v.string(), origin: v.string(), enabled: v.boolean(), createdBy: v.string() })
+  targets: defineTable({ teamId: v.id("teams"), name: v.string(), origin: v.string(), enabled: v.boolean(), createdBy: v.string(), captureEnabled: v.optional(v.boolean()) })
     .index("by_team", ["teamId"])
     .index("by_team_origin", ["teamId", "origin"]),
   reports: defineTable({ teamId: v.id("teams"), targetId: v.id("targets"), title: v.string(), description: v.string(), createdBy: v.string() })
     .index("by_team", ["teamId"]),
+  captures: defineTable({
+    teamId: v.id("teams"), reportId: v.id("reports"), targetId: v.id("targets"),
+    uploaderMembershipId: v.id("memberships"), requestId: v.string(), createdAt: v.number(),
+    state: v.union(v.literal("quarantined"), v.literal("deleted")), plan: v.optional(plan),
+    expiresAt: v.number(), deletedAt: v.optional(v.number()), deletionReason: v.optional(v.union(v.literal("manual"), v.literal("expired"))),
+  }).index("by_team_report", ["teamId", "reportId"]).index("by_team_request", ["teamId", "requestId"]),
   runs: defineTable({
     teamId: v.id("teams"), reportId: v.id("reports"), targetId: v.id("targets"),
     plan, status: runStatus, requestedBy: v.string(),

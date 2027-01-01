@@ -159,9 +159,9 @@ export const events = query({
   },
 });
 
-type DeletionBlocker = "members" | "targets" | "reports" | "runs" | "evidence" | "proposals" | "invitations";
+type DeletionBlocker = "members" | "targets" | "reports" | "runs" | "evidence" | "proposals" | "invitations" | "captures";
 async function deletionBlockers(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">, membershipId: Id<"memberships">): Promise<DeletionBlocker[]> {
-  const [members, target, report, run, evidence, proposal, invitation] = await Promise.all([
+  const [members, target, report, run, evidence, proposal, invitation, capture] = await Promise.all([
     ctx.db.query("memberships").withIndex("by_team_subject", q => q.eq("teamId", teamId)).take(2),
     ctx.db.query("targets").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
     ctx.db.query("reports").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
@@ -169,6 +169,7 @@ async function deletionBlockers(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">
     ctx.db.query("evidence").withIndex("by_team_run", q => q.eq("teamId", teamId)).first(),
     ctx.db.query("patchProposals").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
     ctx.db.query("invitations").withIndex("by_team", q => q.eq("teamId", teamId)).first(),
+    ctx.db.query("captures").withIndex("by_team_report", q => q.eq("teamId", teamId)).first(),
   ]);
   const blockers: DeletionBlocker[] = [];
   if (members.length !== 1 || members[0]._id !== membershipId) blockers.push("members");
@@ -178,6 +179,7 @@ async function deletionBlockers(ctx: QueryCtx | MutationCtx, teamId: Id<"teams">
   if (evidence) blockers.push("evidence");
   if (proposal) blockers.push("proposals");
   if (invitation) blockers.push("invitations");
+  if (capture) blockers.push("captures");
   return blockers;
 }
 

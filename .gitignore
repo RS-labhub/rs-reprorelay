@@ -9,6 +9,7 @@ playwright-report/
 .env*
 !.env.example
 artifacts/
+/public/reprorelay-recorder-v1.js
 /docs/
 .convex/
 .impeccable/config.local.json

@@ -11,6 +11,7 @@ export type DeletionContext = FunctionReturnType<typeof api.teams.deletionContex
 export type DeleteTeamAction = (input: Omit<FunctionArgs<typeof api.teams.deleteEmpty>, "teamId">) => Promise<unknown>;
 export type TeamDeletion = { kind: "loading" | "error" } | { kind: "ready"; context: DeletionContext; remove: DeleteTeamAction };
 const blockers: Record<DeletionContext["blockers"][number], string> = {
+  captures: "Session captures (including retained lifecycle records)",
   members: "Other memberships", targets: "Targets (including disabled targets)", reports: "Reports", runs: "Runs in any lifecycle state", evidence: "Evidence metadata or files (including deleted records)", proposals: "Patch proposals", invitations: "Invitations (including expired, consumed or revoked links)",
 };
 

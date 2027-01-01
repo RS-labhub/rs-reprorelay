@@ -4,6 +4,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConvexError } from "convex/values";
 
 const messages: Record<string, string> = {
+  CAPTURE_INSTALLATION_REQUIRED: "Confirm installation on an enabled authorized test app before enabling capture.",
+  CAPTURE_CONSENT_REQUIRED: "Explicit capture consent is required. Start a new consented capture.",
+  INVALID_CAPTURE_REVIEW: "Review the captured steps and add a valid expected outcome before saving.",
   DELETION_REVIEW_REQUIRED: "Review the empty-team deletion and retained audit history before confirming.",
   DELETION_NAME_REQUIRED: "Type the exact current team name before confirming deletion.",
   TEAM_NOT_EMPTY: "This team is no longer empty. Reload and inspect its retained records. Nothing was deleted and no automatic retry was made.",
