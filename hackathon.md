@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T09:07:08Z
+- **Last updated:** 2027-01-01T09:34:53Z
 
 ## Partner evidence
 
@@ -609,3 +609,13 @@ Copying preserves the empty confirmation form, resets feedback on reopening and 
 Reviewed both-theme desktop/mobile renders; the scoped layout scan returned no findings, `bun run check` passed all 856 tests across 54 files, lint and both TypeScript projects, and `bun run build` passed.
 Updated the design guidance and checklist; no real team deletion, backend change, deployment or commit occurred.
 The separately isolated seven-file commit candidate passed `bun run check` (lint, both TypeScript projects and 718 tests across 49 files), `bun run build` and all 76 selected synthetic Chrome deletion/departure/settings checks, without the unrelated working-tree or staged changes.
+
+### 2027-01-01 - working tree: local account acceptance and recovery
+
+Both configured test accounts passed normal email/password sign-in, real widget loading and returning-membership entry; automated checks also passed profile-name persistence/restoration, password change/restoration, targeted remote revocation, cross-tab sign-out, protected navigation and independent-account isolation (`tests/live/account-session.mjs`).
+Earlier live checks exposed stale provider revocation and development-mode invitation-fragment loss; the working-tree fixes check the actual WorkOS session with a bounded request and capture the initial invitation fragment once, with focused contracts and browser regressions (`src/app/account/session/route.ts`, `src/components/workspace/join-invitation.tsx`).
+The operator subsequently confirmed fresh registration, verification/resend, no-team onboarding, Magic Auth after enabling it, verified email change, expired-invitation denial and natural session expiration; Google and password reset also have current operator confirmations, while GitHub retains its prior local confirmation (`TODO.md`).
+The requested verification-button fix uses the WorkOS high-contrast primary variant, preserving pending and empty disabled states; only the handled invitation-unavailable inspect/accept diagnostic becomes a fixed informational notice, with other authorization and runtime errors preserved (`src/app/account/widgets.tsx`, `src/components/convex-provider.tsx`, `src/lib/ui/convex-logger.ts`).
+Validation passed lint, both TypeScript projects, all 881 tests across 56 files and the production build; all 35 selected Chrome widget/invitation checks have passing evidence, including four final verification-state reruns after correcting test locators for the provider email label and loading state.
+Current light/dark desktop/mobile button captures received inline visual review, and the design detector reported no findings on the changed components; MFA and passkeys stay disabled and excluded by the operator, with hosted acceptance and deletion-policy review still open.
+No backend sync, new live account mutation, worker, paid execution, deployment or external reporting was performed for the two follow-up fixes; operator-reported checks remain distinct from automated execution.
