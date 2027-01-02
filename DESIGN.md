@@ -44,6 +44,12 @@ typography:
     fontWeight: 600
     lineHeight: 1.4
     letterSpacing: "-0.01em"
+  record-title:
+    fontFamily: "'Hanken Grotesk', sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 600
+    lineHeight: 1.3
+    letterSpacing: "-0.02em"
   body:
     fontFamily: "'Hanken Grotesk', sans-serif"
     fontSize: "0.9375rem"
@@ -107,6 +113,23 @@ Rotation previews first-name, last-name, word and random variations; Use full na
 Keep the sidebar on the saved face until saving succeeds, and require reload after an unconfirmed change.
 At compact widths, place the picture above the controls and wrap the actions without horizontal overflow.
 Retain the existing neutral surfaces, typography and grain texture throughout the account experience.
+
+## Report detail hierarchy
+
+Report details preserve the approved Evidence Workspace direction and lead with the actual bug title and description, followed by compact target, origin and reported-date metadata.
+Omit Back to reports as requested on 2027-01-02; the Reports navigation item returns to the list, while unsaved report forms retain Discard draft.
+Use the 24px record-title step for the saved bug title so it leads supporting section headings without competing with the workspace page title.
+Keep the complete report identifier in a native disclosure, and provide in-page links to the reproduction plan, saved sessions and run requests.
+Group Record session with a short explanation, keep manual plan entry before session history, and disclose supported-step limits on demand.
+Within plan entry, show the path and ordered actions before optional replay-video consent, preserving all privacy attestations and approval requirements.
+Run requests expose status, date and Open run together, with saved plan details available on demand; lifecycle status alone never establishes a verified fix.
+At narrow widths, metadata and action groups wrap in document order and all controls remain reachable by keyboard.
+Missing capture functions, denied queries and disconnected capture transport discard local capture state and expose Back to report without showing provider payloads.
+Place Edit report beside the bug title for developers, admins and owners; it opens labeled title and description fields inline with Save changes and Cancel editing.
+Use the existing report form controls, bounds and literal-text rendering; a changed report snapshot disposes obsolete edit and deletion review state.
+Place Delete report after run requests, using the shared destructive confirmation dialog, initially focused on Keep unchanged.
+The user selected deletion only when no runs or saved sessions are linked on 2027-01-02; explain unavailable deletion while retaining Edit report, and count retained session/video history as a link.
+After confirmed deletion, return to the existing Reports list and focus its heading without reintroducing Back to reports.
 
 ## Product-name lockup
 

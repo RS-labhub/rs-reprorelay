@@ -1,7 +1,7 @@
 "use client";
 
 import { Component, type ReactNode } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery, useQuery_experimental } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { ReportsSection, type ReportActionState } from "./reports-section";
@@ -25,11 +25,15 @@ function ReportsData({ membership, onNavigationLockChange }: { membership: Visib
   const reports = useQuery(api.reports.list, { teamId });
   const targets = useQuery(api.targets.list, { teamId });
   const createReport = useMutation(api.reports.create);
-  return <ReportsSection membership={membership} reports={reports} targets={targets} onNavigationLockChange={onNavigationLockChange} createReport={(input) => createReport({ teamId, ...input })} renderReport={(reportId, action) => <ReportData key={reportId} membership={membership} targets={targets ?? []} reportId={reportId} action={action} />} />;
+  return <ReportsSection membership={membership} reports={reports} targets={targets} onNavigationLockChange={onNavigationLockChange} createReport={(input) => createReport({ teamId, ...input })} renderReport={(reportId, action, onDeleted) => <ReportData key={reportId} membership={membership} targets={targets ?? []} reportId={reportId} action={action} onDeleted={onDeleted} />} />;
 }
 
-function ReportData({ membership, targets, reportId, action }: { membership: VisibleMembership; targets: TeamTargets; reportId: Id<"reports">; action: ReportActionState }) {
-  const data = useQuery(api.reports.get, { reportId });
+function ReportData({ membership, targets, reportId, action, onDeleted }: { membership: VisibleMembership; targets: TeamTargets; reportId: Id<"reports">; action: ReportActionState; onDeleted: () => void }) {
+  const result = useQuery_experimental({ query: api.reports.get, args: { reportId }, throwOnError: false });
+  const data = result.status === "success" ? result.data : undefined;
   const requestPlan = useMutation(api.runs.request);
-  return <ReportDetail membership={membership} expectedReportId={reportId} targets={targets} data={data} action={action} requestPlan={(input) => requestPlan(input)} sessionHistory={<ConnectedCaptureHistory membership={membership} reportId={reportId} action={action} />} renderCapture={(onBack) => <ConnectedCapture teamId={membership.team._id} reportId={reportId} reportTitle={data?.report.title ?? "Saved report"} action={action} onBack={onBack} />} />;
+  const updateReport = useMutation(api.reports.update);
+  const deleteReport = useMutation(api.reports.remove);
+  if (result.status === "error") return <p role="alert">This report or your access is no longer available. Open Reports from navigation to inspect the current list.</p>;
+  return <ReportDetail membership={membership} expectedReportId={reportId} targets={targets} data={data} action={action} updateReport={input => updateReport(input)} deleteReport={input => deleteReport(input)} onDeleted={onDeleted} requestPlan={(input) => requestPlan(input)} sessionHistory={<ConnectedCaptureHistory membership={membership} reportId={reportId} action={action} />} renderCapture={(onBack) => <ConnectedCapture teamId={membership.team._id} reportId={reportId} reportTitle={data?.report.title ?? "Saved report"} action={action} onBack={onBack} />} />;
 }

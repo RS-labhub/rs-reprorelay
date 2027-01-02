@@ -4,6 +4,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConvexError } from "convex/values";
 
 const messages: Record<string, string> = {
+  REPORT_CHANGED: "This report changed after you opened it. Reload and review its current text before saving or deleting. No change was repeated.",
+  REPORT_HAS_HISTORY: "This report has linked runs or saved sessions and cannot be deleted. Its history is preserved. You can still edit its title and description.",
+  REPORT_DELETION_REVIEW_REQUIRED: "Review this report and confirm deletion before continuing.",
   CAPTURE_CHANGED: "This session changed after review. Previous steps are hidden. Reload and inspect the current attachment before another action.",
   CAPTURE_EXPIRED: "This session's seven-day access deadline passed. Previous steps are hidden. Reload to inspect its retention status.",
   CAPTURE_UNAVAILABLE: "This session's content is unavailable or deleted. Previous steps are hidden. Reload to check the current history.",
@@ -68,7 +71,7 @@ export function useSettingsAction(onNavigationLockChange?: (locked: boolean) => 
       const code = error instanceof ConvexError && typeof error.data === "string" ? error.data : "";
       const denied = code === "FORBIDDEN" || code === "UNAUTHENTICATED";
       const known = Object.hasOwn(overrideMessages, code) ? overrideMessages[code] : Object.hasOwn(messages, code) ? messages[code] : undefined;
-      blocked = denied || !known || ["TEAM_NOT_EMPTY", "TEAM_DELETED", "TEAM_CHANGED", "INVITATION_UNAVAILABLE", "INVALID_INVITATION", "ALREADY_MEMBER", "NOT_FOUND", "TARGET_DISABLED", "INVALID_STATE", "INDEPENDENT_APPROVAL_REQUIRED", "INDEPENDENT_REVIEW_REQUIRED", "EVIDENCE_EXPIRED", "EVIDENCE_UNAVAILABLE", "EVIDENCE_LIMIT", "INVALID_RUN_CONTEXT", "TERMINAL_RUN_REQUIRED", "INVALID_PROPOSAL_CONTEXT", "INVALID_PROPOSAL_RECORD", "PROPOSAL_CHANGED", "CAPTURE_CHANGED", "CAPTURE_EXPIRED", "CAPTURE_UNAVAILABLE", "CAPTURE_NOT_SHARED", "VERIFICATION_CHANGED", "INVALID_VERIFICATION_CONTEXT"].includes(code);
+      blocked = denied || !known || ["REPORT_CHANGED", "TEAM_NOT_EMPTY", "TEAM_DELETED", "TEAM_CHANGED", "INVITATION_UNAVAILABLE", "INVALID_INVITATION", "ALREADY_MEMBER", "NOT_FOUND", "TARGET_DISABLED", "INVALID_STATE", "INDEPENDENT_APPROVAL_REQUIRED", "INDEPENDENT_REVIEW_REQUIRED", "EVIDENCE_EXPIRED", "EVIDENCE_UNAVAILABLE", "EVIDENCE_LIMIT", "INVALID_RUN_CONTEXT", "TERMINAL_RUN_REQUIRED", "INVALID_PROPOSAL_CONTEXT", "INVALID_PROPOSAL_RECORD", "PROPOSAL_CHANGED", "CAPTURE_CHANGED", "CAPTURE_EXPIRED", "CAPTURE_UNAVAILABLE", "CAPTURE_NOT_SHARED", "VERIFICATION_CHANGED", "INVALID_VERIFICATION_CONTEXT"].includes(code);
       setProblem({ message: denied ? `Your access could not be confirmed. ${scope} are hidden. Reload and confirm your membership.` : known ?? "The change was not confirmed. It may have been saved. Reload and inspect the current records before making another change. No automatic retry was made.", blocked, denied });
       return false;
     } finally {

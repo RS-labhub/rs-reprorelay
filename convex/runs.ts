@@ -12,7 +12,7 @@ import { liveCapturePlan, sameCapturePlan } from "./lib/captures";
 import { authorizedWorker, claimWorker, finishWorker } from "./lib/dispatch";
 import { spendingAdmission, teamSpending, type SpendingBlock } from "./lib/spending";
 import { TEAM_LIFETIME_BUDGET_MICROS, validReservedSpending } from "../src/lib/domain/spending";
-import { expireRun } from "./lib/run-recovery";
+import { expireRun } from "./lib/runRecovery";
 import { internal } from "./_generated/api";
 
 const LEASE_MS = 5 * 60 * 1000;

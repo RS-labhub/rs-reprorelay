@@ -43,8 +43,9 @@ test("reports remain team-scoped, readable and navigable without claiming execut
   await expect(page.getByRole("heading", { name: "Reproduction plan", exact: true })).toBeVisible();
   await expect(page.getByText("No plan has been requested for this report.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Approve run|Execute|Pair worker/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Back to reports", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Reports", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Back to reports", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Reports", exact: true }).filter({ visible: true }).click();
+  await expect(page.getByRole("heading", { name: "Reports", exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "Team reports", exact: true })).toBeVisible();
   await expect(page.getByLabel("Report saves")).toHaveText("0");
   await expect(page.getByLabel("Plan requests", { exact: true })).toHaveText("0");
@@ -72,6 +73,31 @@ test("report intake validates explicit enabled-target choice and bounded prose b
   await expect(page.getByRole("heading", { name: "Synthetic intake bug", exact: true })).toBeFocused();
   await expect(page.locator(".report-description")).toHaveText("Expected one discount, observed two.");
   await expect(page.getByLabel("Report saves")).toHaveText("1");
+  await expect(page.getByLabel("Plan requests", { exact: true })).toHaveText("0");
+});
+
+test("report detail groups the bug and target before steps, sessions and run history", async ({ page }) => {
+  await openSaved(page, "reports-stored");
+  await expect(page.getByRole("heading", { name: "Report details", exact: true })).toBeVisible();
+  await expect(page.locator(".report-metadata")).toContainText("Synthetic checkout");
+  await expect(page.locator(".report-metadata")).toContainText("https://fixture.reprorelay.dev");
+  const links = page.getByRole("navigation", { name: "Report sections", exact: true });
+  await expect(links.getByRole("link")).toHaveText(["Reproduction plan", "Saved sessions", "Run requests (1)"]);
+  const headingIds = await page.locator(".report-detail h3").evaluateAll(elements => elements.map(element => element.id).filter(Boolean));
+  expect(headingIds).toEqual(["saved-report-title", "plan-editor-heading", "session-history-heading", "stored-requests-heading", "report-deletion-heading"]);
+  await expect(page.locator(".report-identifier code")).not.toBeVisible();
+  await page.getByText("Report identifier", { exact: true }).click();
+  await expect(page.locator(".report-identifier code")).toHaveText("synthetic_report_1");
+  await links.getByRole("link", { name: "Run requests (1)", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Run requests", exact: true })).toBeInViewport();
+  await expect(page.getByRole("list", { name: "Stored plan requests", exact: true })).toContainText("Awaiting approval");
+  await page.getByText("Review stored plan", { exact: true }).click();
+  await expect(page.getByRole("list", { name: "Reviewed plan actions", exact: true })).toContainText("$78");
+  await links.getByRole("link", { name: "Reproduction plan", exact: true }).click();
+  await page.getByRole("button", { name: "Record session", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Record a session", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Back to report", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Record session", exact: true })).toBeFocused();
   await expect(page.getByLabel("Plan requests", { exact: true })).toHaveText("0");
 });
 
@@ -125,12 +151,13 @@ test("empty, loading, disabled-target and wrong-team report states do not expose
   await expect(page.getByRole("textbox", { name: "Relative path" })).toHaveCount(0);
 });
 
-test("pending report saves block duplicate submission, local back and team navigation", async ({ page }) => {
+test("pending report saves block duplicate submission, draft discard and team navigation", async ({ page }) => {
   await reports(page, "reports-create-pending");
   await fillReport(page);
   await page.getByRole("button", { name: "Save report" }).dblclick();
   await expect(page.getByRole("button", { name: "Saving report…" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Back to reports" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Back to reports" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Discard draft", exact: true })).toBeDisabled();
   await expect(page.locator("#desktop-team")).toBeDisabled();
   await expect(page.getByRole("button", { name: "All workspaces" })).toBeDisabled();
   await expect(page.getByLabel("Report saves")).toHaveText("1");
@@ -241,7 +268,7 @@ test("pending plan requests freeze the editor and preview, prevent repeats and u
   await expect(page.getByRole("button", { name: "Requesting approval…" })).toBeDisabled();
   await expect(page.getByRole("textbox", { name: "Relative path" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add action" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Back to reports" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Back to reports" })).toHaveCount(0);
   await expect(page.locator("#desktop-team")).toBeDisabled();
   await expect(page.getByLabel("Plan requests", { exact: true })).toHaveText("1");
   await page.getByRole("button", { name: "Resolve report write" }).click();

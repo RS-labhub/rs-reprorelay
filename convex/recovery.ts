@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit, requirePermission } from "./lib/auth";
-import { expireRun } from "./lib/run-recovery";
+import { expireRun } from "./lib/runRecovery";
 import { authorizedWorker } from "./lib/dispatch";
 import { CLEANUP_RESERVATION_MS, MAX_CLEANUP_ATTEMPTS, providerSessionIdSchema, RECONCILE_BATCH_SIZE, sessionUpdateSchema } from "../src/lib/domain/session-recovery";
 

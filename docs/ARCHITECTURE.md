@@ -17,6 +17,12 @@ Strict one-shot sync with analyzed bindings passed, all 15 checked membership/qu
 No backend selection or environment files changed; workers and Anchor remain disabled, and authenticated multi-user/storage/proposal/verification outcomes remain unverified.
 `docs/CLOUD-DEVELOPMENT.md` records the operating mode and remaining real-session acceptance matrix.
 
+On 2027-01-02 the operator-approved full development sync installed the reviewed report-management, capture, dispatch, recovery, video, artifact and retention contracts, including the two screenshot-cleanup schedules.
+After correcting the helper paths to `convex/lib/{evidenceStorage,runRecovery}.ts`, the one-shot sync completed with strict typechecking and analyzed bindings, leaving environment files unchanged.
+Fresh read-only metadata confirmed the frontend-matched backend exposes all 100 source-defined named functions and three HTTP routes, including public report editing/deletion, all seven public capture functions and dispatch overview.
+Post-sync check passed lint, both TypeScript projects and 1,400 tests across 87 files, and production build passed; real authenticated CRUD/capture, storage effects and scheduled cleanup execution remain unverified.
+No worker or paid browser was started by this installation.
+
 ## Mastra: local today, deployable server-side
 Mastra is not restricted to local development and does not require an LLM for deterministic workflows.
 The single-run CLI and local dispatcher reuse `src/mastra/invoke.ts` to invoke the registered reproduction workflow and independently reject changed plans; browser execution happens afterward, outside Mastra retries.

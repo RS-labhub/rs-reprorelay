@@ -67,7 +67,15 @@ Factory and pairing browser fixtures test the reported states and explicit allow
 These checks do not establish real WorkOS pairing, installed backend behavior, a hosted execution identity or a paid stored-workflow reproduction.
 Installation, live account/run mutations, paid browser sessions and deployment require their separate explicit approvals.
 
-### Worker availability retry, 2027-01-02
+### Installed development contracts, 2027-01-02
+
+The operator-approved full development sync completed at 09:08 UTC, including the reviewed dispatch contracts and screenshot-cleanup schedules; environment files remained unchanged.
+Read-only metadata at 10:16 UTC confirmed all 100 source-defined named functions and three HTTP routes on the frontend-matched backend, with no missing identifiers and public `dispatch:overview` installed.
+Post-sync check passed lint, both TypeScript projects and all 1,400 tests across 87 files, followed by a successful production build.
+This resolves the missing dispatch contracts diagnosed below; authenticated availability, real pairing and execution remain separate acceptance items, and no worker or paid browser was started.
+See `CLOUD-DEVELOPMENT.md` for the successful sync receipt and verification boundaries.
+
+### Historical worker availability retry, 2027-01-02
 
 The reported Factory message is the error state for the membership-scoped `dispatch.overview` subscription in `src/components/workspace/connected-factory.tsx`, rendered by `factory-execution.tsx`.
 A fresh read-only metadata check confirmed that the selected development backend matches the frontend configuration and exposes 55 functions, with all five dispatch functions absent: `dispatch:overview`, `dispatch:register`, `dispatch:heartbeat`, `dispatch:progress` and `dispatch:stop`.

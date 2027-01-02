@@ -8,11 +8,6 @@
  * @module
  */
 
-import type {
-  ApiFromModules,
-  FilterApi,
-  FunctionReference,
-} from "convex/server";
 import type * as artifactDelivery from "../artifactDelivery.js";
 import type * as artifactHttp from "../artifactHttp.js";
 import type * as captures from "../captures.js";
@@ -25,9 +20,9 @@ import type * as invitations from "../invitations.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_captures from "../lib/captures.js";
 import type * as lib_dispatch from "../lib/dispatch.js";
-import type * as lib_evidence_storage from "../lib/evidence-storage.js";
+import type * as lib_evidenceStorage from "../lib/evidenceStorage.js";
 import type * as lib_notifications from "../lib/notifications.js";
-import type * as lib_run_recovery from "../lib/run-recovery.js";
+import type * as lib_runRecovery from "../lib/runRecovery.js";
 import type * as lib_spending from "../lib/spending.js";
 import type * as lib_verification from "../lib/verification.js";
 import type * as notifications from "../notifications.js";
@@ -41,14 +36,12 @@ import type * as teams from "../teams.js";
 import type * as validators from "../validators.js";
 import type * as verification from "../verification.js";
 
-/**
- * A utility for referencing Convex functions in your app's API.
- *
- * Usage:
- * ```js
- * const myFunctionReference = api.myModule.myFunction;
- * ```
- */
+import type {
+  ApiFromModules,
+  FilterApi,
+  FunctionReference,
+} from "convex/server";
+
 declare const fullApi: ApiFromModules<{
   artifactDelivery: typeof artifactDelivery;
   artifactHttp: typeof artifactHttp;
@@ -62,9 +55,9 @@ declare const fullApi: ApiFromModules<{
   "lib/auth": typeof lib_auth;
   "lib/captures": typeof lib_captures;
   "lib/dispatch": typeof lib_dispatch;
-  "lib/evidence-storage": typeof lib_evidence_storage;
+  "lib/evidenceStorage": typeof lib_evidenceStorage;
   "lib/notifications": typeof lib_notifications;
-  "lib/run-recovery": typeof lib_run_recovery;
+  "lib/runRecovery": typeof lib_runRecovery;
   "lib/spending": typeof lib_spending;
   "lib/verification": typeof lib_verification;
   notifications: typeof notifications;
@@ -78,10 +71,28 @@ declare const fullApi: ApiFromModules<{
   validators: typeof validators;
   verification: typeof verification;
 }>;
+
+/**
+ * A utility for referencing Convex functions in your app's public API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = api.myModule.myFunction;
+ * ```
+ */
 export declare const api: FilterApi<
   typeof fullApi,
   FunctionReference<any, "public">
 >;
+
+/**
+ * A utility for referencing Convex functions in your app's internal API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = internal.myModule.myFunction;
+ * ```
+ */
 export declare const internal: FilterApi<
   typeof fullApi,
   FunctionReference<any, "internal">

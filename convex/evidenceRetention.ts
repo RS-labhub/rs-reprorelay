@@ -6,7 +6,7 @@ import {
   eraseEvidence,
   ownsEvidenceFile,
   RETENTION_ACTOR,
-} from "./lib/evidence-storage";
+} from "./lib/evidenceStorage";
 import { EVIDENCE_PURGE_BATCH } from "../src/lib/domain/evidence";
 
 type CleanupResult = {

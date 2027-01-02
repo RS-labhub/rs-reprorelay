@@ -22,7 +22,7 @@ export default defineSchema({
   targets: defineTable({ teamId: v.id("teams"), name: v.string(), origin: v.string(), enabled: v.boolean(), createdBy: v.string(), captureEnabled: v.optional(v.boolean()) })
     .index("by_team", ["teamId"])
     .index("by_team_origin", ["teamId", "origin"]),
-  reports: defineTable({ teamId: v.id("teams"), targetId: v.id("targets"), title: v.string(), description: v.string(), createdBy: v.string() })
+  reports: defineTable({ teamId: v.id("teams"), targetId: v.id("targets"), title: v.string(), description: v.string(), createdBy: v.string(), revision: v.optional(v.number()) })
     .index("by_team", ["teamId"]),
   captures: defineTable({
     teamId: v.id("teams"), reportId: v.id("reports"), targetId: v.id("targets"),

@@ -246,7 +246,10 @@ describe("reporter capture authorization", () => {
     expect(saved).not.toHaveProperty("capture");
     expect(saved).not.toHaveProperty("clicks");
     expect(result.expiresAt).toBe(saved!.createdAt + 7 * 24 * 60 * 60 * 1000);
-    expect(await s.developer.query(api.reports.get, { reportId: s.reportId })).toEqual(before);
+    const after = await s.developer.query(api.reports.get, { reportId: s.reportId });
+    expect(after.report).toEqual(before.report);
+    expect(after.runs).toEqual(before.runs);
+    expect(after.deletion).toEqual({ hasRuns: false, hasSessions: true });
     const events = await s.t.run((ctx) => ctx.db.query("events").withIndex("by_team", (q) => q.eq("teamId", s.teamId)).collect());
     expect(events.filter((event) => event.kind === "capture.saved_private")).toHaveLength(1);
     await expect(s.developer.mutation(api.captures.save, s.args)).rejects.toThrow("CAPTURE_ALREADY_SAVED");

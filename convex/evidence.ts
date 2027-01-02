@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit, requirePermission } from "./lib/auth";
-import { deleteEvidenceFile, eraseEvidence, trackEvidenceFile } from "./lib/evidence-storage";
+import { deleteEvidenceFile, eraseEvidence, trackEvidenceFile } from "./lib/evidenceStorage";
 import { can, type Role } from "../src/lib/domain/permissions";
 import { buildPlan, validateResult } from "../src/lib/domain/plan";
 import { EVIDENCE_PURGE_BATCH, EVIDENCE_RETENTION_MS, MAX_EVIDENCE_BYTES, MAX_EVIDENCE_PER_RUN, prepareEvidencePng, type PreparedEvidencePng } from "../src/lib/domain/evidence";
