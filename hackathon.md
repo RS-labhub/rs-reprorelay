@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-02T12:39:40Z
+- **Last updated:** 2027-01-02T12:45:21Z
 
 ## Partner evidence
 
@@ -1048,3 +1048,11 @@ A shared native-modal hook preserves focus restoration, Tab wrapping and pending
 All 54 synthetic Chrome checks passed across account widgets, session guards and settings, including pending verification/cancellation locks, incorrect-code focus recovery, code editing/paste, both-theme 320px/1280px keyboard/overflow checks and square/aligned boxes; empty and filled desktop/mobile dialog captures were reviewed.
 Final check passed lint, both TypeScript projects and 1,462 tests across 89 files, and production build passed; new detector font-size advisories were corrected to use the documented type sizes.
 Recorded the layout and copy preferences in PRODUCT.md and completion evidence in TODO.md and the account-session contract; live email delivery and revocation remain unverified, with no real verification email, account mutation, backend sync or deployment performed.
+
+### 2027-01-02 - working tree: clearer report, approval and recorder navigation
+
+Grouped Back to queue and View run details above the review guidance, and added a short report journey connecting step preparation, independent approval and run results (`src/components/workspace/{approval-queue,report-detail}.tsx`).
+Reports now identify recording setup before entry; the recorder explains website installation and Test IDs, shows admin setup instructions openly when disabled, preserves explicit consent and enablement, and returns directly to manual steps (`src/components/workspace/{capture-screen,connected-capture}.tsx`, `src/app/workspace.css`).
+All 115 selected synthetic Chrome cases passed, with five final focused rechecks after checkbox spacing review; eight additional viewport/theme checks passed without overflow, page errors, external requests or automatic configuration writes, and desktop/mobile captures were reviewed.
+Final check passed lint, both TypeScript projects and 1,462 tests across 89 mixed-tree files, and production build passed; DESIGN.md and TODO.md record the refinement, while real target installation, capture and stored-run execution remain separate (`docs/REPORT-RUN-USABILITY.md`).
+No target recorder was installed, real capture was enabled, application record was written, backend was synced, paid browser was started, or deployment or commit was made.

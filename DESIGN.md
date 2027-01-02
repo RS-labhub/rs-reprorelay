@@ -120,7 +120,12 @@ Report details preserve the approved Evidence Workspace direction and lead with 
 Omit Back to reports as requested on 2027-01-02; the Reports navigation item returns to the list, while unsaved report forms retain Discard draft.
 Use the 24px record-title step for the saved bug title so it leads supporting section headings without competing with the workspace page title.
 Keep the complete report identifier in a native disclosure, and provide in-page links to the reproduction plan, saved sessions and run requests.
-Group Record session with a short explanation, keep manual plan entry before session history, and disclose supported-step limits on demand.
+Show the report journey as a compact ordered list: prepare steps, request independent approval, then inspect the run and available results; this explains the workflow and does not claim completed stages.
+Group the recorder entry with its setup status and requirements; use Set up recording when the target capture flag is absent or false, and Record session when enabled, without equating configuration with installation or connection.
+Keep manual plan entry before session history and explain that it needs existing Test IDs but does not need the recorder script.
+When recording is disabled, explain the website maintainer's installation and Test ID work, followed by explicit admin/owner enablement, and open the technical setup disclosure for eligible maintainers.
+Keep Use manual steps available from setup and unavailable states, returning focus to Reproduction plan; keep normal Back to report focused on the entry control.
+Use one consistent recorder checkbox layout for consent, review and installation: a fixed-size checkbox, a 12px gap and a separate wrapping text span aligned at the first line, with the complete label acting as a minimum 44px target.
 Within plan entry, show the path and ordered actions before optional replay-video consent, preserving all privacy attestations and approval requirements.
 Run requests expose status, date and Open run together, with saved plan details available on demand; lifecycle status alone never establishes a verified fix.
 At narrow widths, metadata and action groups wrap in document order and all controls remain reachable by keyboard.
@@ -130,6 +135,12 @@ Use the existing report form controls, bounds and literal-text rendering; a chan
 Place Delete report after run requests, using the shared destructive confirmation dialog, initially focused on Keep unchanged.
 The user selected deletion only when no runs or saved sessions are linked on 2027-01-02; explain unavailable deletion while retaining Edit report, and count retained session/video history as a link.
 After confirmed deletion, return to the existing Reports list and focus its heading without reintroducing Back to reports.
+
+## Approval detail navigation
+
+Keep Back to queue and View run details together in a left-aligned wrapping action row above the immutable-plan guidance.
+Separate navigation from the reviewed plan with the existing section divider and deliberate spacing; approval and cancellation remain below the reviewed content.
+View run details opens the exact selected request, including one that leaves the bounded queue window, and respects pending and uncertain decision locks.
 
 ## Product-name lockup
 
