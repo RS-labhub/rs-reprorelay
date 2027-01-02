@@ -37,6 +37,10 @@ export function OverviewFixture({ scenario }: { scenario: string }) {
           const key = `${name}:${args.teamId}`;
           if (cache.has(key)) return cache.get(key);
           const foreignTeam = "synthetic_foreign_team" as Id<"teams">;
+          if (name === "runs:spending") {
+            const spending = { teamId: args.teamId, currency: "USD", limitMicros: 5_000_000, reservedMicros: 0, remainingMicros: 5_000_000 };
+            cache.set(key, spending); return spending;
+          }
           const targets: TeamTargets = args.teamId === teamId ? [{ _id: targetId, _creationTime: 1, teamId: scenario === "overview-foreign-target" ? foreignTeam : teamId, name: "Synthetic checkout", origin: "https://fixture.reprorelay.dev", enabled: !scenario.includes("no-target"), createdBy: "user_synthetic_owner" }] : [];
           const reports: TeamReports = args.teamId !== teamId || scenario === "overview-empty" ? [] : Array.from({ length: 7 }, (_, index) => ({ _id: `synthetic_overview_report_${index + 1}` as Id<"reports">, _creationTime: baseTime + index * 60_000, teamId: scenario === "overview-foreign-report" ? foreignTeam : teamId, targetId, createdBy: "user_synthetic_developer", title: `Synthetic report ${index + 1}${scenario.includes("long") ? " with a very long description of an international checkout assertion that needs careful review" : ""}`, description: "Synthetic supplied report, not a live record." }));
           if (name === "runs:history") {
@@ -73,7 +77,7 @@ export function OverviewFixture({ scenario }: { scenario: string }) {
         if (scenario.includes("rename-stale")) throw new ConvexError("TEAM_CHANGED");
         setMembership(current => ({ ...current, team: { ...current.team, name: args.name } }));
       }}
-      renderOverview={(selected, navigation, openTargets) => <ConnectedTeamOverview membership={selected} locked={locked || navigation.locked} onOpenReports={(id, create) => create ? navigation.openNewReport() : navigation.openReport(id)} onOpenTargets={openTargets} onOpenRuns={navigation.openRun} />}
+      renderOverview={(selected, navigation, openTargets, openBilling) => <ConnectedTeamOverview membership={selected} locked={locked || navigation.locked} onOpenReports={(id, create) => create ? navigation.openNewReport() : navigation.openReport(id)} onOpenTargets={openTargets} onOpenRuns={navigation.openRun} onOpenBilling={openBilling} />}
       renderSettings={(_selected, section) => <p>Synthetic {section} destination</p>}
     /> : <main className="workspace-main"><h1>Team overview</h1>{access !== "ready" ? <p role="alert">{access === "signed_out" ? "Sign in again to confirm your access." : "Team data is hidden while the connection is unavailable."}</p> : <ConnectedTeamOverview key={`${membership.team._id}:${membership.role}`} membership={membership} locked={locked} onOpenReports={(id, create) => setDestination(create ? "new-report" : id ?? "reports")} onOpenTargets={() => setDestination("targets")} onOpenRuns={id => setDestination(id ?? "runs")} />}</main>}</ConvexProvider>
     <aside aria-label="Synthetic overview controls">

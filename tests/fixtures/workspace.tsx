@@ -34,6 +34,7 @@ import { OverviewFixture } from "./overview";
 import { FirstVisitFixture } from "./first-visit";
 import { NotificationsFixture } from "./notifications";
 import { FactoryFixture } from "./factory";
+import { BillingFixture } from "./billing";
 
 const themeScript = document.createElement("script");
 themeScript.textContent = themeBootstrap;
@@ -77,6 +78,7 @@ function Fixture() {
   if (scenario.startsWith("capture-connected")) return <ConnectedCaptureFixture scenario={scenario} />;
   if (scenario.startsWith("capture")) return <CaptureFixture scenario={scenario} />;
   if (scenario.startsWith("factory")) return <FactoryFixture scenario={scenario} />;
+  if (scenario.startsWith("billing")) return <BillingFixture scenario={scenario} />;
   if (scenario.startsWith("queue-connected-")) return <ConnectedQueueFixture scenario={scenario} />;
   if (scenario.startsWith("overview")) return <OverviewFixture scenario={scenario} />;
   if (scenario.startsWith("first-visit")) return <FirstVisitFixture scenario={scenario} />;

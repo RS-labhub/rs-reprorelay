@@ -48,7 +48,7 @@ export default defineSchema({
       cleanupAttempts: v.number(), cleanupUntil: v.optional(v.number()), cleanupBy: v.optional(v.string()), cleanupUncertain: v.optional(v.boolean()),
     })),
     verification: v.optional(v.object({ sourceRunId: v.id("runs"), source: verificationSource })),
-  }).index("by_team_status", ["teamId", "status"]).index("by_team_status_lease", ["teamId", "status", "leaseUntil"]).index("by_team_session", ["teamId", "browserSession.state"]).index("by_report", ["reportId"]).index("by_team_source", ["teamId", "verification.sourceRunId"]).index("by_team_capture", ["teamId", "captureId"]),
+  }).index("by_team", ["teamId"]).index("by_team_status", ["teamId", "status"]).index("by_team_status_lease", ["teamId", "status", "leaseUntil"]).index("by_team_session", ["teamId", "browserSession.state"]).index("by_report", ["reportId"]).index("by_team_source", ["teamId", "verification.sourceRunId"]).index("by_team_capture", ["teamId", "captureId"]),
   workers: defineTable({
     teamId: v.id("teams"), subject: v.string(), membershipId: v.id("memberships"),
     maxRuns: v.number(), claims: v.number(), expiresAt: v.number(), lastSeenAt: v.number(),

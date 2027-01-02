@@ -1,6 +1,6 @@
-export type WorkspaceLocation = { team: string; section: "overview" | "factory" | "access" | "targets" | "reports" | "queue" | "worker" | "runs"; reportId?: string; runId?: string };
+export type WorkspaceLocation = { team: string; section: "overview" | "factory" | "access" | "targets" | "billing" | "reports" | "queue" | "worker" | "runs"; reportId?: string; runId?: string };
 
-const sections = new Set(["factory", "access", "targets", "reports", "queue", "worker", "runs"]);
+const sections = new Set(["factory", "access", "targets", "billing", "reports", "queue", "worker", "runs"]);
 const identifier = (value: unknown): string | undefined => typeof value === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(value) ? value : undefined;
 
 export function parseWorkspaceLocation(query: Record<string, unknown>): WorkspaceLocation {

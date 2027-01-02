@@ -76,6 +76,37 @@ export const spending = query({
   },
 });
 
+const spendingEntry = v.object({
+  runId: v.id("runs"), teamId: v.id("teams"), status: runStatus,
+  reportTitle: v.union(v.string(), v.null()), targetName: v.union(v.string(), v.null()),
+  amountMicros: v.union(v.number(), v.null()), reservedAt: v.union(v.number(), v.null()),
+});
+type SpendingEntry = { runId: Id<"runs">; teamId: Id<"teams">; status: Doc<"runs">["status"]; reportTitle: string | null; targetName: string | null; amountMicros: number | null; reservedAt: number | null };
+
+export const spendingHistory = query({
+  args: { teamId: v.id("teams"), cursor: v.union(v.string(), v.null()) },
+  returns: v.object({ teamId: v.id("teams"), page: v.array(spendingEntry), isDone: v.boolean(), continueCursor: v.string() }),
+  handler: async (ctx, { teamId, cursor }): Promise<{ teamId: Id<"teams">; page: SpendingEntry[]; isDone: boolean; continueCursor: string }> => {
+    await requirePermission(ctx, teamId, "read");
+    if (cursor !== null && cursor.length > 4096) throw new ConvexError("INVALID_REQUEST");
+    const result = await ctx.db.query("runs").withIndex("by_team", q => q.eq("teamId", teamId)).order("desc")
+      .paginate({ cursor, numItems: 25, maximumRowsRead: 25, maximumBytesRead: 500_000 });
+    const page = await Promise.all(result.page.filter(run => run.spendingReservation !== undefined).map(async (run): Promise<SpendingEntry> => {
+      const reservation = run.spendingReservation!;
+      const [report, target] = await Promise.all([ctx.db.get("reports", run.reportId), ctx.db.get("targets", run.targetId)]);
+      const joined = report?.teamId === teamId && target?.teamId === teamId && report.targetId === target._id;
+      return {
+        runId: run._id, teamId, status: run.status,
+        reportTitle: joined ? report.title.slice(0, 200) : null,
+        targetName: joined ? target.name.slice(0, 200) : null,
+        amountMicros: validReservedSpending(reservation.amountMicros) && reservation.amountMicros > 0 ? reservation.amountMicros : null,
+        reservedAt: Number.isSafeInteger(reservation.reservedAt) && reservation.reservedAt > 0 && reservation.reservedAt <= 8_640_000_000_000_000 ? reservation.reservedAt : null,
+      };
+    }));
+    return { teamId, page, isDone: result.isDone, continueCursor: result.continueCursor };
+  },
+});
+
 async function enabledTarget(ctx: MutationCtx, targetId: Id<"targets">, teamId: Id<"teams">) {
   const target = await ctx.db.get("targets", targetId);
   if (!target || target.teamId !== teamId || !target.enabled) throw new ConvexError("TARGET_DISABLED");

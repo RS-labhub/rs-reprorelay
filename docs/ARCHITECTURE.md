@@ -238,6 +238,13 @@ This is locally verified synthetic UI behavior, with no backend/schema change, s
 
 ### Existing workspace surfaces
 
+The selected-team overview now reads the existing membership-authorized `runs.spending` balance in a Current expenses section, with reserved run costs, remaining allowance and lifetime allowance distinguished from provider invoices.
+Billing in the shared team settings navigation retains that summary and adds `runs.spendingHistory`, an independently membership-authorized, fixed-size cursor query over the new `runs.by_team` index with tenant-checked report/target labels and exact-run navigation.
+Unknown balances and invalid persisted reservation fields remain unavailable, empty request pages can continue to older reservations, and no page sum substitutes for the authoritative lifetime balance.
+Settings remount on identity/team/role changes, query failures hide prior records, and existing session, connection, membership and navigation-lock gates remain in force.
+The summary reuses the existing spending query, and the explicitly approved 2027-01-02 development sync installed the history function/index; fresh frontend-matched metadata confirmed all 101 named functions, including the expected public billing history contract, as documented in `BILLING.md`.
+Real authenticated billing reads and historical spending reconciliation remain separate from this installation evidence.
+
 The foundation exposes JSON status/health and auth endpoints; `/app` now mounts the authenticated WorkOS/Convex provider and the initial team workspace shell.
 The refined Evidence Workspace system in `DESIGN.md` retains developer-first structured rows and self-hosted Hanken Grotesk/Commit Mono, with neutral gray/charcoal navigation, black light-mode and white dark-mode primary actions, and consistent neutral charcoal dark surfaces.
 The compact shared team selector sits above Workspaces with a matching-width popup; the selected team's membership role sits beside the account name, and both Workspaces and an explicit back control return to the list without stale team context.

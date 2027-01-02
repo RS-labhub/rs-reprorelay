@@ -206,7 +206,7 @@ test("the overview shows bounded recent team reports and routes to the exact sel
   await page.getByRole("button", { name: "View run results", exact: true }).click();
   await expect(page.getByLabel("Overview destination")).toHaveText("runs");
   await page.getByRole("button", { name: "Inspect overview queries" }).click();
-  await expect(page.getByLabel("Overview destination")).toHaveText("reports:list,runs:history,targets:list");
+  await expect(page.getByLabel("Overview destination")).toHaveText("reports:list,runs:history,runs:spending,targets:list");
   await expect(page.getByLabel("Overview mutations")).toHaveText("0");
   expect(external).toEqual([]);
 });

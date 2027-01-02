@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-02T10:19:22Z
+- **Last updated:** 2027-01-02T12:12:43Z
 
 ## Partner evidence
 
@@ -1016,3 +1016,18 @@ The initial upload was rejected before installation because Convex forbids hyphe
 Fresh read-only metadata confirmed the frontend-matched backend exposes all 100 source-defined named functions and three HTTP routes, including public report update/remove, all seven public capture functions and dispatch overview, with no missing or unexpected named identifiers.
 Post-sync check passed lint, both TypeScript projects and all 1,400 tests across 87 files; production build passed all 22 application routes, complementing the earlier 39 report/connector and 64 recorder/history/connector synthetic Chrome checks.
 Updated TODO.md and the installation notes; real authenticated report editing/deletion, capture, storage effects and scheduled cleanup execution remain unverified, and no real report mutation, worker start, paid browser, frontend deployment, commit or push occurred.
+
+### 2027-01-02 - working tree: billing visibility
+
+Added Current expenses to the selected-team overview and Billing to team settings, with reserved run costs, remaining/lifetime allowance, full paginated reservation history and exact-run inspection (`src/components/workspace/{billing,connected-billing,team-overview,connected-overview,connected-settings,navigation}.tsx`).
+The read-only history query checks current Convex membership on every bounded page and withholds foreign joined labels; unknown balances remain unavailable and costs are labeled as reservations rather than provider invoices (`convex/{runs,schema}.ts`, `docs/BILLING.md`).
+Final check passed lint, both TypeScript projects and 1,462 tests across 89 mixed-tree files, production build passed, and all 158 selected browser cases have passing evidence across the initial run and focused reruns, including all 12 billing cases and both-theme desktop/mobile keyboard and overflow checks.
+Updated three stale report-navigation expectations and the focused test-server configuration before the passing reruns; reviewed final overview/Billing captures inline with a ship verdict scoped to this extension and preserved the existing design system.
+The new history function and index still require explicit development-sync approval and real-account read acceptance; no backend installation, real billing mutation, worker, paid service call, deployment or commit occurred.
+
+### 2027-01-02 - working tree: approved billing installation
+
+Installed the operator-approved billing history query and team index on the existing development backend after preflight confirmed that the app matched it and only the new history function was missing (`convex/{runs,schema}.ts`).
+The one-shot sync passed strict typechecking and analyzed code generation, preserving environment files and source inputs; fresh metadata confirmed all 101 named functions, three HTTP routes and the expected public billing history contract, without missing or unexpected function names.
+Post-sync check passed lint, both TypeScript projects and all 1,462 tests across 89 files, production build passed, and the 47 focused billing/spending contracts passed before installation.
+Updated TODO.md and the local billing/cloud-development notes; authenticated history acceptance remains separate, with no real application-record mutation, worker, paid call, frontend deployment, commit or Git push performed.

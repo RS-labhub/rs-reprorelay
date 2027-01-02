@@ -38,6 +38,13 @@ Invitation acceptance: expiring single-use owner grants with viewer default and 
 
 ## Direction contract
 
+Billing extension requested on 2027-01-02: show a compact Current expenses section on the selected-team overview and put the full paginated run-cost history in Billing under team settings.
+Mode: Operate, inheriting the approved Evidence Workspace direction without a new visual identity.
+Billing thesis: make existing reserved run costs and remaining allowance readable in seconds, with no invented invoice totals.
+Billing composition: retain the next-action panel, add a plain definition list of reserved costs, remaining allowance and lifetime allowance, followed by View billing in Settings; Settings uses structured run rows and explicit older/previous page controls.
+Billing interaction: read-only member access, exact-run inspection, bounded pages, navigation locks, reactive balance/error/loading states and disposal on team, role, account, session or connection change.
+Billing finish: verify both themes and desktop/mobile widths against existing tokens, plus mocked transport and Convex authorization contracts; no new payments, backend installation or paid execution is authorized by this extension.
+
 Factory extension requested on 2027-01-01: add a selected-team Factory sidebar/search destination within the existing workspace, using the incumbent panels and ordered structured rows to connect targets, reports, independent approvals, worker handoff, outcomes, inert proposals and verification.
 Factory acceptance: read only current authorized team records, label bounded windows and unknown worker availability, offer role-appropriate navigation and exact request links, preserve URL/reload and pending-action locks, and hide obsolete data after team, role, session or query changes.
 The addition inherits the approved Evidence Workspace world and does not introduce a new visual direction, backend authority or execution permission.

@@ -661,6 +661,13 @@ tbody tr + tr { border-top: 1px solid var(--border); }
 .overview-next .panel-content { padding: 24px 24px 24px 0; }
 .overview-next .form-actions { margin: 0; }
 .overview-activity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; }
+.billing-settings { display: grid; gap: 24px; min-width: 0; }
+.billing-balances { display: grid; gap: 12px; margin: 0 0 16px; }
+.billing-balances > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
+.billing-balances dt { color: var(--ink-secondary); }
+.billing-balances dd { margin: 0; font-family: var(--font-technical); font-size: 0.8125rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.billing-reservation { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.billing-reservation > strong { font-family: var(--font-technical); font-size: 0.8125rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 .overview-activity-grid .settings-row { align-items: flex-start; gap: 12px; padding-block: 16px; }
 .overview-activity-grid .settings-row-content { min-width: min(100%, 200px); }
 .overview-activity-grid .settings-row > .button { margin-top: 4px; padding-inline: 12px; }

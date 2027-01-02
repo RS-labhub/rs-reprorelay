@@ -64,6 +64,7 @@ export function FirstVisitFixture({ scenario }: { scenario: string }) {
       if (mode === "loading") return undefined;
       const ownTeam = args.teamId === teamId;
       if (name === "teams:members") return [];
+      if (name === "runs:spending") return { teamId: args.teamId, currency: "USD", limitMicros: 5_000_000, reservedMicros: 0, remainingMicros: 5_000_000 };
       if (name === "teams:deletionContext") return { teamId: args.teamId, blockers: ["reports"], canDelete: false };
       if (name === "reports:list") return ownTeam ? reports.filter(entry => entry._id !== olderReportId) : [];
       if (name === "targets:list") return ownTeam ? [target] : [];

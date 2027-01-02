@@ -12,7 +12,7 @@ import type { FactoryDestination, VisibleMembership, WorkspaceState } from "../.
 const teamId = "synthetic_factory_team" as Id<"teams">;
 const otherId = "synthetic_factory_other" as Id<"teams">;
 
-function Destination({ section, onLock }: { section: FactoryDestination | "access"; onLock: (locked: boolean) => void }) {
+function Destination({ section, onLock }: { section: FactoryDestination | "access" | "billing"; onLock: (locked: boolean) => void }) {
   const navigation = useRecordNavigation();
   useEffect(() => () => onLock(false), [onLock]);
   return <section><h2>Synthetic {section} destination</h2><p>Exact record: {navigation?.runId ?? navigation?.reportId ?? "none"}</p><p>{navigation?.newReport ? "New report form selected" : "Existing records selected"}</p><button type="button" onClick={() => onLock(true)}>Hold pending change</button></section>;

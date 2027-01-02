@@ -99,7 +99,7 @@ test("the same run updates next-actor guidance through waiting, queued, running 
 
 test("unavailable and foreign record links hide their contents and keep a route back", async ({ page }) => {
   await page.goto(location("reports", "synthetic_missing_report"));
-  await expect(main(page).getByRole("alert")).toContainText("Report data unavailable");
+  await expect(main(page).getByRole("alert")).toContainText("This report or your access is no longer available");
   await expect(main(page)).not.toContainText("Navigation panel does not open");
   await page.goto(location("runs", "synthetic_missing_run"));
   await expect(page.getByRole("heading", { name: "Run inspection unavailable" })).toBeVisible();
@@ -109,7 +109,7 @@ test("unavailable and foreign record links hide their contents and keep a route 
   await expect(main(page)).not.toContainText("Navigation panel does not open");
   await page.goto(location("reports", report).replace("team=" + team, "team=synthetic_first_other_team"));
   await expect(main(page).getByRole("alert")).toContainText("not available in the selected team");
-  await page.getByRole("button", { name: "Back to reports" }).click();
+  await page.getByRole("link", { name: "Reports", exact: true }).filter({ visible: true }).click();
   await expect(page).not.toHaveURL(/report=/);
   await expect(main(page)).toContainText("No bug reports yet");
   await expect(main(page)).not.toContainText("Raw transport");
@@ -158,14 +158,15 @@ for (const kind of ["pending", "uncertain"]) {
     await page.getByRole("button", { name: "Save report", exact: true }).click();
     await expect(page.getByLabel("Journey writes")).toHaveText("1");
     await expect(page.getByRole("button", { name: /Save report|Saving report/ })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Back to reports" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Discard draft", exact: true })).toBeDisabled();
+    await expect(page.getByRole("link", { name: "Reports", exact: true }).filter({ visible: true })).toHaveAttribute("aria-disabled", "true");
     await expect(page.getByRole("link", { name: "Runs", exact: true }).filter({ visible: true })).toHaveAttribute("aria-disabled", "true");
     await expect(page.getByRole("combobox", { name: "Current team" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "All workspaces", exact: true })).toBeDisabled();
     if (kind === "pending") {
       await page.getByRole("button", { name: "Resolve journey write" }).click();
       await expect(page.getByRole("heading", { name: "Menu fails to open", exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Back to reports" })).toBeEnabled();
+      await expect(page.getByRole("link", { name: "Reports", exact: true }).filter({ visible: true })).not.toHaveAttribute("aria-disabled", "true");
     } else {
       await expect(main(page).getByRole("alert")).toContainText("may have been saved");
     }

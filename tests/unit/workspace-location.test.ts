@@ -18,7 +18,7 @@ describe("workspace URL selection", () => {
     expect(parseWorkspaceLocation({ team: "team_1", tab: ["runs", "reports"], run: "run_1" }).section).toBe("overview");
   });
   it("ignores records outside report, queue and run views", () => {
-    for (const tab of ["overview", "factory", "access", "targets", "worker", "unknown"]) {
+    for (const tab of ["overview", "factory", "access", "targets", "billing", "worker", "unknown"]) {
       const location = parseWorkspaceLocation({ team: "team_1", tab, report: "report_1", run: "run_1" });
       expect(location.reportId).toBeUndefined();
       expect(location.runId).toBeUndefined();

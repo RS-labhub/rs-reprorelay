@@ -2,6 +2,18 @@
 
 ## Current operating mode
 
+### Approved billing development sync, 2027-01-02
+
+The operator explicitly requested pushing the Convex billing changes after the UI reported unavailable cost history.
+Preflight confirmed the selected development backend matches the frontend, with all 100 existing named functions present and only `runs:spendingHistory` missing.
+The reviewed backend diff adds that membership-authorized read query in `convex/runs.ts` and the `runs.by_team` index in `convex/schema.ts`, without changing execution, payment configuration or existing query contracts.
+The one-shot `bunx --no-install convex dev --once --typecheck enable --codegen enable --tail-logs disable` sync succeeded at 12:09:12 UTC, with unchanged source inputs and environment files.
+Fresh metadata at 12:10:11 UTC confirmed all 101 source-defined named functions, three HTTP routes and the expected public billing history argument/return contract, with no missing or unexpected named functions.
+Post-sync `bun run check` passed lint, both TypeScript projects and all 1,462 tests across 89 files, and `bun run build` passed; the 47 focused billing/spending contracts also passed before installation.
+Sanitized evidence is retained in ignored `artifacts/billing-sync-{preflight,receipt,verification}.json`, without backend URLs, credentials or application records.
+Reopen Billing or reload `/app` to retry the read after installation; real authenticated history acceptance and historical balance reconciliation remain unverified.
+No application-record mutation, worker start, paid service call, frontend deployment, Git commit or Git push occurred.
+
 ### Approved report and capture development sync, 2027-01-02
 
 The operator explicitly approved one full development sync covering report editing/deletion, 45 additional functions, the reviewed schema/HTTP/existing-function changes and two scheduled screenshot-cleanup jobs that can delete eligible expired files.

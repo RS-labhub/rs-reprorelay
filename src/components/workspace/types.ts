@@ -9,7 +9,9 @@ export type VisibleMembership = Membership & { team: NonNullable<Membership["tea
 export type WorkspaceSection = WorkspaceLocation["section"];
 export type TeamSection = Exclude<WorkspaceSection, "overview" | "factory" | "worker">;
 export type FactoryDestination = "targets" | "reports" | "queue" | "worker" | "runs";
-export type SettingsSection = Extract<TeamSection, "access" | "targets">;
+export type SettingsSection = Extract<TeamSection, "access" | "targets" | "billing">;
+export type SpendingData = FunctionReturnType<typeof api.runs.spending>;
+export type SpendingHistoryData = FunctionReturnType<typeof api.runs.spendingHistory>;
 export type TeamMembers = FunctionReturnType<typeof api.teams.members>;
 export type TeamTargets = FunctionReturnType<typeof api.targets.list>;
 export type TeamReports = FunctionReturnType<typeof api.reports.list>;
@@ -42,7 +44,7 @@ export type WorkspaceScreenProps = {
   createTeam?: (name: string) => Promise<string>;
   renameTeam?: (args: FunctionArgs<typeof api.teams.rename>) => Promise<unknown>;
   renderSettings?: (membership: VisibleMembership, section: TeamSection, onNavigationLockChange: (locked: boolean) => void) => ReactNode;
-  renderOverview?: (membership: VisibleMembership, navigation: RecordNavigation, openTargets: () => void) => ReactNode;
+  renderOverview?: (membership: VisibleMembership, navigation: RecordNavigation, openTargets: () => void, openBilling: () => void) => ReactNode;
   renderFactory?: (membership: VisibleMembership, navigation: RecordNavigation, openSection: (section: FactoryDestination) => void) => ReactNode;
   renderNotifications?: (membership: VisibleMembership, onNavigationLockChange: (locked: boolean) => void) => ReactNode;
   renderSearch?: (membership: VisibleMembership, query: string, onDone: () => void) => ReactNode;

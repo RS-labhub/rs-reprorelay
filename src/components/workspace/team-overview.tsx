@@ -4,14 +4,17 @@ import { Icon } from "@/components/ui/icon";
 import { TextPanel } from "@/components/ui/text-panel";
 import { can } from "@/lib/domain/permissions";
 import type { Id } from "../../../convex/_generated/dataModel";
-import type { ReadState, RunHistoryData, TeamReports, TeamTargets, VisibleMembership } from "./types";
+import type { ReadState, RunHistoryData, SpendingData, TeamReports, TeamTargets, VisibleMembership } from "./types";
 import { NeedsAttention } from "./run-history";
+import { ExpensesSummary } from "./billing";
 
 export type TeamOverviewProps = {
   membership: VisibleMembership;
   onOpenReports: (reportId?: Id<"reports">, create?: boolean) => void;
   onOpenTargets: () => void;
   onOpenRuns: (runId?: Id<"runs">) => void;
+  onOpenBilling?: () => void;
+  spending?: ReadState<SpendingData>;
   attention?: ReadState<RunHistoryData>;
   locked?: boolean;
   reports?: TeamReports;
@@ -25,7 +28,7 @@ function ReportedTime({ value }: { value: number }) {
   return <time dateTime={date.toISOString()}>{date.toLocaleString()}</time>;
 }
 
-export function TeamOverview({ membership, reports, targets, attention = { kind: "loading" }, error = false, locked = false, onOpenReports, onOpenTargets, onOpenRuns }: TeamOverviewProps) {
+export function TeamOverview({ membership, reports, targets, attention = { kind: "loading" }, spending = { kind: "loading" }, error = false, locked = false, onOpenReports, onOpenTargets, onOpenRuns, onOpenBilling }: TeamOverviewProps) {
   const teamId = membership.team._id;
   const invalid = reports?.some(report => report.teamId !== teamId) || targets?.some(target => target.teamId !== teamId);
   if (error || invalid) return <TextPanel id="overview-activity-heading" title="Team activity unavailable">
@@ -50,6 +53,7 @@ export function TeamOverview({ membership, reports, targets, attention = { kind:
         <button type="button" className="button button-secondary" disabled={locked} onClick={() => { if (!locked) onOpenRuns(); }}>View run results</button>
       </div>
     </TextPanel>
+    <ExpensesSummary teamId={teamId} spending={spending} onOpenBilling={onOpenBilling} locked={locked} />
     <div className="overview-activity-grid">
     <NeedsAttention membership={membership} history={attention} onSelect={onOpenRuns} disabled={locked} />
     <TextPanel id="overview-reports-heading" title="Recent reports" description="Open a saved bug report to read its reproduction plans and follow its runs.">

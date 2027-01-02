@@ -19,7 +19,7 @@ import { RecordNavigationContext, type RecordNavigation } from "./record-navigat
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { TeamSection, VisibleMembership, WorkspaceScreenProps, WorkspaceSection } from "./types";
 
-const sectionTitles = { factory: "Factory", access: "Access settings", targets: "Approved targets", reports: "Reports", queue: "Approval queue", runs: "Runs", worker: "Worker pairing" };
+const sectionTitles = { factory: "Factory", access: "Access settings", targets: "Approved targets", billing: "Billing", reports: "Reports", queue: "Approval queue", runs: "Runs", worker: "Worker pairing" };
 const descriptions = {
   factory: "Follow a bug from report to reviewed evidence and verification.",
   reports: "Report a bug and plan the steps to reproduce it.",
@@ -27,6 +27,7 @@ const descriptions = {
   runs: "Track runs, inspect evidence and compare results.",
   access: "Manage invitations, team members and their roles.",
   targets: "Choose which applications your team can test.",
+  billing: "Review your team’s expenses, allowance and run cost history.",
   worker: "Connect a local worker to one approved run.",
   overview: "Pick up your team’s work or report a new bug.",
 };
@@ -187,7 +188,7 @@ export function WorkspaceScreen({ state, currentSubject, createTeam, renameTeam,
           </TextPanel> : section === "factory" && renderFactory ? <div key={`factory:${scope}`} className="settings-region"><FactorySlot render={renderFactory} membership={selected} navigation={navigation} openSection={openSection} /></div> : section !== "overview" && section !== "worker" && section !== "factory" && renderSettings ? <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}:${section}`} className="settings-region"><OpenTargetsContext.Provider value={() => {
             if (creationLock.current || settingsLock.current || !can(selected.role, "target:manage")) return;
             openSection("targets");
-          }}><SettingsSlot render={renderSettings} membership={selected} section={section} onNavigationLockChange={setSettingsNavigationLock} /></OpenTargetsContext.Provider></div> : <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}`} className="settings-region workspace-overview">{renderOverview && <OverviewSlot render={renderOverview} membership={selected} navigation={navigation} openTargets={() => openSection("targets")} />}<TeamOverview membership={selected} settingsAvailable={Boolean(renderSettings)} currentSubject={currentSubject} renameTeam={renameTeam} locked={creationLocked || settingsLocked} onNavigationLockChange={setSettingsNavigationLock} /></div>}
+          }}><SettingsSlot render={renderSettings} membership={selected} section={section} onNavigationLockChange={setSettingsNavigationLock} /></OpenTargetsContext.Provider></div> : <div key={`${currentSubject ?? ""}:${selected.team._id}:${selected.role}`} className="settings-region workspace-overview">{renderOverview && <OverviewSlot render={renderOverview} membership={selected} navigation={navigation} openTargets={() => openSection("targets")} openBilling={() => openSection("billing")} />}<TeamOverview membership={selected} settingsAvailable={Boolean(renderSettings)} currentSubject={currentSubject} renameTeam={renameTeam} locked={creationLocked || settingsLocked} onNavigationLockChange={setSettingsNavigationLock} /></div>}
         </VisitBoundary></RecordNavigationContext.Provider>}
         <footer className="workspace-footer"><Icon name="shield" /><p>Approvals stay explicit. Browser execution requires a separate, approved run.</p></footer>
       </main>
@@ -205,8 +206,8 @@ function SettingsSlot({ render, membership, section, onNavigationLockChange }: {
   return render(membership, section, onNavigationLockChange);
 }
 
-function OverviewSlot({ render, membership, navigation, openTargets }: { render: NonNullable<WorkspaceScreenProps["renderOverview"]>; membership: VisibleMembership; navigation: RecordNavigation; openTargets: () => void }) {
-  return render(membership, navigation, openTargets);
+function OverviewSlot({ render, membership, navigation, openTargets, openBilling }: { render: NonNullable<WorkspaceScreenProps["renderOverview"]>; membership: VisibleMembership; navigation: RecordNavigation; openTargets: () => void; openBilling: () => void }) {
+  return render(membership, navigation, openTargets, openBilling);
 }
 
 function FactorySlot({ render, membership, navigation, openSection }: { render: NonNullable<WorkspaceScreenProps["renderFactory"]>; membership: VisibleMembership; navigation: RecordNavigation; openSection: (section: WorkspaceSection) => void }) {

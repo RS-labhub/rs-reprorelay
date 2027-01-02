@@ -7,6 +7,7 @@ import { api } from "../../../convex/_generated/api";
 import { AccessSettings } from "./access-settings";
 import { TargetSettings } from "./target-settings";
 import { TeamActions } from "./team-actions";
+import { ConnectedBilling } from "./connected-billing";
 import type { SettingsSection, VisibleMembership } from "./types";
 
 type Props = { membership: VisibleMembership; section: SettingsSection; currentSubject: string; account?: { name: string; email?: string }; onNavigationLockChange: (locked: boolean) => void };
@@ -73,7 +74,7 @@ export function ConnectedTeamActions(props: Omit<Props, "section">) {
 }
 
 export function ConnectedSettings(props: Props) {
-  return <SettingsBoundary key={`${props.membership.team._id}:${props.membership.role}:${props.section}:${props.currentSubject}`}><SettingsData {...props} /></SettingsBoundary>;
+  return <SettingsBoundary key={`${props.membership.team._id}:${props.membership.role}:${props.section}:${props.currentSubject}`}>{props.section === "billing" ? <ConnectedBilling membership={props.membership} /> : <SettingsData {...props} />}</SettingsBoundary>;
 }
 
 function SettingsData({ membership, section, currentSubject, account, onNavigationLockChange }: Props) {
