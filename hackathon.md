@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-01T18:13:41Z
+- **Last updated:** 2027-01-02T09:02:48Z
 
 ## Partner evidence
 
@@ -988,3 +988,9 @@ Committed the worker dispatch fixes as `4ccc46d` and bounded screenshot retentio
 The combined tree passed `bun run check` with lint, both TypeScript projects and all 1,382 tests across 86 files, the production `bun run build` and all five focused worker HTTP checks in `tests/browser/worker.spec.ts`.
 The initial restricted HTTP attempt stalled before a fixture listener appeared and was stopped; the unchanged command then passed with local server permissions, without changing assertions or deadlines.
 Repaired character-encoding damage in TODO.md and this log; credential-pattern and public-log address scans found no matches in the reviewed files, while backend installation and real retention/storage acceptance remain separately unchecked.
+
+### 2027-01-02 - working tree: worker availability diagnosis
+
+The requested retry confirmed that the frontend-matched development backend exposes 55 functions and lacks all five dispatch functions, including the Factory availability query; worker status remains unavailable rather than presenting invented availability (`src/components/workspace/connected-factory.tsx`, `convex/dispatch.ts`).
+Refreshed the pending rollout inventory: 100 source-defined functions, 45 additional identifiers and no installed identifiers absent from source, alongside existing-function/schema/HTTP changes and two scheduled screenshot-deletion jobs; deployed bodies and schema were not compared (`docs/AUTOMATIC-DISPATCH.md`, `convex/crons.ts`).
+The read-only metadata check succeeded with authorized network access after an unverified restricted attempt; no source implementation, backend sync, application mutation, worker start or paid execution occurred, and installation remains pending explicit rollout approval in TODO.md.

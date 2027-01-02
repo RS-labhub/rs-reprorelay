@@ -67,6 +67,20 @@ Factory and pairing browser fixtures test the reported states and explicit allow
 These checks do not establish real WorkOS pairing, installed backend behavior, a hosted execution identity or a paid stored-workflow reproduction.
 Installation, live account/run mutations, paid browser sessions and deployment require their separate explicit approvals.
 
+### Worker availability retry, 2027-01-02
+
+The reported Factory message is the error state for the membership-scoped `dispatch.overview` subscription in `src/components/workspace/connected-factory.tsx`, rendered by `factory-execution.tsx`.
+A fresh read-only metadata check confirmed that the selected development backend matches the frontend configuration and exposes 55 functions, with all five dispatch functions absent: `dispatch:overview`, `dispatch:register`, `dispatch:heartbeat`, `dispatch:progress` and `dispatch:stop`.
+This confirms a missing backend contract; a reload or frontend build cannot install it, and the UI must continue to withhold worker records rather than infer that no workers exist.
+
+The current full-checkout candidate defines 100 query/mutation/action functions, including 45 identifiers absent from the installed metadata, with no installed identifiers absent from source.
+The additions span artifact delivery (6), capture (8), dispatch (5), screenshot retention (2), recovery (7), replay video (13), report management (2), and run execution/spending (2).
+The source fingerprint across `convex/` and `src/lib/domain/` is `b52a4cad855a048f928ff40cfd005499669690a2f1842f517b25909b45a35fc9`; the ignored `artifacts/report-rollout-inventory.json` records the complete identifier inventory.
+A full sync also changes existing function implementations, schema/indexes and HTTP routes, and installs both 15-minute screenshot-retention crons in `convex/crons.ts`, which can physically delete eligible stored files.
+This is an identifier inventory, not a deployed-body/schema comparison or compatibility verification; explicit installation approval must cover the actual rollout and scheduled deletion effects before a sync.
+No backend sync, application mutation, worker start or paid execution occurred; the initial restricted metadata attempt returned no verification, and the network-authorized read succeeded without printing configuration, credentials or application records.
+Next action: obtain approval for the documented development rollout, run required local validation before installation, confirm installed dispatch contracts, then separately verify authenticated availability without starting execution.
+
 On 2027-01-01, this slice passed the final shared `bun run check` with clean lint, both TypeScript projects and all 1,303 tests across 83 files, followed by a successful production build.
 All 62 Factory/pairing Chrome regressions passed; the additional run-details/handoff window passed 47 of 48 cases and its remaining 320px pending gate-read assertion passed in one isolated rerun without changing the product deadline.
 The focused automatic-dispatch pipeline passed sequentially with zero Node fetch calls and loopback-only recorded application requests; an earlier concurrent run passed its body but timed out during teardown, and is not counted as a passing suite.
