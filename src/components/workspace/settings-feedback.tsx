@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConvexError } from "convex/values";
+import { useModalDialog } from "@/components/ui/use-modal-dialog";
 
 const messages: Record<string, string> = {
   REPORT_CHANGED: "This report changed after you opened it. Reload and review its current text before saving or deleting. No change was repeated.",
@@ -100,25 +101,9 @@ export function ConfirmSettingsChange({ title, children, confirmLabel, pending, 
   pendingLabel?: string;
   confirmDisabled?: boolean;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    element?.showModal();
-    // Opening a native dialog can otherwise focus the first attestation input.
-    cancel.current?.focus();
-    return () => { element?.close(); if (previous?.isConnected) previous.focus(); };
-  }, []);
-  return <dialog ref={dialog} className="settings-dialog" aria-labelledby="settings-confirm-title" aria-describedby="settings-confirm-detail" aria-busy={pending} onCancel={(event) => { event.preventDefault(); if (!pending) onCancel(); }} onKeyDown={(event) => {
-    if (event.key !== "Tab") return;
-    const controls = event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), a[href], [tabindex='0']");
-    const first = controls[0];
-    const last = controls[controls.length - 1];
-    if (!first) { event.preventDefault(); return; }
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-    if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-  }}>
+  const dialog = useModalDialog({ pending, onCancel, initialFocus: cancel });
+  return <dialog {...dialog} className="settings-dialog" aria-labelledby="settings-confirm-title" aria-describedby="settings-confirm-detail" aria-busy={pending}>
     <h2 id="settings-confirm-title">{title}</h2>
     <div id="settings-confirm-detail" className="confirmation-detail">{children}</div>
     <div className="form-actions"><button ref={cancel} type="button" className="button button-secondary" disabled={pending} onClick={onCancel}>Keep unchanged</button><button type="button" className={`button button-${intent === "primary" ? "primary" : "danger"}`} disabled={pending || confirmDisabled} onClick={onConfirm}>{pending ? pendingLabel : confirmLabel}</button></div>

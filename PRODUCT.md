@@ -46,6 +46,8 @@ Intake → deterministic reproduction plan → human approval → bounded browse
 ## Brand Commitments
 Exact product name: R's ReproRelay. Professional, direct language. Impeccable is the only design skill.
 Brand lockup: when the R icon is next to the product name, the visible text is only `'s ReproRelay`, matching the auth pages; retain the full name for assistive technology, and use `R's ReproRelay` when no icon accompanies it.
+Customer-facing copy should describe the user's task in concise language and keep implementation providers out of ordinary SaaS flows; verification codes should use a segmented OTP field.
+The session verification dialog uses the builder-selected centered layout: one short message, six square code boxes, a full-width Verify button and a plain Cancel link.
 The builder pinned the Evidence Workspace system in `DESIGN.md`, then corrected the shell to use neutral gray/charcoal navigation, black light-mode and white dark-mode primary buttons, a compact team selector restored above navigation with a matching-width popup, a monochrome app mark, and full names with ellipsis and the selected team's role inline.
 Dark mode follows the user's Appwrite screenshot reference for near-black neutral surfaces, subtle separators, and muted gray text while retaining white primary actions; both Workspaces and an explicit back control return to the team list.
 Keep Hanken Grotesk, Commit Mono for technical values, structured rows, and no decorative console or factory styling; the saffron experiment was explicitly rejected.

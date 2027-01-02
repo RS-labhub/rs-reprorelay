@@ -1,4 +1,19 @@
 .personal-widget { container-type: inline-size; }
+.account-sessions { display: grid; gap: 16px; min-width: 0; }
+.account-sessions > p { margin: 0; }
+.account-sessions .settings-row { flex-wrap: wrap; gap: 16px; }
+.account-sessions .settings-row-content { min-width: 0; overflow-wrap: anywhere; }
+.account-sessions .settings-row h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.session-verification-dialog { width: min(384px, calc(100% - 32px)); padding: 32px 24px 20px; text-align: center; }
+.session-verification-dialog > .supporting { margin-top: 8px; }
+.session-verification-dialog form { display: grid; justify-items: center; gap: 16px; margin-top: 24px; }
+.session-verification-dialog .otp-input { margin-inline: auto; }
+.session-verification-error { color: var(--danger); font-size: 13px; }
+.session-verification-actions { display: grid; gap: 4px; width: 100%; margin-top: 8px; }
+.session-verification-actions > .button { width: 100%; min-height: 44px; }
+.session-verification-cancel { justify-self: center; min-height: 44px; padding: 8px 16px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink-secondary); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.session-verification-cancel:hover:not(:disabled) { color: var(--ink); }
+.session-verification-cancel:disabled { color: var(--ink-secondary); text-decoration: none; }
 .profile-avatar-editor { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 24px; padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
 .profile-avatar-preview { position: relative; width: 112px; height: 112px; }
 .profile-avatar-rotate { position: absolute; right: -4px; bottom: -4px; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; }

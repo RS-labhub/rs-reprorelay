@@ -11,6 +11,16 @@ Entire development capture is opt-in for both OpenCode and Codex, with process-s
 Ordinary launches skip capture, and this setup conversation is excluded.
 Codex hook approval and real selected-session verification remain pending as documented in `docs/ENTIRE-SETUP.md`.
 
+## Personal session verification
+
+The account Sessions control uses the server-only `/account/sessions` route to require fresh WorkOS email verification before revoking one other session or all other sessions, preserving the server-derived current session.
+The fixed Client GraphQL adapter uses the existing AuthKit user bearer; it checks the provider's active current session, bounds response bytes and time, and never forwards a client-provided operation or identity.
+A sealed HttpOnly, SameSite Strict challenge cookie binds the person, current session, exact target and deadline; only a successful WorkOS `VerifyCurrentEmail` result can precede the bound revocation mutation.
+The browser clears obsolete codes and session context, cancels the browser challenge explicitly, and requires reload after uncertain writes without retrying a possible sign-out.
+Profile and Security retain the official widgets, while the installed Sessions widget was replaced because it exposes no email-verification requirement.
+Local route and synthetic browser acceptance passed; real inbox delivery and code-completion acceptance remain separate, and this application gate does not change WorkOS's provider-wide policy.
+See `docs/ACCOUNT-SESSION-VERIFICATION.md` for the installed upstream contract, failure behavior and evidence boundaries.
+
 ## Current cloud development state
 On 2026-12-30 the operator approved local Next.js with the existing selected Convex cloud development backend, one bounded backend sync and isolated records for real two-user UI checks.
 Strict one-shot sync with analyzed bindings passed, all 15 checked membership/queue/run/evidence/proposal/verification functions were present in cloud metadata, and a direct anonymous membership query was denied.

@@ -17,6 +17,7 @@ const assets = new Map([
   ["/synthetic-video-metadata.json", ["artifacts/replay-video/synthetic/metadata.json", "application/json"]],
   ["/vendor/radix.css", ["node_modules/@radix-ui/themes/styles.css", "text/css"]],
   ["/account-widgets.css", ["src/app/account/widgets.css", "text/css"]],
+  ["/otp-input.css", ["src/components/ui/otp-input.css", "text/css"]],
   ["/reprorelay-mark.svg", ["public/reprorelay-mark.svg", "image/svg+xml"]],
   ["/textures/grain.svg", ["public/textures/grain.svg", "image/svg+xml"]],
   ...["hanken-grotesk-latin-400.woff2", "hanken-grotesk-latin-600.woff2", "commit-mono-v143.woff2"].map((name) => [`/fonts/${name}`, [`public/fonts/${name}`, "font/woff2"]]),
@@ -37,7 +38,7 @@ createServer((request, response) => {
     }
     const widgets = new URL(request.url, "http://127.0.0.1").searchParams.get("scenario") === "account-widgets";
     response.writeHead(200, { "Content-Type": "text/html" });
-    response.end(widgets ? html.replace('<link rel="stylesheet" href="/workspace.css">', '<link rel="stylesheet" href="/vendor/radix.css"><link rel="stylesheet" href="/vendor/widgets/styles/styles.css"><link rel="stylesheet" href="/workspace.css"><link rel="stylesheet" href="/account-widgets.css">') : html);
+    response.end(widgets ? html.replace('<link rel="stylesheet" href="/workspace.css">', '<link rel="stylesheet" href="/vendor/radix.css"><link rel="stylesheet" href="/vendor/widgets/styles/styles.css"><link rel="stylesheet" href="/workspace.css"><link rel="stylesheet" href="/account-widgets.css"><link rel="stylesheet" href="/otp-input.css">') : html);
     return;
   }
   const asset = assets.get(path);

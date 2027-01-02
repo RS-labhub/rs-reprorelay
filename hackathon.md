@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-29T08:20:21Z
-- **Last updated:** 2027-01-02T12:12:43Z
+- **Last updated:** 2027-01-02T12:39:40Z
 
 ## Partner evidence
 
@@ -1017,6 +1017,14 @@ Fresh read-only metadata confirmed the frontend-matched backend exposes all 100 
 Post-sync check passed lint, both TypeScript projects and all 1,400 tests across 87 files; production build passed all 22 application routes, complementing the earlier 39 report/connector and 64 recorder/history/connector synthetic Chrome checks.
 Updated TODO.md and the installation notes; real authenticated report editing/deletion, capture, storage effects and scheduled cleanup execution remain unverified, and no real report mutation, worker start, paid browser, frontend deployment, commit or push occurred.
 
+### 2027-01-02 - working tree: email verification for session sign-out
+
+Account settings now require a fresh WorkOS email code before signing out one other session or all other sessions, preserving the current device (`src/app/account/{sessions.tsx,sessions/route.ts,widgets.tsx}`, `src/lib/integrations/account-sessions.ts`).
+The same-origin server route binds each expiring challenge to the authenticated person, current provider session and exact sign-out action, validates WorkOS verification before revocation, and rejects invalid codes or changed contexts without application retries.
+All 58 route tests and 34 synthetic account-widget/session Chrome checks passed, including invalid-code recovery, cancellation, pending locks, expiry, session-loss disposal and both-theme mobile/desktop keyboard checks; reviewed the code-dialog captures.
+`bun run check` passed lint, both TypeScript projects and all 1,462 tests across 89 files in the current working tree; `bun run build` passed with the new account route, and TODO.md records local completion separately from live inbox acceptance (`docs/ACCOUNT-SESSION-VERIFICATION.md`).
+Real email delivery and code-completion revocation remain unverified; no real verification email, remote sign-out, backend installation, deployment or commit occurred.
+
 ### 2027-01-02 - working tree: billing visibility
 
 Added Current expenses to the selected-team overview and Billing to team settings, with reserved run costs, remaining/lifetime allowance, full paginated reservation history and exact-run inspection (`src/components/workspace/{billing,connected-billing,team-overview,connected-overview,connected-settings,navigation}.tsx`).
@@ -1031,3 +1039,12 @@ Installed the operator-approved billing history query and team index on the exis
 The one-shot sync passed strict typechecking and analyzed code generation, preserving environment files and source inputs; fresh metadata confirmed all 101 named functions, three HTTP routes and the expected public billing history contract, without missing or unexpected function names.
 Post-sync check passed lint, both TypeScript projects and all 1,462 tests across 89 files, production build passed, and the 47 focused billing/spending contracts passed before installation.
 Updated TODO.md and the local billing/cloud-development notes; authenticated history acceptance remains separate, with no real application-record mutation, worker, paid call, frontend deployment, commit or Git push performed.
+
+### 2027-01-02 - working tree: customer-facing verification dialog
+
+Session verification now uses concise provider-neutral copy and a six-box OTP control with one accessible input, code paste, keyboard editing, individual digit replacement and one-time-code autocomplete (`src/app/account/sessions.tsx`, `src/components/ui/otp-input.{tsx,css}`).
+Finished the builder-selected centered layout with one short message, six responsive square boxes, a full-width Verify button and a Cancel link, removing the repeated device text and confirmation footer while retaining the verification policy.
+A shared native-modal hook preserves focus restoration, Tab wrapping and pending Escape protection for both the new verification form and existing settings confirmations (`src/components/ui/use-modal-dialog.ts`, `src/components/workspace/settings-feedback.tsx`).
+All 54 synthetic Chrome checks passed across account widgets, session guards and settings, including pending verification/cancellation locks, incorrect-code focus recovery, code editing/paste, both-theme 320px/1280px keyboard/overflow checks and square/aligned boxes; empty and filled desktop/mobile dialog captures were reviewed.
+Final check passed lint, both TypeScript projects and 1,462 tests across 89 files, and production build passed; new detector font-size advisories were corrected to use the documented type sizes.
+Recorded the layout and copy preferences in PRODUCT.md and completion evidence in TODO.md and the account-session contract; live email delivery and revocation remain unverified, with no real verification email, account mutation, backend sync or deployment performed.
